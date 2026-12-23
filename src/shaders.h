@@ -21,17 +21,20 @@ inline const char* const COMMON = R"GLSL(
     uniform sampler2DArray uShadowZ;
     uniform sampler2D uNoise, uAux, uGndH, uBounce, uCloudSh, uEnv;  // uAux: street-lamp light, -, building provenance
     uniform sampler3D uSeen;
-    uniform samplerCube uProbe;
+    uniform samplerCube uProbe;  // surroundings of the eye; alpha: how far away, 1 for the sky
+    uniform sampler2D uTown;     // height of houses and ground in the middle of the model, 0.5 m a cell
     uniform int uMode;
-    vec3 gFace;           // the plain surface normal, without texture relief
-    float gSky, gDirect;  // shares of sky light and of sunlight in the result
-    float gSunlit;        // how much of the sun reaches the point
-    vec3 gLight;          // sky light arriving there
+    vec3 gFace;                                // the plain surface normal, without texture relief
+    float gSky, gDirect;                       // shares of sky light and of sunlight in the result
+    float gSunlit;                             // how much of the sun reaches the point
+    vec3 gLight;                               // sky light arriving there
+    float gMetal = 0., gCoat = 0., gFar = 0.;  // share of bare metal, clear varnish on top, distance to the eye
     float sat(float x) { return clamp(x, 0., 1.); }
     float ss(float a, float b, float x) {
         float t = clamp((x - a) / (b - a), 0., 1.);
         return t * t * (3. - 2. * t);
     }  // like smoothstep, but also defined for a > b
+    vec2 ss2(vec2 a, vec2 b, vec2 x) { return vec2(ss(a.x, b.x, x.x), ss(a.y, b.y, x.y)); }
     float h21(vec2 p) {
         p = fract(p * vec2(123.34, 456.21));
         p += dot(p, p + 45.32);
@@ -164,27 +167,71 @@ inline const char* const COMMON = R"GLSL(
     }
 
     // ---- mirrored surroundings
+    // Smooth things show the houses that stand opposite, where they really are: the mirrored ray is followed over the
+    // height map until it meets a wall, and that spot is looked up in the picture taken round the eye.
+    float meets(vec3 P, vec3 R) {  // distance to the first house, negative when there is none
+#ifdef PROBE
+        float t = .7, d = .7;
+        for (int i = 0; i < 26; i++) {
+            vec3 q = P + R * t;
+            vec2 uv = vec2(q.x, -q.z) / 1024. + .5;
+            if (max(abs(uv.x - .5), abs(uv.y - .5)) > .498) return -1.;
+            if (q.y < textureLod(uTown, uv, 0.).r) {
+                for (int k = 0; k < 4; k++) {
+                    d *= .5;
+                    q = P + R * (t - d);
+                    if (q.y < textureLod(uTown, vec2(q.x, -q.z) / 1024. + .5, 0.).r) t -= d;
+                }
+                return t;
+            }
+            d = max(.7, t * .155);
+            t += d;
+        }
+#endif
+        return -1.;
+    }
     vec3 mirrored(vec3 P, vec3 R, float rough) {
         vec2 uv = vec2(fract(atan(R.x, -R.z) / (2. * PI)), asin(clamp(R.y, -1., 1.)) / PI + .5);
         vec3 far = textureLod(uEnv, uv, rough * 6.).rgb;
 #ifdef PROBE
-        if (uProbeOn > 0.) {  // picture of the surroundings taken from the eye, moved to where the ray would meet them
-            vec3 d = P + R * 24. - uProbeC;
-            far = mix(far, textureLod(uProbe, d, rough * 5.).rgb, uProbeOn);
+        if (uProbeOn > 0.) {
+            float t = rough < .4 ? meets(P + gFace * .25, R) : 24.;
+            vec3 d = P + R * (t > 0. ? t : 160.) - uProbeC;
+            vec4 c = textureLod(uProbe, d, rough * 5.);
+            if (rough < .4 && t > 0.) {  // hidden from the eye? Then a plain wall in the light of the street
+                float far_ = textureLod(uProbe, d, 0.).a, l = length(d);
+                vec3 q = P + R * t;
+                float floor_ = fract(q.y / 3.05),
+                      win = step(.32, floor_) * step(floor_, .78) * step(.52, fract(dot(q.xz, vec2(.31, .43))));
+                vec3 wall = (uWallE * .55 + uSunCol * .035) * mix(1., .28, win);
+                c.rgb = mix(c.rgb, wall, ss(.8, .6, far_ / l) * step(1.5, far_));
+            }
+            far = mix(far, c.rgb, uProbeOn);
         }
 #endif
         return far;
     }
 
+    // Light on a surface, after the usual physical model: GGX microfacets with Smith masking and Schlick's Fresnel term
+    // for the gloss, energy that bounces between the facets given back, the rest scattered as colour. gMetal mirrors in
+    // its own colour and scatters nothing; gCoat lays a clear varnish over it all, as on cars.
     vec3 shade(vec3 P, vec3 N, vec3 V, vec3 alb, float gloss, float f0, float ao, float trans) {
         float nl = dot(N, uSun), nv = max(dot(N, V), 1e-3), open = openness(P, N), face = dot(gFace, uSun);
         float a = clamp(sqrt(2. / (exp2(1. + 10. * gloss) + 2.)), .012, 1.), rough = sqrt(a);
-        vec3 S = vec3(0);
+        vec3 F0 = mix(vec3(f0), alb, gMetal), dif = alb * (1. - gMetal), S = vec3(0);
+        gFar = distance(P, uEye);
+        // how much a surface of this kind mirrors on the whole
+        vec4 r4 = rough * vec4(-1, -.0275, -.572, .022) + vec4(1, .0425, 1.04, -.04);
+        float a4 = min(r4.x * r4.x, exp2(-9.28 * nv)) * r4.x + r4.y;
+        vec2 ab = vec2(-1.04, 1.04) * a4 + r4.zw;
+        vec3 E = F0 * ab.x + ab.y * sat(50. * f0 + gMetal), more = 1. + F0 * (1. / max(ab.x + ab.y, .2) - 1.);
+        float under = 1. - gCoat * (.04 + .96 * pow(1. - nv, 5.));
+        dif *= 1. - lum(E) * .5;
         gSunlit = 0.;
         if (uSunCol.g > .0004 && (face > 0. || trans > 0.)) {
             gSunlit = sunlit(P) * cloudShade(P);
             vec3 L = uSunCol * gSunlit;
-            S = alb * L * max(nl, 0.);
+            S = dif * L * max(nl, 0.) * under;
             if (trans > 0.) {  // leaves and grass glow when the sun is behind them
                 float back = pow(sat(dot(-V, uSun)), 3.);
                 S += alb * vec3(1.25, 1.3, .5) * L * trans * (max(-nl, 0.) * .6 + .3 * max(nl, 0.) + back * .9);
@@ -193,22 +240,30 @@ inline const char* const COMMON = R"GLSL(
             }
             if (nl > 0.) {
                 vec3 H = normalize(V + uSun);
-                float nh = max(dot(N, H), 0.), k = nh * nh * (a * a - 1.) + 1., D = a * a / max(PI * k * k, 1e-6),
-                      vis = .25 / mix(nl * nv, 1., .5 * a + .1), F = f0 + (1. - f0) * pow(1. - max(dot(V, H), 0.), 5.);
-                S += L * min(PI * D * vis * F, 60.) * nl;
+                float nh = max(dot(N, H), 0.), vh = max(dot(V, H), 0.), a2 = a * a, k = nh * nh * (a2 - 1.) + 1.,
+                      D = a2 / max(PI * k * k, 1e-6),
+                      vis = .5 / max(nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2), 1e-4),
+                      fr = pow(1. - vh, 5.);
+                S += L * min(PI * D * vis * (F0 + (1. - F0) * fr) * more, vec3(60.)) * nl * under;
+                if (gCoat > 0.) {
+                    float b = nh * nh * (.0009 - 1.) + 1.;
+                    S += L *
+                         min(.0009 / max(b * b, 1e-7) * .25 / max(mix(nl * nv, 1., .1), .05) * (.04 + .96 * fr), 90.) *
+                         nl * gCoat;
+                }
             }
         }
         if (trans > 0.) open = open * .5 + .5;  // light comes through the leaves from all sides
         gLight = ambient(P, N, open);
-        vec3 A = alb * gLight * ao;
+        vec3 A = dif * gLight * ao * under;
         // mirror image of the surroundings, weaker where they are hidden
-        vec4 r4 = rough * vec4(-1, -.0275, -.572, .022) + vec4(1, .0425, 1.04, -.04);
-        float a4 = min(r4.x * r4.x, exp2(-9.28 * nv)) * r4.x + r4.y;
-        vec2 ab = vec2(-1.04, 1.04) * a4 + r4.zw;
         vec3 R = reflect(-V, N);
         float so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao) * mix(1., open, ss(.15, .5, rough));
-        vec3 M = mirrored(P, R, rough) * (f0 * ab.x + ab.y * sat(50. * f0)) * so;
-        vec3 X = alb * lampLight(P, N), c = S + A + M + X;
+        vec3 M = mirrored(P, R, rough) * E * more * so * under;
+        if (gCoat > 0.)
+            M += mirrored(P, reflect(-V, gCoat > .99 ? N : gFace), .03) * (.04 + .96 * pow(1. - nv, 5.)) * gCoat *
+                 mix(1., ao, .6);
+        vec3 X = dif * lampLight(P, N), c = S + A + M + X;
         float t = max(lum(c), 1e-5);
         gSky = lum(A + M) / t;
         gDirect = lum(S) / t;
@@ -225,7 +280,9 @@ inline const char* const COMMON = R"GLSL(
 #endif
     void put(vec3 c, vec3 N) {
         oC = vec4(min(c, vec3(4000.)), 1);
-#ifndef ONE
+#ifdef ONE
+        oC.a = max(gFar, 1.6);
+#else
         oG = vec4(octa(N), gSky, gDirect);
 #endif
     }
@@ -253,12 +310,12 @@ inline const char* const OBJ_VS = R"GLSL(
     out vec3 vN;
     out vec2 vUV;
     out vec4 vC;
-    flat out int vM;
+    flat out int vMat;
     void main() {
         vec3 p = aP, n = aN;
         vUV = aUV;
         vC = aC;
-        vM = int(aM);
+        vMat = int(aM);
 #ifdef INST
         float c = cos(iB.x), s = sin(iB.x);
         vec3 X = vec3(c, 0, -s), Z = vec3(s, 0, c);
@@ -294,7 +351,9 @@ inline const char* const OBJ_FS = R"GLSL(
     in vec3 vN;
     in vec2 vUV;
     in vec4 vC;
-    flat in int vM;
+    flat in int vMat;
+    int vM;  // the material; tiles with dark joints are glazed tiles with something added
+    bool gGrid;
 #ifdef INST
     flat in vec4 vI;
     uniform int uKind;
@@ -319,9 +378,17 @@ inline const char* const OBJ_FS = R"GLSL(
     }
     bool is(int a, int b) { return vM == a || vM == b; }
     void main() {
+        gGrid = vMat == 51;
+        bool slabs = vMat == 52;
+        vM = gGrid ? 23 : slabs ? 2 : vMat;
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
         vec3 dp1 = dFdx(P), dp2 = dFdy(P);
-        vec2 d1 = dFdx(vUV), d2 = dFdy(vUV);
+        vec2 st = vUV;
+        if ((vM == 5 || vM == 25) && vC.a < .998) {  // paving laid along or across the street: alpha is the angle
+            float an = vC.a * PI, ca = cos(an), sa = sin(an);
+            st = vec2(ca * st.x + sa * st.y, ca * st.y - sa * st.x);
+        }
+        vec2 d1 = dFdx(st), d2 = dFdy(st);
         vec2 fw = abs(d1) + abs(d2);
         float eye = distance(P, uEye);
         vec3 flat_ = cross(dp1, dp2);  // sheets seen from behind face the viewer
@@ -343,7 +410,7 @@ inline const char* const OBJ_FS = R"GLSL(
         bool framed = dot(T, T) > 1e-12;
         if (vM < TEXN) {
             float m1 = 1. / uTexM[vM], layer = float(vM);
-            vec2 uv = vUV * m1, gx = d1 * m1, gy = d2 * m1;
+            vec2 uv = st * m1, gx = d1 * m1, gy = d2 * m1;
             float dug = 0.;  // how deep the seen point lies in the relief, 0..1
 #ifdef RELIEF
             float deep = uRelief[vM] * m1;
@@ -380,11 +447,40 @@ inline const char* const OBJ_FS = R"GLSL(
             }
             alb = t.rgb * col;
             gloss = b.a;
+            if (gGrid) {  // square tiles with wide joints that have gone dark
+                vec2 q = abs(fract(uv * vec2(6., 10.)) - .5), px = (abs(gx) + abs(gy)) * vec2(6., 10.);
+                vec2 l = ss2(.5 - .028 - px * .7, .5 - .028 + px * .7, q);
+                alb *= 1. - .62 * max(l.x, l.y) * min(1., .056 / max(max(px.x, px.y), .056) * 1.25);
+            }
+            if (slabs) {  // stone facing: each slab a shade of its own, fine open joints that drip
+                vec2 q = vUV * vec2(1., 2.), id = floor(q), e = abs(fract(q) - .5), px = fw * vec2(1., 2.);
+                float near_ = sat(1.6 - max(px.x, px.y) * 5.);
+                vec2 l = ss2(.5 - vec2(.006, .012) - px * .7, .5 - vec2(.004, .008) + px * .4, e);
+                float r = h21(id), low = ss(.5, .0, fract(q.y)) * near_;
+                alb = col * mix(1., .84 + .3 * r, near_ * .5) * (.62 + .9 * lum(t.rgb));
+                alb = mix(alb, alb * vec3(1.05, .99, .93), h21(id + 9.) * near_);
+                alb *= (1. - .1 * low * h21(id + 3.)) *
+                       (1. - .55 * max(l.x, l.y) * min(1., .02 / max(max(px.x, px.y), .02) * 1.6));
+                gloss = .3 + .12 * r;
+            }
+            // tiles the size of a thumb: their many edges scatter what a large one would mirror
+            if (vM == 23)
+                gloss *= mix(1., .42, ss(2., 4., (length(d1) + length(d2)) / max(length(dp1) + length(dp2), 1e-6)));
             ao = b.b;
             float hollow = 1. - t.a;
             if (vM >= 4 && vM <= 7 || is(14, 21) || vM == 17)
                 alb *= mix(1., .7 + .6 * (n1 * .6 + n2 * .4), vM == 4 ? .45 : 1.);
-            if (vM == 5 || vM == 6) {  // dust, moss and grass live in the joints
+            if (vM == 5 || vM == 25) {
+                // Setts: polished and darkened where people drive and walk, oil under the cars, moss where nobody goes.
+                float traffic = ss(.35, .7, n1 * .6 + n2 * .4),
+                      oil = ss(.7, .8, textureLod(uNoise, vUV * .21 + .4, 0.).g) * ss(.55, .75, n3);
+                alb *= mix(vec3(1.08, 1.06, 1.), vec3(.84, .84, .86), traffic * (vM == 5 ? 1. : .6));
+                alb *= 1. - .45 * oil * (vM == 5 ? 1. : .25);
+                gloss = mix(gloss, gloss * 1.25 + .05, traffic * (1. - ss(.3, .6, hollow))) + .12 * oil;
+                float w = ss(.5, .8, hollow) * ss(.45, .7, n2 * .5 + n3 * .5);
+                alb = mix(alb, vec3(.085, .1, .035), w * (vM == 5 ? .55 : .3));
+            }
+            if (vM == 6) {  // dust, moss and grass live in the joints
                 float w = ss(.45, .75, hollow) * ss(.42, .66, n2 * .6 + n3 * .4);
                 alb = mix(alb, vec3(.085, .085, .04), w * .42);
                 alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
@@ -402,9 +498,23 @@ inline const char* const OBJ_FS = R"GLSL(
                 vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
                 float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
                 alb *= 1. - .4 * ss(.010 + w * .1, .004, c) * ss(.52, .64, n1) * ss(45., 15., eye);
+                // Trenches filled again, cracks sealed with bitumen, tracks that tyres have polished.
+                vec2 cell = floor(vUV / vec2(23., 17.)), in_ = vUV - cell * vec2(23., 17.);
+                float r1 = h21(cell), r2 = h21(cell + 7.3), an = r2 * 3.;
+                vec2 k0 = in_ - vec2(6. + 11. * r1, 5. + 7. * r2),
+                     k1 = abs(vec2(cos(an) * k0.x + sin(an) * k0.y, cos(an) * k0.y - sin(an) * k0.x)) -
+                          vec2(.5 + 3.4 * r2, .45 + .7 * r1);
+                float mend = r1 < .55 ? ss(w, -w, max(k1.x, k1.y) + (n3 - .5) * .05) : 0.,
+                      seam = r1 < .55 ? ss(.03 + w, .01, abs(max(k1.x, k1.y) + (n3 - .5) * .05)) : 0.;
+                alb *= mix(vec3(1), r2 < .5 ? vec3(.72, .73, .76) : vec3(1.2, 1.18, 1.13), mend);
+                float tar = textureLod(uNoise, vUV * .0085 + (vec2(n2, n3) - .5) * .02, 0.).b;
+                tar = ss(.0035 + w * .02, .0016, tar) * ss(.5, .58, n1) * ss(90., 30., eye);
+                alb *= 1. - .55 * max(tar, seam * .7);
+                gloss = max(gloss, .42 * max(tar, seam * .6)) + .05 * mend;
                 alb *= (1.68 - .16 * ss(.72, .9, n3)) * (.95 + .1 * n1) * vec3(1.03, 1., .95);
             }
-            if (vM == 2 && a8 < 250.) {  // granite slabs of the square, laid along the town's grid with fine joints
+            if (vM == 2 && !slabs && a8 < 250. &&
+                !upright) {  // granite slabs of the square, laid along the town's grid with fine joints
                 vec2 q = vec2(dot(vUV, vec2(.957, -.29)), dot(vUV, vec2(-.29, -.957)));
                 float row = floor(q.y / .62);
                 q.x += h21(vec2(row, 7.)) * 1.24;
@@ -421,14 +531,41 @@ inline const char* const OBJ_FS = R"GLSL(
                 alb *= mix(1., .72 + .56 * r, ss(90., 30., eye));
                 alb = mix(alb, vec3(.17, .155, .12) * (.6 + t.r * 1.5), old * (.28 + .3 * n2));
             }
-            if (upright && (vM < 4 || is(10, 13) || is(22, 24))) {  // rain and splashes on walls
-                float h = overGround(P + gFace * .8), y = vUV.y;
-                float run = textureLod(uNoise, vec2(vUV.x * .31, y * .017), 0.).g * .6 +
-                            textureLod(uNoise, vec2(vUV.x * .87 + .4, y * .031), 0.).r * .4;
-                float streak = ss(.5, .74, run) * (.45 + .55 * n1), foot = ss(1.15, .0, h + (n3 - .5) * 1.1);
-                alb *= mix(vec3(1), vec3(.8, .78, .73), streak * (vM == 0 ? .28 : .55));
-                alb *= mix(vec3(1), vec3(.62, .6, .52), foot * (vM == 0 ? .42 : .6));
-                alb *= .93 + .14 * n2;
+            if (upright && (vM < 4 || is(9, 10) || is(13, 22) || is(23, 24))) {
+                // Weather. How worn a wall is comes with it; the rest is where water runs, splashes and stays.
+                float old = sat((1. - vC.a) * 1.25), h = overGround(P + gFace * .8), y = P.y,
+                      u = dot(P, vec3(gFace.z, 0., -gFace.x));
+                bool glazed = vM == 9 || vM == 23, soft = vM == 0 || vM == 13;
+                float run = textureLod(uNoise, vec2(u * .113, y * .011), 0.).r * .42 +
+                            textureLod(uNoise, vec2(u * .37, y * .017), 0.).g * .33 +
+                            textureLod(uNoise, vec2(u * .87 + .4, y * .031), 0.).r * .25,
+                      fine = textureLod(uNoise, vec2(u * 2.3, y * .06), 0.).r;
+                float streak = ss(.62 - .22 * old, .8 - .12 * old, run * .75 + fine * .25) * (.35 + .65 * n1) *
+                               (.35 + 1.1 * old),
+                      foot = ss(.5 + 1. * old, .0, h + (n3 - .5) * 1.1 + (fine - .5) * .5) * (.35 + .75 * old);
+                float k = glazed ? .45 : soft ? .8 : 1.;
+                if (soft && old > .7) {  // paint comes off in flakes, first at the foot, and shows render and stone
+                    float q = textureLod(uNoise, vec2(u, y) * .13, 0.).g * .55 +
+                              textureLod(uNoise, vec2(u, y) * .47 + .2, 0.).r * .3 +
+                              textureLod(uNoise, vec2(u, y) * 1.9, 0.).g * .15 + ss(1.6, .1, h) * .16 * old,
+                          at = .8 - .2 * ss(.7, 1., old), bare = ss(at, at + .012, q), rim = ss(at - .02, at, q) - bare,
+                          deep_ = ss(at + .07, at + .085, q);
+                    vec3 render_ = vec3(.36, .33, .28) * (.75 + .5 * n3), rock = vec3(.33, .3, .25) * (.6 + .8 * t.r);
+                    alb = mix(alb, mix(render_, rock, deep_ * step(.55, old)), bare);
+                    alb *= 1. - .3 * rim;
+                    gloss = mix(gloss, .04, bare);
+                    hollow = mix(hollow, .8, bare);
+                }
+                if (soft) {  // hair cracks
+                    float c = textureLod(uNoise, vec2(u, y) * .05 + (vec2(n3, n2) - .5) * .06, 0.).b;
+                    alb *= 1. - .5 * old * ss(.013, .003, c) * ss(.5, .62, n2) * ss(26., 9., eye);
+                }
+                alb *= mix(vec3(1), vec3(.6, .585, .54), streak * k * .66);
+                alb *= mix(vec3(1), vec3(.55, .54, .46), foot * k);
+                float green = ss(.55, .9, old) * ss(.5, .75, n2) * (foot + .4 * streak);  // algae where it stays damp
+                alb = mix(alb, alb * vec3(.78, .95, .62), green * .7);
+                alb *= .94 + .12 * n2;
+                gloss *= 1. - .5 * (streak + foot) * (glazed ? .8 : .3);
             }
             if (vM == 21) {
                 float an = a8 / 255. * PI;
@@ -448,95 +585,189 @@ inline const char* const OBJ_FS = R"GLSL(
             m.xy *= mix(1., .22, ss(-.4, -.8, vN.y));  // ceilings are smoother
             m.z = sqrt(max(0., 1. - dot(m.xy, m.xy)));
             if (framed) N = normalize(T * inv * m.x + B * inv * m.y + N * m.z);
-            if (vM == 8) {
-                f0 = .16;
-                gloss *= .7;
-            }
+            if (vM == 8) f0 = .06;  // sheet metal is painted
 #ifdef INST
             if (uKind == 3) alb *= mix(vec3(1.05, .95, .8), vec3(.86, 1.04, .86), vI.x);
 #endif
-        } else if (vM == 33) {  // windows
-            vec2 sz = vC.rg * 4., p = vUV;
-            float rnd = rb, shut = mod(a8, 128.) / 127.;
-            bool dk = a8 > 127.5;
-            float e = min(min(p.x, sz.x - p.x), min(p.y, sz.y - p.y)), w = max(fw.x, .004),
-                  fr = 1. - ss(.05 - w, .05 + w, e);
-            if (sz.x > .85) fr = max(fr, 1. - ss(.03 - w, .03 + w, abs(p.x - sz.x * .5)));
-            if (sz.y > 2.1) fr = max(fr, 1. - ss(.03 - w, .03 + w, abs(p.y - sz.y * .74)));
-            float ys = sz.y * (1. - shut);
-            float sh = shut > .02 ? ss(ys - w, ys + w, p.y) : 0.;
-            float cx = abs(p.x / sz.x - .5);
-            float cur = rnd > .42 ? ss(.2, .34, cx) * .8 + .12 : .0;
-            cur *= .8 + .2 * sin(p.x * 60. + rnd * 9.);
-            vec3 frame = dk ? vec3(.05, .055, .06) : (rnd > .8 ? vec3(.19, .09, .045) : vec3(.72));
-            vec3 room = mix(vec3(.02, .022, .026) * (1. + 1.5 * p.y / sz.y), vec3(.34, .33, .3), cur);
-            if (framed) {  // never quite flat
-                vec2 q = textureLod(uNoise, p * .11 + rnd * 3., 0.).rg - .5;
-                G = normalize(N + (T * q.x + B * q.y) * inv * .035);
-            }
-            vec3 slats = (dk          ? vec3(.1, .105, .11)
-                          : rnd > .62 ? vec3(.62, .6, .56)
-                          : rnd > .3  ? vec3(.7)
-                                      : vec3(.2, .115, .065)) *
-                         mix(.9, .74 + .26 * ss(.0, .3, fract(p.y / .05)), sat(1.4 - fw.y * 34.));
-            alb = mix(frame, slats, sh);
-            gloss = .3;
-            ao = .85;
-            pane = 1. - max(fr, sh);
-            inSky = room * .6;
-            inSun = room * .1;
-            inLamp = vec3(1., .6, .28) * step(fract(rnd * 7.31), .4 * uNight) * (.55 + .9 * cur) *
-                     (.75 + .5 * fract(rnd * 3.7)) * .13;
-        } else if (vM == 46) {  // tinted band windows
-            float s = a8 * .02, w = max(fw.x, .004),
-                  fr = ss(s * .5 - .035 - w, s * .5 - .035 + w, abs(mod(vUV.x, s) - s * .5));
-            alb = vec3(.36, .4, .38);
-            gloss = .3;
-            pane = 1. - fr;
-            inSky = vC.rgb * vC.rgb * .5;
-            inSun = vC.rgb * vC.rgb * .16;
-            inLamp = vec3(.8, .95, .62) * uNight * .03;
 )GLSL"
                                   R"GLSL(
     }
+    else if (vM == 33) {  // windows: size, frame colour, division, blind
+        vec2 sz = vC.rg * 4., p = vUV;
+        float code = floor(vC.b * 255. + .5), fc = floor(code / 32.), pst = floor(mod(code, 32.) / 8.),
+              rnd = (mod(code, 8.) + .5) / 8., shut = mod(a8, 128.) / 127.;
+        vec3 frame = fc < .5    ? vec3(.74, .74, .72)
+                     : fc < 1.5 ? vec3(.115, .055, .03)
+                     : fc < 2.5 ? vec3(.03, .085, .055)
+                     : fc < 3.5 ? vec3(.42, .43, .44)
+                     : fc < 4.5 ? vec3(.055, .06, .065)
+                     : fc < 5.5 ? vec3(.22, .025, .03)
+                     : fc < 6.5 ? vec3(.02)
+                                : vec3(.6, .54, .42);
+        float w = max(fw.x, .004), e = min(min(p.x, sz.x - p.x), min(p.y, sz.y - p.y)),
+              wide = pst > 1.5 && pst < 2.5 ? .06 : .05, fr = 1. - ss(wide - w, wide + w, e), leaf = 0.;
+        float cols = pst > 2.5 ? max(1., floor(sz.x / 2.1 + .5)) : sz.x > 2.3 ? 3. : sz.x > .85 ? 2. : 1.;
+        float cw = sz.x / cols, cx1 = mod(p.x, cw);
+        leaf = floor(p.x / cw);
+        if (cols > 1.) fr = max(fr, 1. - ss(.034 - w, .034 + w, min(cx1, cw - cx1)));
+        float yt = pst > 1.5 && pst < 2.5 ? sz.y * .78 : sz.y * .76;
+        bool cross_ = pst > .5 && pst < 2.5 && sz.y > 1.2;
+        if (cross_) fr = max(fr, 1. - ss(.03 - w, .03 + w, abs(p.y - yt)));
+        if (pst > 1.5 && pst < 2.5) {  // glazing bars
+            vec2 q = vec2(cx1 / cw * 2., (p.y < yt ? p.y / yt * 3. : (p.y - yt) / (sz.y - yt)));
+            vec2 g = abs(fract(q + .5) - .5) * vec2(cw * .5, p.y < yt ? yt / 3. : sz.y - yt);
+            fr = max(fr, 1. - ss(.013 - w, .013 + w, min(g.x, g.y)));
+        }
+        float ys = sz.y * (1. - shut), sh = shut > .02 ? ss(ys - w, ys + w, p.y) : 0.;
+        float cx = abs(p.x / sz.x - .5);
+        float cur = rnd > .38 ? ss(.16, .3, cx + .04 * sin(rnd * 40.)) * .8 + .12 : 0.;
+        if (rnd > .8) cur = max(cur, ss(sz.y * .42, sz.y * .4, p.y) * .75);  // net curtain on half the height
+        cur *= .8 + .2 * sin(p.x * 60. + rnd * 9.);
+        vec3 room = mix(vec3(.02, .022, .026) * (1. + 1.5 * p.y / sz.y), vec3(.34, .33, .3), cur);
+        if (framed) {  // each leaf hangs a little differently, and no pane is quite flat
+            vec2 q = textureLod(uNoise, p * .11 + rnd * 3., 0.).rg - .5,
+                 t = vec2(h21(vec2(leaf, code)), h21(vec2(code, leaf + 3.))) - .5;
+            G = normalize(N + (T * (q.x + t.x * .5) + B * (q.y + t.y * .35)) * inv * .034);
+        }
+        vec3 slat = (a8 > 127.5  ? (rnd > .5 ? vec3(.17, .1, .058) : vec3(.09, .1, .1))
+                     : rnd > .62 ? vec3(.62, .6, .56)
+                                 : vec3(.7)) *
+                    mix(.9, .74 + .26 * ss(.0, .3, fract(p.y / .05)), sat(1.4 - fw.y * 34.));
+        alb = mix(frame, slat, sh);
+        gloss = mix(.42, .3, sh);
+        gMetal = fc > 2.5 && fc < 3.5 ? .7 * (1. - sh) : 0.;
+        ao = .85;
+        pane = 1. - max(fr, sh);
+        // dust gathers in the corners and where the rain does not reach
+        float film = textureLod(uNoise, p * .35 + rnd * 7., 0.).g * .6 + ss(.22, .0, e) * .5 + ss(.3, 0., p.y) * .25;
+        blur = .02 + .1 * film * film;
+        inSky = room * .6 + vec3(.05, .048, .042) * film;
+        inSun = room * .1 + vec3(.03, .028, .024) * film;
+        inLamp = vec3(1., .6, .28) * step(fract(rnd * 7.31), .4 * uNight) * (.55 + .9 * cur) *
+                 (.75 + .5 * fract(rnd * 3.7)) * .13;
+    }
+    else if (vM == 46) {  // tinted band windows
+        float s = a8 * .02, w = max(fw.x, .004), fr = ss(s * .5 - .035 - w, s * .5 - .035 + w, abs(mod(vUV.x, s) - s * .5));
+        alb = vec3(.36, .4, .38);
+        gloss = .3;
+        pane = 1. - fr;
+        inSky = vC.rgb * vC.rgb * .5;
+        inSun = vC.rgb * vC.rgb * .16;
+        inLamp = vec3(.8, .95, .62) * uNight * .03;
+                                  )GLSL"
+                                  R"GLSL(
+    }
     else if (vM == 34) {  // shop fronts: the view ray is followed into a room behind the glass
-        float bw = max(vC.r * 4., 1.), hh = max(vC.g * 4., 1.), w = max(fw.x, .004);
+        float bw = max(vC.r * 4., 1.), hh = max(vC.g * 4., 1.), w = max(fw.x, .004), code = floor(vC.b * 255. + .5),
+              kind = floor(code / 32.), rr = fract(code * .217 + .13), rs = fract(code * .631 + .4);
         float x = mod(vUV.x, bw), e = min(x, bw - x);
-        float fr = 1. - ss(.05 - w, .05 + w, e);
+        float fr = 1. - ss(.045 - w, .045 + w, e);
         if (a8 > 200.) fr = max(fr, 1. - ss(.05 - w, .05 + w, min(vUV.y, hh - vUV.y)));
+        float part_ = bw > 1.9 ? (rr < .45 ? bw * .5 : bw - 1.) : -9.;  // a mullion, or a glass door beside the window
+        fr = max(fr, 1. - ss(.026 - w, .026 + w, abs(x - part_)));
+        if (bw > 1.9 && rr >= .45 && x > part_) fr = max(fr, 1. - ss(.026 - w, .026 + w, abs(vUV.y - min(2.15, hh - .3))));
         vec3 Tx = normalize((dp1 * d2.y - dp2 * d1.y) * (d1.x * d2.y - d1.y * d2.x < 0. ? -1. : 1.));
         vec3 O = vec3(vUV, 0.), D = vec3(-dot(V, Tx), -V.y, max(dot(V, N), .04));
         if (abs(D.x) < 1e-3) D.x = 1e-3;
         if (abs(D.y) < 1e-3) D.y = 1e-3;
-        float left = floor(vUV.x / 6.5) * 6.5;
-        vec3 hit = (vec3(D.x > 0. ? left + 6.5 : left, D.y > 0. ? hh + .3 : -.4, 4.2) - O) / D;
+        float left = floor(vUV.x / 6.5) * 6.5, deep_ = 3. + 3. * rs;
+        vec3 hit = (vec3(D.x > 0. ? left + 6.5 : left, D.y > 0. ? hh + .3 : -.12, deep_) - O) / D;
         float t = min(hit.x, min(hit.y, hit.z)), away = sat(w * 16.);
-        vec3 q = O + D * t, room, lamp = rb < .3 ? vec3(1., .8, .56) : vec3(1., .94, .85);
-        float open = step(.14, rb), on = .1 + .02 * uNight * step(.3, rb), strip = 0.;
+        vec3 q = O + D * t, room, lamp = rs < .3 ? vec3(1., .8, .56) : vec3(1., .94, .85);
+        float open = kind > 6.5 ? 0. : 1., on = .075 + .02 * uNight * step(.3, rr), strip = 0.;
+        vec3 paint = mix(vec3(.5, .47, .42),
+                         rs < .4   ? vec3(.46, .42, .34)
+                         : rs < .7 ? vec3(.38, .4, .42)
+                                   : vec3(.55, .54, .52),
+                         .8);
         if (t == hit.y) {
-            room = D.y > 0. ? vec3(.6)
-                            : vec3(.42, .38, .33) * (.86 + .14 * step(.5, fract(dot(floor(q.xz / .5), vec2(.5)))));
-            if (D.y > 0.) strip = step(abs(fract(q.z / 1.5) - .5), .07) * step(abs(fract(q.x / 2.2) - .5), .36);
-        } else {  // shelves
+            room = D.y > 0. ? vec3(.55)
+                            : mix(vec3(.3, .26, .21), vec3(.42, .4, .37), rr) *
+                                  (.88 + .12 * step(.5, fract(dot(floor(q.xz / .6), vec2(.5)))));
+            if (D.y > 0.) strip = step(abs(fract(q.z / 1.5) - .5), .06) * step(abs(fract(q.x / 2.2) - .5), .34);
+        } else {
             vec2 a = t == hit.z ? q.xy : vec2(q.z + 3.1, q.y);
-            vec2 cell = vec2(floor(a.x / .34), floor(a.y / .52)), in1 = fract(a / vec2(.34, .52));
-            float r1 = h21(cell + floor(rb * 91.)), r2 = h21(cell.yx + 5.);
-            vec3 goods = r1 < .3    ? vec3(.42, .37, .3)
-                         : r1 < .52 ? vec3(.27, .3, .33)
-                         : r1 < .66 ? vec3(.38, .27, .22)
-                         : r1 < .88 ? vec3(.48, .46, .42)
-                                    : vec3(.27, .32, .28);
-            room = mix(vec3(.2, .18, .155), goods, step(in1.y, .35 + .45 * r2) * step(.1, in1.x) * step(.2, r2));
-            room = mix(room, vec3(.34, .25, .16), step(.92, in1.y));
-            room = mix(room, vec3(.29, .26, .22), away);
+            room = paint * (.8 + .2 * ss(0., 2., a.y));
+            if (kind < 2.5) {  // shelves up to a man's height
+                vec2 cell = vec2(floor(a.x / .31), floor(a.y / .42)), in1 = fract(a / vec2(.31, .42));
+                float r1 = h21(cell + code), r2 = h21(cell.yx + 5.);
+                vec3 goods = r1 < .16   ? vec3(.34, .19, .16)
+                             : r1 < .3  ? vec3(.22, .26, .31)
+                             : r1 < .42 ? vec3(.38, .34, .23)
+                             : r1 < .84 ? vec3(.4, .38, .35)
+                                        : vec3(.23, .28, .22);
+                vec3 rack = mix(vec3(.24, .22, .19), goods * (.75 + .5 * r2),
+                                step(in1.y, .35 + .45 * r2) * step(.1, in1.x) * step(.15, r2));
+                rack = mix(rack, vec3(.4, .37, .32), step(.92, in1.y));
+                room = mix(room, mix(rack, vec3(.3, .28, .25), away), step(a.y, 1.95));
+            } else if (kind < 4.5) {  // pictures and a counter
+                vec2 g = vec2(mod(a.x + rr * 3., 1.7), a.y);
+                float pic = step(.35, g.x) * step(g.x, 1.25) * step(1.25, g.y) * step(g.y, 1.95);
+                room =
+                    mix(room, mix(vec3(.2, .24, .3), vec3(.5, .4, .3), h21(vec2(floor((a.x + rr * 3.) / 1.7), code))),
+                        pic * (1. - away));
+                room = mix(room, vec3(.2, .14, .09), step(a.y, 1.05) * step(.5, rr));
+            }
+        }
+        // things in the window: figures with clothes, or goods on steps
+        float zd = .5 + .3 * rr, td = zd / D.z;
+        if (td < t && (kind == 2. || kind == 3. || kind == 0.)) {
+            vec3 k = O + D * td;
+            float step_ = kind == 0. ? .5 : .78, id = floor(k.x / step_), r1 = h21(vec2(id, code)),
+                  u = k.x - (id + .5) * step_;
+            float y = k.y - .16, body;
+            if (kind == 0.) body = max(abs(u) - .1 - .1 * r1, y - .2 - .5 * h21(vec2(id, code + 3.)));
+            else
+                body = min(max(abs(u) - mix(.17, .11, ss(1.35, .8, y)) + .06 * ss(.75, 0., y), max(y - 1.42, .02 - y)),
+                           length(vec2(u, y - 1.56)) - .085);
+            float in_ = ss(w * 1.2, -w * 1.2, body) * step(.12, r1);
+            vec3 cloth_ = r1 < .3    ? vec3(.5, .47, .42)
+                          : r1 < .5  ? vec3(.07, .075, .09)
+                          : r1 < .65 ? vec3(.34, .07, .08)
+                          : r1 < .8  ? vec3(.12, .17, .28)
+                                     : vec3(.42, .34, .22);
+            room = mix(room, cloth_ * (.65 + .5 * ss(-.18, .14, u)), in_ * step(.0, k.y));
+            q.z = mix(q.z, zd, in_);
         }
         alb = open > .5
-                  ? vec3(.09, .095, .1)
+                  ? (rr < .5   ? vec3(.09, .095, .1)
+                     : rr < .8 ? vec3(.44, .45, .46)
+                               : vec3(.62))
                   : vec3(.46, .47, .48) * mix(.87, .74 + .26 * ss(0., .4, fract(vUV.y / .11)), sat(1.4 - fw.y * 18.));
         gloss = .4;
-        pane = 1. - max(fr, 1. - open);
-        inSky = room * .55 * exp(-q.z * .5);
-        inLamp = room * lamp * on + lamp * strip * (.3 + .1 * uNight * step(.3, rb));
+        // foil and posters on the glass
+        float foil = 0.;
+        vec3 foilC = vec3(.62, .64, .62);
+        if (kind == 5.) foil = ss(hh * (.62 + .3 * rs) + w, hh * (.62 + .3 * rs) - w, vUV.y) * .86;
+        if (kind == 6. || kind == 1.) {
+            vec2 c = vec2(floor(vUV.x / .9), floor((vUV.y - .5) / 1.1)),
+                 g = vec2(fract(vUV.x / .9) * .9, fract((vUV.y - .5) / 1.1) * 1.1);
+            float r1 = h21(c + code * .7), r2 = h21(c.yx + code);
+            vec2 sz = vec2(.42 + .2 * r1, .55 + .25 * r2);
+            if (r1 > (kind == 6. ? .58 : .84) && vUV.y > .5) {
+                vec2 d = abs(g - vec2(.45, .55)) - sz * .5;
+                float in_ = ss(w, -w, max(d.x, d.y));
+                vec3 a = r2 < .14   ? vec3(.4, .1, .09)
+                         : r2 < .66 ? vec3(.6, .59, .55)
+                         : r2 < .8  ? vec3(.12, .2, .33)
+                         : r2 < .9  ? vec3(.5, .4, .17)
+                                    : vec3(.18, .3, .21);
+                float line = step(.5, fract(g.y / .085)) * step(abs(g.x - .45), sz.x * .36) * step(g.y, .55 + sz.y * .1);
+                foilC = mix(a, mix(vec3(.64), a * .4, step(.4, r2)), line * .8 * (1. - away));
+                foilC = mix(foilC, mix(vec3(.4, .3, .24), vec3(.2, .3, .42), r1), step(.55 + sz.y * .16, g.y) * .75);
+                foil = in_;
+            }
+        }
+        alb = mix(alb, foilC, foil * (1. - fr) * open);
+        pane = (1. - max(fr, 1. - open)) * (1. - foil * .92);
+        float film = textureLod(uNoise, vUV * .27 + rr * 5., 0.).g;
+        blur = .015 + .06 * film * film * film;
+        if (framed)
+            G = normalize(N + (T * (textureLod(uNoise, vUV * .07 + rs, 0.).r - .5) +
+                               B * (textureLod(uNoise, vUV * .07 + rr, 0.).g - .5)) *
+                                  inv * .016);
+        inSky = room * .26 * exp(-q.z * .6) + vec3(.014) * film;
+        inLamp = room * lamp * on + lamp * strip * (.3 + .1 * uNight * step(.3, rr));
     }
     else if (vM == 35) {  // distant facade, windows painted on
         vec2 c = fract(vUV), id = floor(vUV);
@@ -568,28 +799,59 @@ inline const char* const OBJ_FS = R"GLSL(
         inSky = vec3(.02);
         inLamp = vec3(1., .6, .28) * step(fract(r * 7.3), .4 * uNight) * .1;
     }
-    else if (vM == 36) {
+    else if (vM == 36) {  // doors; alpha is the kind
         vec2 p = vUV;
         vec2 q = abs(fract(p * vec2(1.9, 1.05)) - .5);
-        float g = ss(.40, .43, max(q.x, q.y));
-        alb = col * (1. - .35 * g);
-        gloss = .3;
-        if (p.x < .06) alb *= .6;
-    }
-    else if (vM == 37) {
-        if (a8 < 100.) {
-            alpha = .42;
-            gloss = .8;
-            f0 = .08;
-            alb = col * .5;
-        } else {
-            float w = fw.x * 1.2, b = abs(fract(vUV.x / .115) - .5) * .115;
-            float c = 1. - ss(.0085 - w * .5, .0085 + w * .5, b);
-            alpha = max(c, min(.3, w * 4.));
-            alb = col;
-            gloss = .35;
+        float g = a8 > 230.
+                      ? ss(.40, .43, max(q.x, q.y)) + .6 * ss(.27, .25, max(q.x, q.y)) * ss(.2, .24, max(q.x, q.y))
+                      : ss(.47, .485, abs(fract(p.y * (a8 > 180. ? 2.4 : 1.2)) - .5)) * .8;
+        float worn = ss(.55, .8, textureLod(uNoise, p * vec2(1.3, .22), 0.).r) * ss(1.1, .1, p.y);
+        alb = mix(col * (1. - .35 * g), vec3(.3, .25, .19), worn * .45);
+        alb = mix(alb, vec3(.55, .5, .38), step(abs(p.x - .1), .014) * step(abs(p.y - 1.03), .07));  // handle
+        gloss = .38 - .2 * worn;
+        if (a8 < 180.) {  // panes in the upper part
+            float in_ = step(.16, p.x) * step(1.1, p.y) * step(p.y, 1.95) * step(p.x, .92);
+            pane = in_;
+            inSky = vec3(.05);
         }
     }
+    else if (vM == 37) {  // balustrades: alpha is the kind
+        if (a8 < 100.) {  // glass
+            alpha = .5;
+            gloss = 1.05;
+            f0 = .06;
+            alb = col * .45;
+        } else {
+            float w = max(fw.x, .002) * .9, on;
+            vec2 p = vUV;
+            if (a8 > 250.) on = abs(fract(p.x / .115) - .5) * .115 - .0085;  // round bars
+            else if (a8 > 235.) {                                            // lattice
+                vec2 q = abs(fract(vec2(p.x + p.y, p.x - p.y) / .19) - .5) * .19;
+                on = min(min(q.x, q.y) * .71 - .006, abs(fract(p.x / .57) - .5) * .57 - .011);
+            } else if (a8 > 218.) {  // scrolls between bars
+                float c = floor(p.x / .3);
+                vec2 q = vec2(p.x - (c + .5) * .3, p.y);
+                float bar = min(abs(q.x), .15 - abs(q.x)) - .008;
+                vec2 a = vec2(abs(q.x) - .075, q.y - .27), b = vec2(abs(q.x) - .075, q.y - .7);
+                float ring = min(abs(length(a) - .062), abs(length(b) - .062)) - .006,
+                      eye_ = min(length(a), length(b)) - .02;
+                on = min(min(bar, ring), min(eye_, abs(q.y - .5) - .009));
+            } else if (a8 > 203.) on = abs(fract(p.x / .16) - .5) * .16 - .038;  // flat bars
+            else
+                on = min(abs(fract((p.y + .02) / .24) - .5) * .24 - .014,
+                         abs(fract(p.x / 1.5) - .5) * 1.5 - .018);  // tubes
+            float w2 = max(w, max(fw.y, .002) * .7), c = 1. - ss(-w2 * .5, w2 * .5, on);
+            float mean = a8 > 250. ? .16 : a8 > 235. ? .2 : a8 > 218. ? .27 : a8 > 203. ? .48 : .13;
+            c = mix(c, mean, ss(.05, .16, w2));
+            c = max(c, 1. - ss(.012, .012 + w2, p.y));
+            alpha = c;
+            alb = col * mix(vec3(1), vec3(1.25, .8, .55),
+                            .5 * ss(.62, .8, textureLod(uNoise, p * .8, 0.).r));  // specks of rust
+            gloss = .42;
+        }
+    }
+                                  )GLSL"
+                                  R"GLSL(
     else if (vM == 38 || vM == 42) {  // water
         bool pool = vM == 42;
         vec2 q = vec2(P.x, -P.z);
@@ -607,6 +869,40 @@ inline const char* const OBJ_FS = R"GLSL(
         f0 = .02;
         if (pool) emi = vec3(.02, .4, .5) * uNight * .1;
     }
+    else if (vM == 47) {  // blinds, louvres, roller shutters, garage doors
+        float pitch = max(a8, 1.) * .004, w = max(fw.y / pitch, .004), y = fract(vUV.y / pitch), far_ = sat(w * 1.6 - .25);
+        bool gate = pitch > .3;
+        float edge = gate ? ss(.0, .02 + w, y) * ss(1., .98 - w, y) : ss(.0, .16, y);
+        alb = col * mix(gate ? .55 + .45 * edge : mix(.42, 1., edge) * (.9 + .1 * y), gate ? .97 : .84, far_);
+        float dirt = textureLod(uNoise, vec2(vUV.x * .16, vUV.y * .03) + vC.rg, 0.).g * .6 +
+                     textureLod(uNoise, vUV * .4, 0.).r * .4;
+        alb *= 1. - .2 * ss(.4, .8, dirt);
+        gloss = .34;
+        if (framed && !gate) N = normalize(N + B * inv * mix(mix(.42, -.32, y), 0., far_));
+    }
+    else if (vM == 48) {  // painted or zinc-coated steel
+        float rust = ss(.66, .8, textureLod(uNoise, vUV * .7 + P.xz * .02, 0.).r);
+        alb = mix(col, vec3(.16, .075, .035), rust * .4);
+        gloss = mix(.5, .15, rust * .5);
+        float grey = 1. - sat((max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b))) * 9.);
+        gMetal = .8 * grey * ss(.16, .3, lum(col)) * (1. - rust * .6);
+        alb = mix(alb, vec3(.52, .53, .54), gMetal);
+    }
+    else if (vM == 50) {  // road markings: thick paint that cracks and wears off
+        float w = max(fw.x, .004),
+              c = textureLod(uNoise, vUV * .36 + (textureLod(uNoise, vUV * .9, 0.).rg - .5) * .03, 0.).b,
+              n = textureLod(uNoise, vUV * .09, 0.).r, m = textureLod(uNoise, vUV * .8, 0.).g;
+        float crack = ss(.05 + w * .6, .015, c) * ss(.38, .6, n) * ss(40., 12., eye), gone = ss(.6, .74, n * .55 + m * .45);
+        alb = mix(col * (.86 + .14 * m), vec3(.12, .12, .125), max(crack * .85, gone * .9));
+        gloss = mix(.34, .16, max(crack, gone));
+    }
+    else if (vM == 49) {  // awnings
+        float fold = textureLod(uNoise, vec2(vUV.x * .25, vUV.y * .03), 0.).g;
+        alb = col * (.82 + .3 * fold) *
+              mix(vec3(1), vec3(.86, .84, .76), ss(.5, .8, textureLod(uNoise, vUV * .21, 0.).r) * .7);
+        gloss = .08;
+        trans = .35;
+    }
     else if (vM == 39) {
         alb = vec3(.7);
         emi = vec3(1., .66, .33) * uNight * 1.6;
@@ -615,8 +911,9 @@ inline const char* const OBJ_FS = R"GLSL(
 #ifdef INST
         alb = carPaint(vI.x) * col;
 #endif
-        gloss = .8;
-        f0 = .05;
+        gloss = .46;  // flakes of metal under clear varnish
+        gMetal = lum(alb) > .3 ? .35 : .15;
+        gCoat = 1.;
     }
     else if (vM == 41) {
         vec2 g = abs(fract(vUV / vec2(1., 1.65)) - .5);

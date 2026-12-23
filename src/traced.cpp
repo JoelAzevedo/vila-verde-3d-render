@@ -35,6 +35,21 @@ void World::drawnAreas() {
                 n->second.lat = f.rings[0][0].second;
             }
         }
+        if (d.kind == "street" && d.f->is("moved", "1"))  // drawn along the middle of the lane as the photo shows it
+            for (auto& w : osm.ways) {
+                if (w.id != std::atoll(d.f->get("way").c_str())) continue;
+                for (size_t i = 1; i + 1 < w.refs.size(); i++) {
+                    vec2& p = osm.nodes[w.refs[i]].p;
+                    vec2 to = p;
+                    float best = 1e9f;
+                    for (size_t k = 0; k + 1 < d.r.size(); k++) {
+                        float t = 0;
+                        const float q = distToSegment(p, d.r[k], d.r[k + 1], &t);
+                        if (q < best) best = q, to = mix(d.r[k], d.r[k + 1], t);
+                    }
+                    p = to;
+                }
+            }
         drawn.push_back(std::move(d));
     }
     // mapped things that are drawn better here
@@ -163,6 +178,15 @@ void World::drawnBuildings() {
             if (f.is("trim", "granite")) b.flags |= BF_QUOINS | BF_OLD;
             if (b.skin == Skin::Granite) b.flags |= BF_STONE | BF_OLD;
         }
+        if (!f.get("side0").empty()) {  // a front noted opening by opening, see front.h
+            for (auto& [key, value] : f.properties) b.notes[key] = value;
+            b.frontSet = b.wallSet = true;
+            const std::string& walls = f.get("walls");
+            if (const size_t at = walls.rfind('#'); at != std::string::npos) b.wall = colourOf(walls.substr(at, 7));
+            b.trim = Color(198, 191, 180);
+            b.accent = b.ground = b.wall;
+            if (use != "house" && use != "row") b.flags |= BF_MODERN;
+        }
         const int units = use == "terrace" ? std::max(1, int(f.num("units", 1))) : 1;
         if (units > 1 && d.r.size() == 4) {  // a row of equal houses, each with a roof of its own shade
             Ring q = d.r;
@@ -182,7 +206,7 @@ void World::drawnBuildings() {
             taken.push_back({toPath(d.r)});
             continue;
         }
-        b.fp = squareUp(d.r);
+        b.fp = b.notes.empty() ? squareUp(d.r) : d.r;
         const float A = areaOf(b.fp);
         bool twice = false;  // seen in two neighbouring views
         for (auto& t : taken) twice |= std::fabs(Clipper2Lib::Area(intersect(t, {toPath(b.fp)}))) > A * .45e6;

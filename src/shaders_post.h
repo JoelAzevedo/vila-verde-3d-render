@@ -325,7 +325,7 @@ inline const char* const FINAL_FS = R"GLSL(
         c = clamp(c + (c * 4. - a - b - d - e) * uLook.z, lo, hi);
         c = mix(c, textureLod(uGlow, uv, 0.).rgb / 7., uLook.y);  // seven sizes of blur, added up
         float ev = clamp((log2(.2 / uLook.x) - texelFetch(uAdapt, ivec2(0), 0).r) * uLook.w, -.9, .9);
-        c *= uLook.x * exp2(ev) * mix(1.57, 1.1, uNight) *
+        c *= uLook.x * exp2(ev) * mix(1.4, 1.1, uNight) *
              mix(vec3(1), vec3(.84, 1.06, 1.02), uNight);  // dusk is blue, not mauve
         vec2 r = vQ * vec2(.82, .74);
         c *= 1. - .26 * smoothstep(.25, 1.25, dot(r, r));

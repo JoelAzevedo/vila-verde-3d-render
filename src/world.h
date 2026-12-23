@@ -1,5 +1,7 @@
 // The town: everything the generator derives from the map and hands to the renderer.
 #pragma once
+#include <map>
+
 #include "footprints.h"
 #include "geojson.h"
 #include "terrain.h"
@@ -42,8 +44,19 @@ struct Road {
     std::string name, ref;
     float hw = 3, walk = 0, len = 0;  // usual half width, pavement on each side, length
     std::vector<float> w;             // half width at each vertex, less where a building stands close
+    struct Bay {
+        float side, depth, from, to;  // 1 left, -1 right; metres, the last two along the street
+    };
+    std::vector<Bay> bays;  // parking between the carriageway and the pavement
+    bool across = false;    // setts laid straight across the street, not in a herringbone
     int lanes = 0;
     bool oneway = false, bridge = false, roundabout = false, urban = false, closed = false;
+};
+struct Lane {  // a straight stretch of a street: paving follows it
+    Ring l;
+    vec2 lo, hi;
+    float angle = 0, half = 0, reach = 0;
+    bool across = false;
 };
 struct Stream {
     std::vector<vec2> p;
@@ -151,6 +164,7 @@ struct Building {
     bool frontSet = false;                      // skin, balconies and accent come from the traced file
     std::vector<std::pair<Ring, Color>> boxes;  // rooms and plant on top of the roof
     std::vector<Ring> solar;                    // fields of solar panels on the roof
+    std::map<std::string, std::string> notes;   // the surveyed front, see front.h
     float eave() const { return base + levels * levelH; }
 };
 struct Lot {
@@ -241,7 +255,7 @@ struct Chunk {
     vec2 lo, hi;    // the square of ground
     vec2 from, to;  // what stands in it may reach over its edge
     float zlo = 1e9f, zhi = -1e9f;
-    std::vector<int> buildings, lots;
+    std::vector<int> buildings, lots, fences;  // the last are numbers of drawn features
     Range terrain, surf, over, always, far, water;
     std::array<Range, I_COUNT> inst{};
 };
@@ -363,6 +377,7 @@ public:
     Terrain ter;
     Stats stats;
     std::vector<RoadVert> rv;
+    std::vector<Lane> laneRuns;
     std::vector<Road> roads;
     std::vector<Stream> streams;
     std::vector<Area> areas;
@@ -410,8 +425,8 @@ public:
 
     std::vector<Mesh> cSurf, cOver, cAlways, cFar, cWater;
     std::array<std::vector<Inst>, I_COUNT> cInst;
-    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard, pApron, pLawn,
-        pRide;
+    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBed, pBuild, pDrive, pYard, pApron,
+        pLawn, pRide;
 
 private:
     void parseAreas();
@@ -426,6 +441,9 @@ private:
     Terrain deck() const;
     void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;
     void surfaces();
+    // Lays stones along the streets: carriageways in a herringbone, bays and pavements in rows.
+    void pave(const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift, bool carriageway) const;
+    void paveCubes(Paths p, float lift);
     void markings();
     void bridges();
     void waterMesh();
@@ -451,7 +469,7 @@ private:
 
 // buildings.cpp / landmarks.cpp
 void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail);
-bool garagePosition(const Building& b, vec2& p,
+bool garagePosition(const World& w, const Building& b, vec2& p,
                     vec2& out);  // middle of the garage door (or front door) and the outward direction
 bool signPlace(const World& w, const Building& b, vec2 near, Sign& s);  // where a shop close to a point has its name
 void meshLandmark(const World& w, const Building& b, Mesh& m);

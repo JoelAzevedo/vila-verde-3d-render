@@ -356,18 +356,39 @@ def asphalt():
     return c, 0.6 * height_of("Asphalt010", 2) + 0.4 * tile(height("Gravel004"), 9)
 
 
-def setts():  # granite cubes of the old streets
-    c, h = fit(colour("PavingStones033")), fit(height("PavingStones033"))
-    stone = step(0.35, 0.6, h)
-    g, _ = granite(1.6, 0.005)
-    s = saturate(c, 0.35)
-    s = s / s.mean((0, 1)) * g**0.7 * np.array([1.04, 1.0, 0.92], np.float32)
-    ident = cv2.connectedComponents((stone > 0.5).astype(np.uint8))[1]
-    tone = pick(ident.max() + 1, 0.8, 1.2)
-    tone[0] = 1
-    s *= blur(tone[ident], 3)[..., None]
-    j = c / c.mean((0, 1)) * np.array([0.42, 0.38, 0.27], np.float32)
-    return s * stone[..., None] + j * (1 - stone[..., None]), h
+def laid(S, rows, stones, joint, uneven, wobble, corner, grain, tones, moss, sand):
+    """Stones set in courses by hand: every one of its own size, shade and tilt, worn round at the edges."""
+    ident, d, fx, fy, n = courses(S, rows, stones, joint, uneven, wobble)
+    edge = d + (noise(150, 3) - 0.5) * 0.007
+    j = step(-0.002, 0.004, edge)
+    g, gh = granite(S, grain)
+    st = faces(fit(colour("Concrete032")), ident, n, S, 620, turn=True)
+    st = saturate(st / st.mean((0, 1)), 0.45)
+    rk = faces(fit(height("Rock034")), ident, n, S, 1500, turn=True)
+    tone = np.clip(rng.normal(1.0, tones, n), 0.6, 1.5).astype(np.float32)[ident]
+    warm = np.clip(rng.normal(0.12, 0.3, n), -0.6, 0.8).astype(np.float32)[ident][..., None]
+    dome = step(0.0, corner, d) ** 0.7
+    c = g**0.8 * st**1.1 * tone[..., None] * (1 + warm * np.array([0.09, 0.0, -0.13], np.float32))
+    c *= (0.8 + 0.2 * dome + 0.12 * (rk - 0.5))[..., None]  # feet and wheels polish the crown, dirt stays at the rim
+    grit = tile(colour("Gravel004"), max(1, S * 2.2))
+    grit = saturate(grit / grit.mean((0, 1)), 0.5)
+    base = np.array([1.0, 0.91, 0.75], np.float32) * sand * (0.75 + 0.5 * noise(30, 3))[..., None]
+    green = step(0.5, 0.72, noise(7, 4)) * moss
+    base = base * (1 - green[..., None]) + np.array([0.27, 0.285, 0.15], np.float32) * green[..., None]
+    c = c * j[..., None] + grit * base * (1 - j[..., None])
+    c *= (0.58 + 0.42 * step(0.0, 0.012, np.abs(edge - 0.001)))[..., None]
+    lean = pick(n, -1, 1)[ident] * (fx - 0.5) + pick(n, -1, 1)[ident] * (fy - 0.5)
+    h = j * (0.5 + 0.3 * dome + 0.1 * pick(n, 0, 1)[ident] + 0.13 * lean + 0.1 * (rk - 0.5) + 0.04 * unit(gh)) + (1 - j) * 0.16 * noise(180, 2)
+    return c, np.clip(h, 0, 1)
+
+
+def setts():  # the streets of the town: granite, 11 to 12 cm wide and 13 to 19 cm long, in courses
+    return laid(2.4, 21, (14, 17), 0.011, 0.17, 0.011, 0.034, 0.004, 0.13, 0.8, 0.42)
+
+
+def cubes():  # its pavements: granite cubes of 5 to 6 cm in straight rows
+    c, h = laid(1.44, 25, (24, 26), 0.007, 0.1, 0.006, 0.016, 0.0035, 0.14, 0.3, 1.15)
+    return c, h
 
 
 def voronoi(cells, jitter):
@@ -816,6 +837,7 @@ MATERIALS = {
     "split": (split_granite, (0.4, 0.37, 0.32)),
     "gtile": (glazed, (GREY, GREY, GREY)),
     "rubble": (rubble, (0.46, 0.4, 0.31)),
+    "cubes": (cubes, (0.4, 0.375, 0.335)),
 }
 LEAVES = ["oak", "plane", "pine", "eucalypt", "olive", "cypress", "palm", "vine", "shrub", "lime", "ginkgo"]
 

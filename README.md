@@ -15,7 +15,10 @@ The centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size
 |---|---|
 | ![A igreja matriz no seu adro elevado / The parish church on its terrace](docs/images/church.jpg) | ![Os plátanos antigos da avenida / The old plane trees of the avenue](docs/images/avenue.jpg) |
 | ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A praça à luz dos candeeiros / The square by lamp light](docs/images/evening.jpg) |
-| ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) | ![O círculo completo de 2 km / The whole 2 km circle](docs/images/overview.jpg) |
+| ![Casas da Praça da República / Houses on Praça da República](docs/images/houses.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
+| ![Uma casa antiga com a pintura a cair, na Praça de Santo António / An old house losing its paint on Praça de Santo António](docs/images/street.jpg) | ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) |
+
+![O círculo completo de 2 km / The whole 2 km circle](docs/images/overview.jpg)
 
 ## Português
 
@@ -28,8 +31,8 @@ Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mu
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 23 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 17 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -42,12 +45,13 @@ Estes dois links dão sempre a versão mais recente. As versões numeradas, com 
 
 | Parte do modelo | De onde vem |
 |---|---|
-| Ruas, caminhos, ribeiros, campos de jogos, linhas elétricas, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua. Sobreposta à fotografia aérea oficial de 2025, acerta nos lancis do centro em quase todo o lado. Dois cruzamentos da avenida dos plátanos estão tapados pelas árvores na fotografia aérea e foram deslocados cerca de 4 m, com base em imagens ao nível da rua. |
-| Contornos de 4711 edifícios | **Do mapa.** 109 vêm do OpenStreetMap, 1093 foram traçados à vista sobre a fotografia aérea de 2025, sobretudo no centro e onde faltavam nas outras fontes, e 3509 foram traçados automaticamente pela Microsoft e publicados pela Overture Maps. Os automáticos podem ter um desvio de 3 ou 4 m. |
+| Ruas, caminhos, ribeiros, campos de jogos, linhas elétricas, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos em 11 ruas do centro, medidas na fotografia aérea oficial de 2025 e em imagens ao nível da rua. Sobreposta a essa fotografia, acerta nos lancis do centro em quase todo o lado. Dois cruzamentos da avenida dos plátanos estão tapados pelas árvores na fotografia aérea e foram deslocados cerca de 4 m, com base em imagens ao nível da rua. |
+| Contornos de 4736 edifícios | **Do mapa.** 109 vêm do OpenStreetMap, 1118 foram traçados à vista sobre a fotografia aérea de 2025, sobretudo no centro e onde faltavam nas outras fontes, e 3509 foram traçados automaticamente pela Microsoft e publicados pela Overture Maps. Os automáticos podem ter um desvio de 3 ou 4 m. |
 | Biblioteca, câmara municipal, tribunal, solar, capela, igreja matriz, Praça do Município e avenida dos plátanos | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As posições vêm do mapa e da fotografia aérea. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
-| Fachadas à volta da Praça da República e em cerca de dez ruas do centro | **Vistas em imagens ao nível da rua:** número de pisos, cor, azulejos, varandas, lojas. São cerca de 100 edifícios. |
+| Fachadas de cerca de 170 edifícios do centro | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. As traseiras que não se veem da rua são estimadas. |
+| Pavimento, passeios e lugares de estacionamento das ruas do centro; muros, gradeamentos, sebes, portões e jardins à volta da biblioteca | **Vistos em imagens ao nível da rua** e colocados sobre a fotografia aérea. No resto da vila seguem o que é habitual na região. |
 | Alturas, fachadas e cores de todos os outros edifícios | **Estimadas** a partir do tamanho, da posição e, nos edifícios traçados à vista, da cor e da forma do telhado na fotografia. |
-| Bosques, campos, vinhas, pomares, áreas construídas | **Oficiais.** Carta de Uso e Ocupação do Solo de 2025 (COS2025), da Direção-Geral do Território, completada com cerca de 1100 árvores isoladas e com campos, jardins, piscinas e parques de estacionamento traçados sobre a fotografia. |
+| Bosques, campos, vinhas, pomares, áreas construídas | **Oficiais.** Carta de Uso e Ocupação do Solo de 2025 (COS2025), da Direção-Geral do Território, completada com cerca de 1150 árvores isoladas e com campos, jardins, piscinas e parques de estacionamento traçados sobre a fotografia. |
 | Terreno | **Medido, mas com pouco detalhe.** Dados de altitude da NASA, com um ponto a cada 30 m, mais ou menos. As cotas podem falhar por alguns metros. Três zonas do centro foram corrigidas à vista, e só existem os muros e os socalcos do centro. |
 | Carros estacionados e em movimento, mobiliário urbano, plantas dos jardins privados | **Estimados.** É o programa que os coloca. |
 
@@ -58,11 +62,16 @@ colocados à vista a laranja.
 
 ### Como é desenhado
 
-Os materiais são digitalizações fotográficas: reboco, granito, telhas, azulejos, calçada, asfalto, casca de árvore, folhas,
-terra. A luz vem de um modelo físico da atmosfera sobre Vila Verde, com o sol na posição certa para a data e a hora
-escolhidas. As nuvens têm volume e fazem sombra na vila. As paredes e as ruas devolvem luz umas às outras, os vidros, a pintura dos
-carros e a água refletem o que têm à volta, e as sombras ficam mais suaves com a distância. Ao anoitecer acendem-se os
-candeeiros, as janelas e os faróis.
+Os materiais são digitalizações fotográficas: reboco, granito, telhas, azulejos, calçada, asfalto, casca de árvore,
+folhas, terra. Seguem modelos físicos (PBR): cada um tem cor, relevo e rugosidade próprios, os metais refletem com a sua
+cor e a pintura dos carros tem verniz por cima. Nada está novo em folha. A água escorre por baixo dos parapeitos, a tinta
+velha descasca e mostra a pedra, há humidade ao pé das paredes, líquenes nas telhas, óleo e musgo na calçada, remendos no
+asfalto e tinta gasta nas passadeiras.
+
+A luz vem de um modelo físico da atmosfera sobre Vila Verde, com o sol na posição certa para a data e a hora escolhidas.
+As nuvens têm volume e fazem sombra na vila. As paredes e as ruas devolvem luz umas às outras. Os vidros, os azulejos, a
+pedra polida, a pintura dos carros e a água refletem o céu e as casas que têm mesmo à frente, e as sombras ficam mais
+suaves com a distância. Ao anoitecer acendem-se os candeeiros, as janelas e os faróis.
 
 Há três níveis de qualidade: 0 para máquinas modestas, 1 para o uso normal e 2 para placas gráficas rápidas. O programa
 escolhe o nível pela placa gráfica e baixa a resolução quando ela não acompanha. Para o escolher, inicie-o com `--quality 0`,
@@ -187,7 +196,8 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | `src/osm`, `src/terrain`, `src/footprints`, `src/geojson` | Leem o mapa, a grelha de altitudes, os contornos dos edifícios e o que foi traçado |
 | `src/landuse.cpp`, `src/traced.cpp` | Põem no modelo a carta de uso do solo e o que foi traçado sobre a fotografia aérea |
 | `src/roads.cpp` | Ruas, passeios, lancis, marcas, passadeiras, pontes, água; nivela o terreno à volta |
-| `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; fachadas, varandas, lojas e telhados |
+| `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; pavilhões, edifícios públicos e telhados |
+| `src/front.cpp`, `src/yards.cpp` | Fachadas a partir dos apontamentos feitos na rua; muros, gradeamentos, sebes, portões e árvores talhadas |
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal e solar; Praça do Município; igreja matriz e o seu adro; capela e outras igrejas |
 | `src/nature.cpp`, `src/models.cpp`, `src/traffic.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e carros; trânsito em movimento |
 | `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Cor do céu, nuvens, posição do sol |
@@ -234,8 +244,8 @@ distances.
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 23 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 17 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
@@ -248,12 +258,13 @@ These two links always give the newest version. The numbered versions, each with
 
 | Part of the model | Where it comes from |
 |---|---|
-| Streets, paths, streams, pitches, power lines, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street. Laid over the official aerial photo of 2025, they fit the kerbs of the centre almost everywhere. Two junctions of the plane avenue are hidden under trees on the aerial photo and were moved about 4 m after pictures taken from the street. |
-| Outlines of 4,711 buildings | **Mapped.** 109 from OpenStreetMap, 1,093 traced by eye on the aerial photo of 2025, mostly in the centre and wherever the other sources had gaps, and 3,509 that Microsoft traced by machine, published by Overture Maps. The machine-traced ones can be 3 or 4 m off. |
+| Streets, paths, streams, pitches, power lines, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except in 11 streets of the centre that were measured on the official aerial photo of 2025 and in street pictures. Laid over that photo, they fit the kerbs of the centre almost everywhere. Two junctions of the plane avenue are hidden under trees on the aerial photo and were moved about 4 m after pictures taken from the street. |
+| Outlines of 4,736 buildings | **Mapped.** 109 from OpenStreetMap, 1,118 traced by eye on the aerial photo of 2025, mostly in the centre and wherever the other sources had gaps, and 3,509 that Microsoft traced by machine, published by Overture Maps. The machine-traced ones can be 3 or 4 m off. |
 | Library, town hall, court, manor, chapel, parish church, Praça do Município and the plane avenue | **Modelled one by one** after Street View pictures of 2024 and 2026. Positions come from the map and the photo; heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
-| House fronts around Praça da República and in about ten streets of the centre | **Seen on street pictures**: number of floors, colour, tiles, balconies, shops. About 100 buildings. |
+| Fronts of about 170 buildings of the centre | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Backs that cannot be seen from the street are estimated. |
+| Surfaces, pavements and parking bays of the streets in the centre; walls, railings, hedges, gates and gardens around the library | **Seen on street pictures** and placed on the aerial photo. In the rest of the town they follow what is usual in the region. |
 | Heights, fronts and colours of all other buildings | **Estimated** from size, position and, for the traced ones, the colour and shape of the roof on the photo. |
-| Woods, fields, vineyards, orchards, built-up land | **Official.** The land-use map COS2025 of the Direção-Geral do Território, refined with about 1,100 single trees and with fields, gardens, pools and car parks traced on the photo. |
+| Woods, fields, vineyards, orchards, built-up land | **Official.** The land-use map COS2025 of the Direção-Geral do Território, refined with about 1,150 single trees and with fields, gardens, pools and car parks traced on the photo. |
 | Ground | **Measured, but coarse.** NASA elevation data with a point every 30 m or so. Heights can be a few metres off. Three places in the centre were corrected by eye, and only the walls and terraces of the centre are there. |
 | Parked cars, moving cars, street furniture, plants in private gardens | **Estimated.** The program places them. |
 
@@ -263,10 +274,15 @@ Press `V` in the program to see it in colour: outlines from a map or the photo a
 
 ### How it is drawn
 
-The materials are photo scans: plaster, granite, tiles, setts, asphalt, bark, leaves, soil. Light comes from a physical
-model of the air over Vila Verde, with the sun where it stands on the chosen date and time. Clouds are volumes that cast
-shadows on the town. Walls and streets throw light back onto each other, windows, paint and water mirror their
-surroundings, and shadows get softer with distance. Lamps, windows and headlights come on at dusk.
+The materials are photo scans: plaster, granite, tiles, setts, asphalt, bark, leaves, soil. They follow physical models
+(PBR): each has a colour, a relief and a roughness of its own, metals mirror in their own colour, and car paint lies under
+a clear coat. Nothing is brand new. Rain runs down below the window sills, old paint peels and shows the stone, walls are
+damp at the foot, tiles grow lichen, setts have oil and moss, asphalt has patches, and the paint of the crossings is worn.
+
+Light comes from a physical model of the air over Vila Verde, with the sun where it stands on the chosen date and time.
+Clouds are volumes that cast shadows on the town. Walls and streets throw light back onto each other. Windows, glazed
+tiles, polished stone, car paint and water mirror the sky and the very houses that stand opposite, and shadows get softer
+with distance. Lamps, windows and headlights come on at dusk.
 
 There are three levels of quality: 0 for modest hardware, 1 as the usual and 2 for fast graphics cards. The program picks
 the level by the graphics card and lowers the resolution when the card cannot keep up. To choose it, start the program with
@@ -387,7 +403,8 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | `src/osm`, `src/terrain`, `src/footprints`, `src/geojson` | Read the map, the elevation grid, the building outlines and the traced features |
 | `src/landuse.cpp`, `src/traced.cpp` | Put the land-use map and what was traced on the aerial photo into the model |
 | `src/roads.cpp` | Streets, pavements, kerbs, markings, crossings, bridges, water; levels the ground around them |
-| `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; fronts, balconies, shops and roofs |
+| `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; halls, public buildings and roofs |
+| `src/front.cpp`, `src/yards.cpp` | House fronts from the notes taken in the street; walls, railings, hedges, gates and clipped trees |
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Library, court, town hall and manor; Praça do Município; the parish church with its terrace; chapel and other churches |
 | `src/nature.cpp`, `src/models.cpp`, `src/traffic.cpp` | Fields, woods, street furniture and names; trees, lamps and cars; moving traffic |
 | `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Colour of the sky, clouds, position of the sun |

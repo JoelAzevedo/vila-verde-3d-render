@@ -88,6 +88,30 @@ void Surround::build(const World& w, const float* tall, const float* wide, int s
     glActiveTexture(GL_TEXTURE0);
     top = tex2D({GL_RG16F, GL_RG, GL_FLOAT}, T, T, h.data());
     ground = tex2D({GL_R16F, GL_RED, GL_FLOAT}, G, G, g.data());
+    {
+        constexpr int F = 2048;
+        Raster<float> f(F, .5f, 0);
+        for (int j = 0; j < F; j++)
+            for (int i = 0; i < F; i++) {  // between the points of the ground map
+                const vec2 m = f.centre(i, j);
+                const float x = (m.x + 2048) / 4 - .5f, y = (m.y + 2048) / 4 - .5f, u = x - std::floor(x),
+                            v = y - std::floor(y);
+                const size_t a = size_t(std::floor(y)) * G + size_t(std::floor(x));
+                f.at(i, j) = lerp(lerp(g[a], g[a + 1], u), lerp(g[a + G], g[a + G + 1], u), v);
+            }
+        for (auto& b : w.buildings) {
+            if (b.kind == BK::Canopy || b.kind == BK::Ruin || std::fabs(b.c.x) > 540 || std::fabs(b.c.y) > 540)
+                continue;
+            Poly p;
+            p.outer = b.fp;
+            const float z = b.eave() + (b.roof == RK::Flat ? .6f : .3f);
+            f.fill(p, [&](float& c, int, int) { c = std::max(c, z); });
+        }
+        town = tex2D({GL_R16F, GL_RED, GL_FLOAT}, F, F, f.d.data());
+        glBindTexture(GL_TEXTURE_2D, town);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    }
     albedo = tex2D(RGBA8, G, G, c.data());
     seen = texLayers(GL_TEXTURE_3D, RGBA8, n, n, 8);
     TexSpec m = HDR;

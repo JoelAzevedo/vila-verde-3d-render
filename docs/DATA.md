@@ -56,10 +56,10 @@ land lie. The program divides large areas into single fields; their crops and bo
 
 ## Traced by eye on the aerial photo of 2025
 
-`data/traced.geojson` has 3,323 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
-Direção-Geral do Território publishes under CC BY 4.0: 1,053 building outlines with their roofs, 1,081 single trees, car
-parks, lawns, fields, vineyards, pools, solar panels, and the beds, walls and paving strips of Praça do Município. The
-photo itself was not copied into the repository.
+`data/traced.geojson` has 3,521 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,078 building outlines with their roofs, 1,147 single trees, car
+parks, lawns, fields, vineyards, pools, solar panels, garden walls, and the beds, walls and paving strips of Praça do
+Município. The photo itself was not copied into the repository.
 
 It is plain GeoJSON. [QGIS](https://qgis.org) and [geojson.io](https://geojson.io) open and edit it, and the program uses
 the changes at the next start. Useful properties of a building:
@@ -68,14 +68,47 @@ the changes at the next start. Useful properties of a building:
 |---|---|
 | `floors`, `floor_height` | Number; metres |
 | `roof`, `roof_colour` | `hip`, `gable`, `sheet` (metal gable) or `flat`; a colour such as `#965c50` |
-| `front`, `ground` | `plaster`, `granite`, `azulejo`, `gtile`, `mosaic`, `brick`, `bands`, `panels`, `concrete`, `metal`, `wood` |
-| `wall_colour`, `accent`, `ground_colour` | Colours of walls, balconies and the ground floor |
-| `balcony` | `iron`, `slab`, `box`, `round`, `glass`, `none` |
 | `shops` | `1` for shops on the ground floor |
+| `front`, `ground`, `wall_colour`, `accent`, `ground_colour`, `balcony` | A rough description, for buildings without the notes below |
 
-Two kinds correct the map: `street` sets the width of an OpenStreetMap way, `node` moves one of its points. Both are used
-for the plane avenue only, whose middle no photo shows because the crowns close over it. It was found from the distance of
-both kerbs in three street pictures and from two gaps in the canopy.
+### House fronts
+
+173 buildings carry notes, opening by opening, nearly all of them taken from street pictures. `src/front.h` explains the
+notation. An example:
+
+```json
+{"storeys": "3.9 3.4", "side0": "S2.2.S2.2.S2.2.S2.2|t.(F.F).t", "walls": "plaster #eceae3",
+ "stone": "granite .24 quoins course", "frames": "green small", "balconies": "scrolls #1f2224 .6", "wear": ".2"}
+```
+
+This is a café: a ground floor of 3.9 m with four shop windows of 2.2 m, and above it a tall window, two balcony doors that
+share one long balcony of iron scrolls, and another tall window.
+
+| Property | Values |
+|---|---|
+| `storeys` | Height of each floor in metres, from the ground up |
+| `side0`, `side1` … | Pattern of each side, floor by floor, from left to right as seen from outside. `side0` is the first edge of the outline |
+| `walls`, `walls1` … | Material and colour for each floor; with a number, for one side only. `plaster`, `rough`, `tile`, `tile15`, `glazedbrick`, `mosaic`, `azulejo`, `slabs`, `brick`, `ashlar`, `rubble`, `split`, `granite`, `concrete`, `metal`, `panel`, `wood` |
+| `stone`, `base` | Frames of the openings: material, width, `quoins`, `course`; height and material of the plinth |
+| `frames`, `shutters` | Colour and division of the windows; `roller` or `leaves`, colour, share that is closed |
+| `balconies` | `bars`, `lattice`, `scrolls`, `flat`, `tubes`, `glass`, or `solid` and `low` with a material; colour, depth, `rail`, `slab` |
+| `eaves`, `arcade`, `attic` | `tiles`, `slab`, `stone`, `parapet`, `wood`; depth and columns; set-back top floor |
+| `signs`, `awnings`, `pipes`, `doors`, `panels`, `accent2` | Colours |
+| `wear` | 0 for a new wall, 1 for one that loses its paint |
+
+### Streets and gardens
+
+| Kind | What it does |
+|---|---|
+| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way), `surface`, `laid` for the direction of the setts, `moved` if the line itself replaces the mapped one |
+| `cubes` | Shade of the granite cubes on the pavements inside it |
+| `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge; traffic islands; painted lines with a `dash` |
+| `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
+| `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
+| `node` | Moves a point of the map |
+
+Two points of the plane avenue were moved, whose middle no photo shows because the crowns close over it. It was found from
+the distance of both kerbs in three street pictures and from two gaps in the canopy.
 
 ## Ground
 
@@ -96,9 +129,10 @@ Google Maps was used for looking, with the satellite view and Street View pictur
 together with photographs found on the web. They decided:
 
 - the shape, heights and materials of the landmarks, listed below;
-- the fronts of about 100 buildings around Praça da República, along the avenue and in the streets next to the library:
-  floors, colours, tiles, balconies, shops;
-- walls, stairs, lamps, benches, hedges and the kinds of trees in the squares and along the avenue;
+- the fronts of about 170 buildings around Praça da República, along the avenue, round the library and in the larger blocks
+  further out: floors, openings, colours, tiles, balconies, shops, wear;
+- what the streets and pavements of the centre are made of, how the stones are laid, kerbs, parking bays and markings;
+- garden walls, stairs, lamps, benches, hedges and the kinds of trees in the squares, along the avenue and round the library;
 - the position of the chapel and of the granite manor beside it, read by eye.
 
 For the landmarks, the same view was drawn with the program and compared with the street picture side by side. Names on
@@ -111,12 +145,13 @@ and the old parish church, and Quinta da Praia Verde. No Google image, map tile 
 
 Everything in `data/textures` was made with `tools/make_textures.py` from photo scans:
 
-- [ambientCG](https://ambientcg.com), CC0: Asphalt010, Asphalt026C, Bricks008, Bricks029, Bricks076C, Concrete032,
-  Concrete034, Grass004, Gravel004, Ground003, Ground026, Ground037, Ground042, Marble001, Metal002, PavingStones033,
+- [ambientCG](https://ambientcg.com), CC0: Asphalt010, Asphalt026C, Bricks029, Bricks076C, Concrete032,
+  Concrete034, Grass004, Gravel004, Ground003, Ground026, Ground037, Ground042, Marble001, Metal002,
   Plaster002, Plaster003, Rock034, RoofingTiles013A, Shells001, Tiles101, Wood049;
 - [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT licence: bark and twigs.
 
-Portuguese pavings, rubble walls and most leaves are arranged by the script out of pieces of these scans.
+Portuguese pavings, rubble walls and most leaves are arranged by the script out of pieces of these scans. Setts and paving
+cubes are laid stone by stone, each with its own size, shade and tilt.
 
 ## Centre and scale
 

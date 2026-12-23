@@ -30,10 +30,24 @@ void World::landCover() {
     }
     Raster<uint8_t> zone(N, 2.f, 0);
     for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
+    // Which kind of building stands nearest: round houses lie gardens, round shops, flats and halls paved yards.
+    Raster<uint8_t> hard(N, 2.f, 0);
+    for (auto& b : buildings) {
+        const bool home = b.kind == BK::House || (b.kind == BK::Shed && areaOf(b.fp) < 90) || b.kind == BK::Greenhouse;
+        for (size_t i = 0; i < b.fp.size(); i++)
+            hard.stroke(b.fp[i], b.fp[(i + 1) % b.fp.size()], home ? 1.5f : 5.f,
+                        [&](uint8_t& c, float, float, int, int) { c |= home ? 1 : 2; });
+    }
     auto byStreet = [&](vec2 p) {
         uint8_t o = 0;
         for (int k = 0; k < 8; k++) o |= occ.get(p + vec2(std::cos(k * PI / 4), std::sin(k * PI / 4)) * 3.4f);
         return (o & (OC_ROAD | OC_WALK)) != 0;
+    };
+    auto yard = [&](vec2 p, size_t q, uint8_t green) -> uint8_t {
+        if (hard.d[q] & 2) return G_PAVED;
+        if (hard.d[q] & 1) return vnoise(p.x / 7, p.y / 7, 91) < .62f ? G_PAVED : green;
+        if (nearHouse.d[q] & 2) return vnoise(p.x / 9, p.y / 9, 92) < .3f ? G_PAVED : green;
+        return byStreet(p) && !(nearHouse.d[q] & 1) ? uint8_t(G_PAVED) : green;
     };
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
@@ -51,12 +65,11 @@ void World::landCover() {
                 if (near && (c == G_CROP || c == G_VINE || c == G_MAIZE || c == G_STUBBLE))
                     c = f.r < .5f ? G_LAWN : G_MEADOW;
                 if ((near & 2) && (c == G_FOREST || c == G_SCRUB)) c = G_DRY;
-                if (zone.d[q] && c != G_FOREST)
-                    c = (near & 2) || byStreet(p) ? G_PAVED : f.r < .75f ? G_LAWN : G_MEADOW;
+                if (zone.d[q] && c != G_FOREST) c = yard(p, q, f.r < .75f ? G_LAWN : G_MEADOW);
             } else {
                 float r = vnoise(p.x / 23, p.y / 23, 33);
                 c = u == U_CROPS ? (r < .45f ? G_BANK : r < .7f ? G_DRY : G_MEADOW) : r < .5f ? G_DRY : G_LAWN;
-                if (zone.d[q] || u == U_TOWN) c = byStreet(p) || (near & 2) ? G_PAVED : G_LAWN;
+                if (zone.d[q] || u == U_TOWN) c = yard(p, q, G_LAWN);
             }
             if (occ.get(p) & OC_WATER) c = G_BANK;
             cls.d[q] = c;
@@ -87,7 +100,6 @@ void World::landCover() {
             default: break;
         }
     for (auto& l : lots) {
-        if (isTraced(l.o)) continue;  // its ground is drawn below
         float r = hash2(int(l.seed & 0xffff), 3);
         paint(l.r, l.urban ? (r < .66f   ? G_LAWN
                               : r < .86f ? G_PAVED
@@ -465,7 +477,7 @@ void World::vegetation() {
     // trees seen on the aerial photo, one by one and as closed canopies
     for (auto& d : drawn) {
         const bool planes = d.f->is("species", "plane");
-        if (d.kind == "tree" && !d.f->is("species", "maple") && !d.f->is("species", "plum")) {
+        if (d.kind == "tree" && !d.f->is("species", "maple") && !d.f->is("species", "plum") && !isClipped(d)) {
             const float w = d.f->num("crown", 6);
             if (occ.get(d.c) & OC_BUILD) continue;
             const float r = hash2(int(d.c.x * 10), int(d.c.y * 10), 8);
@@ -475,6 +487,11 @@ void World::vegetation() {
             else if (d.f->is("species", "orange")) t = I_ORANGE;
             else if (d.f->is("species", "olive")) t = I_OLIVE;
             else if (d.f->is("species", "lime")) t = I_LIME;
+            else if (d.f->is("species", "palm")) t = I_PALM;
+            else if (d.f->is("species", "cypress")) t = I_CYPRESS;
+            else if (d.f->is("species", "shrub")) t = I_SHRUB;
+            else if (d.f->is("species", "oak")) t = I_OAK;
+            else if (d.f->is("species", "pine")) t = I_PINE;
             else if (planes) t = w < 4.6f ? I_ORANGE : w < 7 ? I_LIME : I_PLANE;  // small round ones line the avenue
             else if (w < 2.6f) t = I_SHRUB;
             else if (w < 4.4f) t = r < .5f ? I_ORANGE : r < .8f ? I_OLIVE : I_LIME;
@@ -649,6 +666,18 @@ void World::props() {
             car(p + perpL(d) * (side * (half - 1.02f)), std::atan2(h.y, h.x));
         }
     }
+    for (auto& r : roads)
+        for (auto& b : r.bays)
+            for (float s = b.from + (b.depth < 3 ? 3.1f : 1.5f); s < std::min(b.to, r.len) - 1.2f;
+                 s += b.depth < 3 ? 5.6f : 2.45f) {
+                vec2 d;
+                const vec2 m = roadPoint(r, s, &d), n = perpL(d) * b.side,
+                           p = m + n * (r.hw + (b.depth < 3 ? 1.05f : 2.45f));
+                const vec2 h = b.depth < 3 ? d : n * (g.chance(.75f) ? 1.f : -1.f);
+                bool clear = !(occ.get(p) & OC_BUILD) && (occ.get(p) & OC_ROAD);
+                for (auto& t : drawn) clear &= t.kind != "tree" || length(t.c - p) > 2.1f;
+                if (clear && g.chance(.66f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
+            }
     for (auto& d : drawn)
         if (d.kind == "cars")
             for (size_t i = 0; i + 1 < d.r.size(); i++) {  // rows of parked cars, side by side or nose to tail

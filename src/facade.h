@@ -23,12 +23,24 @@ struct Trim {  // how openings are dressed
     Color frame{240, 240, 238};
     Color shutter{225, 225, 220};
     Color door{96, 62, 40};
-    int glass = 0;
+    int glass = 0;    // dark frames
+    int frameNo = 0;  // colour of the window frame, see front.h
+    int pane = 0;     // how the window is divided
+    bool darkBlind = false;
 };
 // Wall surface between z0 and z1 with rectangular (or round-headed) holes cut out of it.
 void pierce(Mesh& m, const Wall& w, float z0, float z1, const std::vector<Open>& o, Mat mat, Color c);
 // Fills a hole: reveals, glass or door leaf, stone frame and sill.
 void dress(Mesh& m, const Wall& w, const Open& o, const Trim& t);
+float h01(uint64_t seed, int a, int b = 0, int c = 0);              // the same number for the same building, always
+bool partyWall(const World& w, const Building& b, const Wall& wl);  // another building stands against this wall
+struct RoofSpec {
+    float over = .5f, pitch = .42f, parapet = 0;
+    Color soffit{240, 239, 235};
+    Mat gable = M_PLASTER;
+};
+void meshRoof(const Building& b, Mesh& m, bool detail, float ze, const RoofSpec& rs);
+void meshHome(const World& w, const Building& b, Mesh& m, bool detail);  // front.cpp
 void balcony(Mesh& m, const Wall& w, float u0, float u1, float z, float depth, int style, Color slab, Color rail);
 void railing(Mesh& m, vec3 a, vec3 b, float h, Color c);
 void stripWall(const World& w, Mesh& m, vec2 a, vec2 b, float h, float thick, Mat mat, Color c, float below = .35f,
@@ -64,6 +76,14 @@ void meshCourt(const World& w, const Building& b, Mesh& m);
 void meshTownHall(const World& w, const Building& b, Mesh& m);
 void meshManor(const World& w, const Building& b, Mesh& m);
 void meshSquares(const World& w, Mesh& m);  // square.cpp
+void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const std::string& plant,
+                  const std::function<float(vec2)>& z, float twigs);
+void meshFence(const World& w, const Drawn& d, Mesh& m, bool detail);  // yards.cpp
+void meshClipped(const World& w, const Drawn& d, Mesh& m, bool detail);
+inline bool isClipped(const Drawn& d) {  // trees cut into shapes are built one by one
+    const std::string& s = d.f->get("species");
+    return d.kind == "tree" && (s == "umbrella" || s == "ball" || s == "cone");
+}
 // A loose round bush; tint picks the colour of its leaves (see the leaf shader).
 void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count, float size);  // square.cpp
 

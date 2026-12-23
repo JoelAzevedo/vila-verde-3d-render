@@ -133,7 +133,7 @@ static void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint) {
 }
 // A clipped hedge from a to b, standing on z(p).
 template <class Z>
-static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Plant& t, Z z) {
+static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Plant& t, Z z, float twigs = 26) {
     const float L = length(b - a);
     const vec2 d = normalize(b - a), n = perpL(d);
     const int K = std::max(1, int(std::ceil(L / 2.5f)));
@@ -161,7 +161,7 @@ static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Pl
                toWorld(p - w, z(p) + h - r * .5f), {x.x, 0, -x.y}, M_HEDGE, t.box, {0, 0}, {2 * half, h});
     }
     const float area = L * 2 * half + 2 * L * h;
-    for (int k = int(area * 26); k > 0; k--) {
+    for (int k = int(area * twigs); k > 0; k--) {
         const float u = g.f() * L, pick = g.f() * area;
         vec2 p = a + d * u;
         vec3 out(0, 1, 0);
@@ -176,6 +176,10 @@ static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Pl
         const bool bloom = t.bloom >= 0 && out.y > .5f && g.f() < .4f;
         twig(m, g, toWorld(p, z(p) + up), normalize(out), g.range(.12f, .17f) + t.loose, bloom ? t.bloom : t.leaf);
     }
+}
+void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const std::string& plant,
+                  const std::function<float(vec2)>& z, float twigs) {
+    hedge(m, g, a, b, half, h, plantOf(plant), z, twigs);
 }
 void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count,
           float size) {  // a clipped or loose round bush

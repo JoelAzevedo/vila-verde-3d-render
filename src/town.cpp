@@ -1,4 +1,6 @@
 // Reads areas and buildings from the map, then completes the town where the map has streets but no houses.
+#include <set>
+
 #include "facade.h"
 
 namespace vv {
@@ -477,7 +479,7 @@ void World::gardens() {
         l.w = c - a;
         l.d = d - edge;
         vec2 gp, go;
-        garagePosition(b, gp, go);
+        garagePosition(*this, b, gp, go);
         l.gate = clampv(dot(gp - l.o, t), -l.w / 2 + 2, l.w / 2 - 2);
         l.drive = dot(gp - l.o, n);
         l.r = {l.o - t * (l.w / 2), l.o + t * (l.w / 2), l.o + t * (l.w / 2) + n * l.d, l.o - t * (l.w / 2) + n * l.d};
@@ -743,7 +745,7 @@ void World::infill() {
                     l.d = D;
                 }
                 vec2 gp, go;
-                garagePosition(buildings[size_t(id)], gp, go);
+                garagePosition(*this, buildings[size_t(id)], gp, go);
                 l.gate = clampv(dot(gp - l.o, dm), -l.w / 2 + 2, l.w / 2 - 2);
                 l.drive = dot(gp - l.o, n);
                 l.r = {l.o - dm * (l.w / 2), l.o + dm * (l.w / 2), l.o + dm * (l.w / 2) + n * l.d,
@@ -781,11 +783,15 @@ void World::infill() {
     for (size_t i = 0; i < buildings.size(); i++) chunks[size_t(buildings[i].chunk)].buildings.push_back(int(i));
     for (size_t i = 0; i < lots.size(); i++)
         chunks[size_t(chunkOf(lots[i].o + lots[i].n * (lots[i].d / 2)))].lots.push_back(int(i));
+    for (size_t i = 0; i < drawn.size(); i++)
+        if (drawn[i].kind == "fence" || isClipped(drawn[i]))
+            chunks[size_t(chunkOf(drawn[i].c))].fences.push_back(int(i));
     // mapped houses get a short path or drive from the street to the door
     for (auto& b : buildings)
-        if (b.real && (b.kind == BK::House || b.kind == BK::Row || b.kind == BK::Apartment)) {
+        if (b.real && (b.kind == BK::House || b.kind == BK::Row || b.kind == BK::Apartment) &&
+            !b.notes.count("drive")) {
             vec2 p, o;
-            bool gar = garagePosition(b, p, o);
+            bool gar = garagePosition(*this, b, p, o);
             float L = 0;
             for (float d = 1; d < 17; d += .5f)
                 if (occ.get(p + o * d) & (OC_ROAD | OC_WALK)) {
@@ -799,7 +805,7 @@ void World::infill() {
             makeCCW(q);
             pDrive.push_back(toPath(q));
         }
-    Paths yd = subtract(subtract(unite(pYard), unite(unite(pCarriage, pSett), pWalk)), pPark);
+    Paths yd = subtract(subtract(unite(pYard), unite(unite(pCarriage, pSett), pWalk)), unite(pPark, pBed));
     drapeAll(intersect(yd, circle), cSurf, M_ASPHALT, Color(250, 248, 246), .01f);
     {  // in the centre the ground between shops or flats and the street is paved up to the pavement
         Paths fronts;
@@ -810,10 +816,21 @@ void World::infill() {
         const Paths street = unite(unite(pCarriage, pSett), pWalk);
         for (auto& q : intersect(inflate(unite(fronts), 9), inflate(street, 7))) pApron.push_back(q);
     }
-    Paths ap = subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark);
-    drapeAll(intersect(ap, circle), cSurf, M_CALCADA, Color(214, 200, 180), .01f);
+    Paths green = pBed;  // what is drawn as garden is not paved
+    for (auto& d : drawn) {
+        static const std::set<std::string> SOFT = {"lawn",  "garden", "meadow", "dry",      "soil",   "crop",
+                                                   "scrub", "gravel", "dirt",   "vineyard", "orchard"};
+        if (SOFT.count(d.kind) || (d.kind == "paved" && !d.f->get("look").empty())) green.push_back(toPath(d.r));
+    }
+    green = unite(green);
+    Paths ap =
+        subtract(subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark), green);
+    // in the town the pavement goes on to the walls of the houses
+    const Paths inner = circlePath(900, 90);
+    paveCubes(intersect(ap, inner), .125f);
+    drapeAll(intersect(subtract(ap, inner), circle), cSurf, M_CALCADA, Color(214, 200, 180), .01f);
     // driveways
-    Paths dr = subtract(subtract(unite(pDrive), unite(unite(pCarriage, pSett), pWalk)), pPark);
+    Paths dr = subtract(subtract(unite(pDrive), unite(unite(pCarriage, pSett), pWalk)), unite(pPark, pBed));
     for (auto& b : buildings)
         if (!b.real && b.kind == BK::House) pBuild.push_back(toPath(b.fp));
     dr = intersect(dr, circle);
@@ -859,6 +876,9 @@ void World::buildFar() {
     }
     for (size_t c = 0; c < chunks.size(); c++)
         for (int k : chunks[c].lots) meshLot(*this, lots[size_t(k)], cFar[c], false);
+    for (size_t c = 0; c < chunks.size(); c++)
+        for (int k : chunks[c].fences)
+            (isClipped(drawn[size_t(k)]) ? meshClipped : meshFence)(*this, drawn[size_t(k)], cFar[c], false);
     for (auto& y : yards)
         if (!y.paved) {
             Mesh& m = cAlways[size_t(chunkOf(y.c))];
@@ -874,6 +894,8 @@ void World::buildDetail(int c, Mesh& out) const {
     out.clear();
     for (int k : chunks[size_t(c)].buildings) meshBuilding(*this, buildings[size_t(k)], out, true);
     for (int k : chunks[size_t(c)].lots) meshLot(*this, lots[size_t(k)], out, true);
+    for (int k : chunks[size_t(c)].fences)
+        (isClipped(drawn[size_t(k)]) ? meshClipped : meshFence)(*this, drawn[size_t(k)], out, true);
 }
 
 std::vector<World::Step> World::steps() {

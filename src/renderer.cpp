@@ -221,7 +221,8 @@ enum {
     T_SEEN,
     T_BOUNCE,
     T_CLOUD,
-    T_GNDH
+    T_GNDH,
+    T_TOWN
 };
 void Renderer::bindTextures() const {
     bindTex(T_ALB, GL_TEXTURE_2D_ARRAY, tAlb);
@@ -245,6 +246,7 @@ void Renderer::bindTextures() const {
     bindTex(T_BOUNCE, GL_TEXTURE_2D, around.bounce ? around.bounce : tNoise);
     bindTex(T_CLOUD, GL_TEXTURE_2D, sky.shadow ? sky.shadow : tNoise);
     bindTex(T_GNDH, GL_TEXTURE_2D, around.ground ? around.ground : tNoise);
+    bindTex(T_TOWN, GL_TEXTURE_2D, around.town ? around.town : tNoise);
 }
 static void samplers(const Program& p) {
     static const std::pair<const char*, int> S[] = {
@@ -253,7 +255,7 @@ static void samplers(const Program& p) {
         {"uGroundV", T_GROUND},  {"uClass", T_CLASS},   {"uClassV", T_CLASS}, {"uImpA", T_IMPA},
         {"uImpN", T_IMPN},       {"uFont", T_FONT},     {"uMini", T_MINI},    {"uHgt", T_HGT},
         {"uShadowZ", T_SHADOWZ}, {"uEnv", T_ENV},       {"uProbe", T_CUBE},   {"uSeen", T_SEEN},
-        {"uBounce", T_BOUNCE},   {"uCloudSh", T_CLOUD}, {"uGndH", T_GNDH}};
+        {"uBounce", T_BOUNCE},   {"uCloudSh", T_CLOUD}, {"uGndH", T_GNDH},    {"uTown", T_TOWN}};
     for (auto& s : S) p.set(s.first, s.second);
     float metres[TEX_LAYERS], relief[TEX_LAYERS];
     for (int k = 0; k < TEX_LAYERS; k++) {

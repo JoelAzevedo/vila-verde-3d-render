@@ -9,6 +9,7 @@ namespace vv {
 class Surround {
 public:
     GLuint seen = 0, ground = 0, bounce = 0;  // 3D texture, ground height, reflected light (with smaller versions)
+    GLuint town = 0;  // height of houses and ground in the middle, half a metre a cell: for reflections
 
     void start();
     std::vector<Program*> programs() { return {&pSeen, &pBounce}; }

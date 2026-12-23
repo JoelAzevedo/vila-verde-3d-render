@@ -17,14 +17,14 @@ struct Scan {
 };
 static const Scan SCANS[TEX_LAYERS] = {
     {"plaster", 4, .004f, .06f, 0},     {"ashlar", 2.4f, .02f, .09f, .4f}, {"granite", 1.2f, .002f, .14f, .5f},
-    {"tile", 2.88f, .05f, .12f, .6f},   {"asphalt", 4, .007f, .13f, .5f},  {"sett", 1.6f, .025f, .16f, .6f},
+    {"tile", 2.88f, .05f, .12f, .6f},   {"asphalt", 4, .007f, .13f, .5f},  {"sett", 2.4f, .02f, .2f, .6f},
     {"calcada", 1.6f, .011f, .2f, .7f}, {"paver", 1.6f, .006f, .12f, .4f}, {"metal", 1, .03f, .4f, .3f},
     {"azulejo", .6f, .002f, .62f, .1f}, {"brick", 1.2f, .012f, .07f, .3f}, {"wood", 1.2f, .008f, .2f, .4f},
     {"bark", 1, .045f, .04f, .4f},      {"concrete", 3, .004f, .08f, .4f}, {"meadow", 2.6f, .05f, .04f, .4f},
     {"forest", 4, .05f, .03f, .4f},     {"soil", 2.4f, .12f, .03f, .3f},   {"gravel", 2, .028f, .07f, .5f},
     {"crop", 2, .16f, .06f, .5f},       {"hedge", 1.5f, .13f, .12f, .6f},  {"rock", 9, .9f, .06f, .4f},
     {"turf", 2.2f, .03f, .05f, .4f},    {"split", 2.4f, .06f, .06f, .5f},  {"gtile", 1.2f, .003f, .56f, .1f},
-    {"rubble", 3.2f, .04f, .07f, .4f},
+    {"rubble", 3.2f, .04f, .07f, .4f},  {"cubes", 1.44f, .01f, .17f, .5f},
 };
 static const char* const LEAVES[LEAF_LAYERS] = {"oak",  "plane", "pine",  "eucalypt", "olive", "cypress",
                                                 "palm", "vine",  "shrub", "lime",     "ginkgo"};

@@ -12,7 +12,7 @@ enum Mat : uint8_t {
     M_GRANITE,
     M_TILE,
     M_ASPHALT,
-    M_SETT,
+    M_SETT,  // granite setts; like M_CUBES laid at an angle: alpha 0..254 is 0..180 degrees
     M_CALCADA,
     M_PAVER,
     M_METAL,
@@ -32,6 +32,7 @@ enum Mat : uint8_t {
     M_SPLIT,   // split-faced granite blocks
     M_GTILE,   // glazed wall tiles, 20 x 12 cm
     M_RUBBLE,  // old granite walls of blocks of every size
+    M_CUBES,   // granite cubes of the pavements
     MAT_TEXTURED,
     M_PLAIN = 32,
     M_GLASS,
@@ -47,7 +48,13 @@ enum Mat : uint8_t {
     M_STAINED,
     M_LEAF,
     M_FENCE,
-    M_CURTAIN  // tinted band windows; alpha is the distance between mullions in 1/50 m
+    M_CURTAIN,  // tinted band windows; alpha is the distance between mullions in 1/50 m
+    M_SLATS,    // blinds, louvres, roller shutters; alpha is the height of one slat in 4 mm
+    M_STEEL,    // painted or zinc-coated steel: pipes, handrails
+    M_CLOTH,    // awnings
+    M_PAINT,    // road markings
+    M_SQUARES,  // white square tiles with dark joints
+    M_SLABS     // facing of smooth stone slabs, 1 x .5 m
 };
 
 struct Vertex {  // 28 bytes

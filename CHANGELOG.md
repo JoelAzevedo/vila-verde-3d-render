@@ -11,6 +11,41 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 1.1.0
+
+2026-12-23 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.1.0/vila-verde-1.1.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.1.0/vila-verde-1.1.0-windows.exe)
+
+**Português**
+
+- **Edifícios.** As fachadas de cerca de 170 edifícios do centro foram refeitas a partir do Street View, abertura a
+  abertura: alturas dos pisos, janelas, montras, varandas, molduras de granito, azulejos, cores, beirais, toldos e
+  desgaste. Os outros edifícios seguem agora o que é habitual na região para o seu tamanho e idade.
+- **Ruas e passeios.** Paralelepípedos assentes em espinha ou a direito, como em cada rua, passeios de cubos de granito,
+  lancis com juntas, lugares de estacionamento com linhas de pedra clara, caldeiras das árvores e passadeiras gastas.
+- **Junto à biblioteca.** Rotunda, muros, gradeamentos, sebes, portões e jardins das casas, no seu sítio.
+- **Materiais físicos (PBR).** Relevo e rugosidade próprios de cada material, metais e vidros com o reflexo certo e verniz
+  na pintura dos carros.
+- **Imperfeições.** Escorridos por baixo das janelas, tinta que descasca e mostra a pedra, humidade ao pé das paredes,
+  líquenes, musgo, manchas de óleo, fissuras e remendos no asfalto.
+- **Reflexos.** Montras, janelas, azulejos, carros e água refletem as casas que têm mesmo à frente, e não só o céu.
+
+**English**
+
+- **Buildings.** The fronts of about 170 buildings of the centre were rebuilt from Street View, opening by opening: floor
+  heights, windows, shop windows, balconies, granite frames, tiles, colours, eaves, awnings and wear. The other buildings
+  now follow what is usual in the region for their size and age.
+- **Streets and pavements.** Setts laid in herringbone or straight, as in each street, pavements of granite cubes, kerbs
+  with joints, parking bays marked with rows of pale stones, tree pits and worn crossings.
+- **Round the library.** The roundabout and the walls, railings, hedges, gates and gardens of the houses, in their places.
+- **Physically based materials (PBR).** Each material has its own relief and roughness, metals and glass mirror as they
+  should, and car paint has a clear coat.
+- **Imperfections.** Streaks below the windows, paint that peels and shows the stone, damp at the foot of the walls,
+  lichen, moss, oil stains, cracks and patches in the asphalt.
+- **Reflections.** Shop windows, panes, glazed tiles, cars and water mirror the houses that stand opposite, not only the
+  sky.
+
 ## 1.0.1
 
 2026-12-23 ·
