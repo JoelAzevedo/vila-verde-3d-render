@@ -65,7 +65,15 @@ static Parcel parcelAt(vec2 p) {
 }
 
 // Width of the paving around a landmark.
-static float apron(const Building& b) { return b.landmark == LM_NEWCHURCH || b.landmark == LM_LIBRARY ? 5.5f : 4.f; }
+static float apron(const Building& b) {
+    return b.landmark == LM_LIBRARY ? 5.5f : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL ? 1.6f : 4.f;
+}
+
+// Setts with a white lattice in front of the parish church, between the avenue and the west front.
+static Ring forecourt() {
+    const vec2 o(-2.2f, -149.2f), u(.957f, -.289f), v = perpL(u);
+    return {o - u * 9.f - v * 17.f, o - u * .1f - v * 17.f, o - u * .1f + v * 23.f, o - u * 9.f + v * 23.f};
+}
 
 void World::landCover() {
     const int N = GROUND_N;
@@ -118,7 +126,12 @@ void World::landCover() {
                 pid[q] = uint16_t(k.id);
                 c = k.r < .34f ? G_MEADOW : k.r < .56f ? G_DRY : k.r < .72f ? G_SOIL : G_LAWN;
                 if (k.edge < 1.4f) c = G_DRY;
-                if (length(p) < 330) c = k.r < .8f ? G_LAWN : G_MEADOW;  // mown around the centre
+                if (length(p) < 330) {
+                    c = k.r < .4f ? G_LAWN : k.r < .72f ? G_MEADOW : k.r < .86f ? G_SOIL : G_DRY;
+                    if (c == G_SOIL)  // kitchen gardens lie behind the houses, not on the street
+                        for (int a = 0; a < 8; a++)
+                            if (occ.get(p + rot({14, 0}, float(a) * PI / 4)) & OC_ROAD) c = G_LAWN;
+                }
             } else {
                 Parcel k = parcelAt(p);
                 ang[q] = k.ang;
@@ -155,7 +168,6 @@ void World::landCover() {
                 break;
             default: break;
         }
-    paint(garden, G_LAWN);
     for (auto& l : lots) {
         float r = hash2(int(l.seed & 0xffff), 3);
         paint(l.r, l.urban ? (r < .72f   ? G_LAWN
@@ -194,7 +206,7 @@ void World::landCover() {
             built.swap(t);
         }
     }
-    static const Color base[] = {Color(104, 116, 62), Color(92, 116, 56), Color(140, 131, 84),  Color(74, 76, 48),
+    static const Color base[] = {Color(101, 109, 66), Color(88, 105, 58), Color(134, 126, 86),  Color(74, 76, 48),
                                  Color(122, 98, 74),  Color(98, 112, 56), Color(158, 147, 127), Color(170, 165, 154),
                                  Color(120, 118, 76), Color(76, 95, 50)};
     for (int j = 0; j < N; j++)
@@ -227,7 +239,10 @@ void World::landCover() {
     };
     addHard(pDrive);
     addHard(pYard);
+    addHard(pApron);
     mark(plaza, OC_PATH);
+    mark(square, OC_PATH);
+    mark(forecourt(), OC_PATH);
     for (auto& b : buildings)
         if (b.landmark) mark(b.fp, OC_PATH, apron(b));
     for (int j = 0; j < N; j++)
@@ -342,6 +357,23 @@ void World::vegetation() {
                     if (clear(p, 2, OC_ROAD | OC_WALK | OC_BUILD | OC_PATH | OC_LOT))
                         plant(g.chance(.7f) ? I_OAK : I_PLANE, p, g.range(.5f, .95f));
                 }
+    // back gardens and leftover ground inside the town: fruit trees, bushes and self-sown groves
+    if (!town.outer.empty()) {
+        const float T = 7.5f;
+        for (float y = -2000; y < 2000; y += T)
+            for (float x = -2000; x < 2000; x += T) {
+                vec2 p(x + g.f() * T * .9f, y + g.f() * T * .9f);
+                if (!inside(town, p) || !clear(p, 2.4f, HARD | OC_LOT | OC_AREA | OC_WATER)) continue;
+                float k = fbm(p.x / 46, p.y / 46, 3, 61);
+                if (!g.chance(k > .56f ? .8f : k > .47f ? .26f : .05f)) continue;
+                float r = g.f();
+                if (r < .3f) plant(I_OLIVE, p, g.range(.5f, .85f));
+                else if (r < .55f) plant(I_SHRUB, p, g.range(.9f, 1.5f));
+                else if (r < .85f) plant(I_OAK, p, g.range(.4f, .75f));
+                else if (r < .95f) plant(I_PLANE, p, g.range(.4f, .65f));
+                else plant(I_CYPRESS, p, g.range(.5f, .7f));
+            }
+    }
     // hedgerow and field trees
     for (float y = -2000; y < 2000; y += 17)
         for (float x = -2000; x < 2000; x += 17) {
@@ -419,8 +451,37 @@ void World::vegetation() {
                       p, a.kind == AK::Garden && a.area > 5000 ? g.range(.65f, 1.1f) : g.range(.45f, .8f));
             }
     }
-    for (vec2 c : {vec2(1, 30), vec2(10, 40), vec2(24, 27), vec2(-3, 50), vec2(18, 55), vec2(33, 48)})
-        if (clear(c, 2, HARD)) plant(I_PLANE, c, g.range(.6f, .8f));
+    {  // tall planes along the avenue where it passes the square
+        const vec2 a(26, 5), b(45, 64), d = normalize(b - a), n = perpL(d);
+        for (float s = 6; s < length(b - a) - 2; s += 8.4f)
+            for (float o : {5.4f, 11.8f, -5.4f}) {
+                vec2 c = a + d * (s + (o > 6 ? 4.2f : 0.f)) + n * o;
+                if (clear(c, .8f, OC_ROAD | OC_BUILD)) plant(I_PLANE, c, g.range(.92f, 1.12f));
+            }
+        // the same planes go on through the garden of Praca da Republica
+        const vec2 c0(46, 68), c1(93, 267), e = normalize(c1 - c0), o1 = perpL(e);
+        for (float t = 4; t < length(c1 - c0); t += 8.6f)
+            for (int k = -2; k < 3; k++) {
+                vec2 c =
+                    c0 + e * (t + (k & 1 ? 4.3f : 0.f)) + o1 * (float(k < 0 ? k : k + 1) * 6.4f - (k < 0 ? -1.f : 1.f));
+                if (!g.chance(.1f) && clear(c, .8f, OC_ROAD | OC_BUILD | OC_WALK))
+                    plant(I_PLANE, c, g.range(.86f, 1.1f));
+            }
+        // young trees in box hedges along Praca do Municipio, older ones round the car-park ramp
+        for (vec2 c : {vec2(6.7f, -24), vec2(2.3f, -38.7f), vec2(-2, -53), vec2(-6.3f, -67.1f), vec2(-10.7f, -81.9f),
+                       vec2(-15, -95)})
+            plant(I_PLANE, c, g.range(.4f, .48f));
+        for (vec2 c :
+             {vec2(-40, -30), vec2(-37, -22), vec2(-36, -36), vec2(-43, -25), vec2(-41, -17), vec2(-46.5f, -21)})
+            if (clear(c, 1, OC_ROAD | OC_BUILD)) plant(I_OAK, c, g.range(.6f, .8f));
+        // parish church: clipped bushes and cypresses between avenue and forecourt
+        const vec2 o(-2.2f, -149.2f), u(.957f, -.289f), v = perpL(u);
+        for (int k = 0; k < 9; k++) {
+            vec2 c = o - u * (11.f + float(k % 2)) + v * (-15.f + 4.6f * float(k));
+            if (clear(c, .6f, OC_ROAD | OC_WALK | OC_BUILD))
+                plant(k % 4 == 1 ? I_CYPRESS : I_SHRUB, c, k % 4 == 1 ? .6f : 1.f);
+        }
+    }
     for (auto& [id, n] : osm.nodes)
         if (n.tags.is("natural", "tree") && length(n.p) < 1990) plant(I_PLANE, n.p, .7f);  // individually mapped trees
     // street trees on the wider pavements
@@ -443,10 +504,6 @@ void World::vegetation() {
                 if (ok) plant(t, p, q.range(.42f, .56f));
             }
     }
-    for (int k = 0; k < 7; k++)
-        for (vec2 c : {vec2(-31.f + k * 2.9f, -14.f - k * 10.f), vec2(-15.f + k * 2.9f, -19.f - k * 10.f)})
-            if (inside(plaza, c) && distToRing(plaza, c) > 1.5f && clear(c, 2, OC_ROAD | OC_BUILD | OC_WALK))
-                plant(I_PLANE, c, g.range(.62f, .74f));  // the square by the town hall
 }
 
 void World::props() {
@@ -495,13 +552,14 @@ void World::props() {
                     }
                 }
         }
+    // the two squares: black lamp posts along the avenue, round the garden and beside the plane trees
+    for (vec2 p : {vec2(6.6f, -31.6f), vec2(2.2f, -46), vec2(-2.1f, -60.2f), vec2(-6.4f, -74.6f), vec2(-10.8f, -88.6f),
+                   vec2(-24.5f, -19), vec2(-28.6f, -36), vec2(-32.4f, -50), vec2(-34.5f, -74), vec2(-14.5f, 27),
+                   vec2(-9.5f, 44), vec2(-4.5f, 60), vec2(13.5f, 20), vec2(19, 38), vec2(24, 54)})
+        lamp(p, {1, 0}, I_LAMP2);
     for (int k = 0; k < 6; k++) {
-        vec2 p(-29.6f + k * 2.9f, -19.f - k * 10.f), q = p + vec2(16, -5);
-        for (vec2 c : {p, q})
-            if (inside(plaza, c)) {
-                if (k % 2 == 0) lamp(c, {1, 0}, I_LAMP2);
-                add(I_BENCH, c + vec2(1.1f, 1.9f), 1, 1.28f + (c.x < -10 ? PI : 0));
-            }
+        vec2 p = vec2(15.5f, 21) + vec2(1.95f, 6.05f) * float(k);
+        if (!(occ.get(p) & (OC_BUILD | OC_ROAD | OC_TREE))) add(I_BENCH, p, 1, 1.28f + PI);
     }
     for (size_t i = 0; i < lit.size(); i++) lampMap[i] = uint8_t(clampv(lit[i], 0.f, 1.f) * 255);
     // cars: mapped car parks half full, some along residential kerbs
@@ -841,7 +899,10 @@ void World::sports() {
                 mark(rectRing(c, b.u, hu + 3, hv + 3), OC_AREA | OC_BUILD);
             }
         } else if (a.kind == AK::Playground) {
-            surface(a.p.outer, M_GRAVEL, Color(222, 206, 172));
+            const bool centre = length(a.c) < 300;  // red safety surface in Praca da Republica
+            Paths q = subtract({toPath(a.p.outer)}, unite(pCycle));
+            drapeAll(intersect(q, circle), cSurf, centre ? M_CONCRETE : M_GRAVEL,
+                     centre ? Color(204, 116, 108) : Color(222, 206, 172), .02f);
             playground(m, *this, a, b);
         } else if (a.kind == AK::Platform) surface(a.p.outer, M_PAVER, Color(214, 210, 202), .06f);
         else if (a.kind == AK::Tank) {
@@ -857,20 +918,40 @@ void World::sports() {
             drapeAll(intersect(p, circle), cSurf, M_PAVER, Color(224, 218, 206), .01f);
         }
     }
-    Paths civic;
-    civic.push_back(toPath(plaza));
+    // Paving of the civic centre. Praca do Municipio: pale slabs with darker joints; the square north of the library:
+    // calcada with a lattice of stone bands; the church forecourt: setts with a white lattice.
+    const Paths road = unite(unite(unite(pCarriage, pSett), unite(pWalk, pPark)), pBuild);
+    Paths aprons;
     for (auto& b : buildings)
         if (b.landmark)
-            for (auto& q : inflate({toPath(b.fp)}, apron(b))) civic.push_back(q);
-    civic = subtract(subtract(unite(civic), unite(unite(pCarriage, pSett), unite(pWalk, pPark))), pBuild);
-    Paths bands;
-    vec2 u = normalize(vec2(.28f, -.96f)), v = perpL(u);
-    for (int k = -2; k < 14; k++) bands.push_back(toPath(rectRing(vec2(-20, -5) + u * (k * 8.f), v, 60, .3f)));
-    for (int k = -5; k < 7; k++)
-        bands.push_back(toPath(rectRing(vec2(-20, -5) + v * (k * 8.f) + u * 40.f, u, 70, .3f)));
-    bands = intersect(intersect(unite(bands), {toPath(plaza)}), civic);
-    drapeAll(intersect(subtract(civic, bands), circle), cSurf, M_CALCADA, Color(238, 233, 224), .02f);
-    drapeAll(bands, cSurf, M_SETT, Color(168, 164, 160), .02f);
+            for (auto& q : inflate({toPath(b.fp)}, apron(b))) aprons.push_back(q);
+    const vec2 south = normalize(vec2(-.29f, -.957f)), east = perpL(south);
+    auto lattice = [&](const Paths& area, vec2 o, float pitch, float half, bool diagonal, bool straight, Mat bm,
+                       Color bc, Mat lm, Color lc) {
+        Paths lines;
+        for (int k = -16; k <= 16; k++) {
+            float s = float(k) * pitch;
+            if (straight) {
+                lines.push_back(toPath(rectRing(o + south * s, east, 110, half)));
+                lines.push_back(toPath(rectRing(o + east * s, south, 110, half)));
+            }
+            if (diagonal) {
+                vec2 p = normalize(south + east), q = perpL(p);
+                lines.push_back(toPath(rectRing(o + east * s, p, 150, half * .8f)));
+                lines.push_back(toPath(rectRing(o + east * s, q, 150, half * .8f)));
+            }
+        }
+        lines = intersect(unite(lines), area);
+        drapeAll(intersect(subtract(area, lines), circle), cSurf, bm, bc, .02f);
+        drapeAll(intersect(lines, circle), cSurf, lm, lc, .02f);
+    };
+    const Paths p1 = subtract({toPath(plaza)}, road), p2 = subtract({toPath(square)}, unite(road, p1)),
+                p3 = subtract({toPath(forecourt())}, road);
+    lattice(p1, {-6.6f, -15}, 9.6f, .16f, false, true, M_PAVER, Color(214, 207, 197), M_PAVER, Color(168, 162, 154));
+    lattice(p2, {-8, 24}, 6.2f, .17f, true, true, M_CALCADA, Color(226, 214, 194), M_PAVER, Color(246, 241, 230));
+    lattice(p3, {-6, -150}, 2.6f, .13f, true, false, M_SETT, Color(142, 140, 138), M_PAVER, Color(240, 238, 232));
+    drapeAll(intersect(subtract(subtract(unite(aprons), road), unite(unite(p1, p2), p3)), circle), cSurf, M_CALCADA,
+             Color(238, 233, 224), .02f);
 }
 
 void World::cemeteries() {

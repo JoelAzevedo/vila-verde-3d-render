@@ -28,14 +28,14 @@ struct Place {
 };  // heights above local ground
 static const Place PLACES[] = {
     {"Overview", {-300, -2350}, 1180, {40, -330}, 0},
-    {"Library", {47, -27}, 8.5f, {-1, 1}, 5.4f},
-    {"Town square", {-14.5f, -58}, 1.7f, {-3, -4}, 6},
-    {"New parish church", {-37, -120}, 8, {2.4f, -150.8f}, 15},
-    {"Chapel of Santo António", {18.5f, 9.5f}, 2.4f, {45, 1}, 4.5f},
+    {"Library", {15, 55}, 7.5f, {-1, 6}, 5.2f},
+    {"Town square", {-6, -100}, 9, {-19, -48}, 1},
+    {"New parish church", {-29, -140.5f}, 7, {-1, -149.4f}, 12.5f},
+    {"Chapel of Santo António", {23.5f, -15}, 3.6f, {42, -1}, 4.2f},
     {"Praça da República", {96, 78}, 34, {52, 190}, 0},
-    {"Old church of São Paio", {372, -664}, 9, {410, -680}, 5},
+    {"Old church of São Paio", {385, -697}, 7, {405, -681}, 6.5f},
     {"Vilaverdense stadium", {968, -92}, 40, {1070, 20}, 0},
-    {"Barbudo church", {-1322, -96}, 13, {-1277, -132}, 6},
+    {"Barbudo church", {-1314, -107}, 9, {-1281, -128}, 6.5f},
     {"Rio Homem", {1452, -1190}, 24, {1330, -1400}, 0},
 };
 static const int NPLACES = int(sizeof PLACES / sizeof *PLACES);
@@ -377,7 +377,7 @@ struct App {
         }
         // what the colours mean while the mapped / estimated view is on
         if (env.source) {
-            static const char* K[] = {"Mapped", "Estimated"};
+            static const char* K[] = {"Mapped outline", "Placed by eye or estimated"};
             const Color sw[] = {Color(38, 150, 196), Color(236, 138, 44)};
             float w = 24 * S, x, y = narrow ? 98 * S : 14 * S;
             for (auto k : K) w += r.text.width(k, 14 * S) + 34 * S;
@@ -412,8 +412,9 @@ struct App {
             u.text(x + n.x - r.text.width("N", 11 * S) / 2, y + n.y + 4 * S, 11 * S, "N", ink);
         }
         {  // the credit the map's licence asks for, wherever there is room
-            float y = !page ? H - 38 * S : W / S >= 1180 ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
-            u.text(18 * S, y, 11.5f * S, "Map © OpenStreetMap contributors", Color(255, 255, 255, 200), .3f, 1);
+            float y = !page ? H - 38 * S : W / S >= 1480 ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
+            u.text(18 * S, y, 11.5f * S, "Map © OpenStreetMap contributors, Overture Maps, Microsoft",
+                   Color(255, 255, 255, 200), .3f, 1);
         }
         if (!page && !help) {
             std::string k = walk ? "WASD walk, Shift run, F fly" : "WASD fly, Q E down and up, F walk";
@@ -433,7 +434,7 @@ struct App {
                                          {"K", "Let the clock run"},
                                          {"L", "Names: streets, shops, off"},
                                          {"R", "Measure a distance"},
-                                         {"V", "Show what is mapped and what is estimated"},
+                                         {"V", "Show which outlines are mapped"},
                                          {"M, U", "Minimap, hide all panels"},
                                          {"P", "Save a picture"},
                                          {"Esc", "Quit"}};
@@ -552,7 +553,7 @@ struct App {
         ready = true;
         cam = placeCam(1);
         logf(
-            "%d mapped and %d estimated buildings, %.0f km of streets, %d trees, %zu triangles before close-up detail\n",
+            "%d buildings with a mapped outline, %d placed by eye or estimated, %.0f km of streets, %d trees, %zu triangles before close-up detail\n",
             world.stats.realBuildings, world.stats.estBuildings, world.stats.roadKm, world.stats.trees,
             world.stats.tris);
         return true;

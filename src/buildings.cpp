@@ -33,7 +33,7 @@ void pierce(Mesh& m, const Wall& w, float z0, float z1, const std::vector<Open>&
     for (auto& q : o)
         if (q.arch) {  // spandrels turn the square head into a round one
             float r = (q.u1 - q.u0) / 2, uc = (q.u0 + q.u1) / 2, zs = q.z1 - r;
-            const int N = 8;
+            const int N = 12;
             for (int k = 0; k < N; k++) {
                 float a0 = PI * k / N, a1 = PI * (k + 1) / N, x0 = uc - r * std::cos(a0), x1 = uc - r * std::cos(a1),
                       y0 = zs + r * std::sin(a0), y1 = zs + r * std::sin(a1);
@@ -89,7 +89,7 @@ void dress(Mesh& m, const Wall& w, const Open& o, const Trim& t) {
         if (!o.arch) w.slab(m, o.u0, o.u1, o.z1, o.z1 + q, 0, e, t.mat, t.col);
         else {
             float r = W / 2, uc = (o.u0 + o.u1) / 2, zs = o.z1 - r;
-            const int K = 8;
+            const int K = 12;
             for (int k = 0; k < K; k++) {
                 float a0 = PI * k / K, a1 = PI * (k + 1) / K;
                 auto P = [&](float an, float rr) { return w.P(uc - rr * std::cos(an), zs + rr * std::sin(an), e); };
@@ -544,7 +544,7 @@ bool garagePosition(const Building& b, vec2& p, vec2& out) {
 }
 
 void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
-    if (b.landmark && b.landmark != LM_TOWNHALL && b.landmark != LM_COURT) return;  // drawn by landmarks.cpp
+    if (b.landmark) return;  // drawn by landmarks.cpp and civic.cpp
     const Color stone(200, 193, 182), white(240, 239, 235);
     const float eave = b.eave();
     Rng rng(b.seed);

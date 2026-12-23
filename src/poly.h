@@ -46,4 +46,8 @@ Paths circlePath(double radius, int segments = 1440);
 
 void triangulate(const Poly& p, Ring& verts, std::vector<uint32_t>& idx);
 
+// Squares up an outline traced from aerial images: edges that run nearly along or across the main direction are made
+// exactly so. Gives the outline back unchanged where that would alter its shape.
+Ring squareUp(const Ring& r);
+
 }  // namespace vv

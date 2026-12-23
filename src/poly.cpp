@@ -221,4 +221,65 @@ void triangulate(const Poly& p, Ring& verts, std::vector<uint32_t>& idx) {
             std::swap(idx[i + 1], idx[i + 2]);
 }
 
+Ring squareUp(const Ring& in) {
+    Ring r = simplify(in, .3f);
+    if (r.size() < 4) return r;
+    makeCCW(r);
+    const size_t n = r.size();
+    float sx = 0, sy = 0;
+    for (size_t i = 0; i < n; i++) {
+        vec2 d = r[(i + 1) % n] - r[i];
+        float a = 4 * std::atan2(d.y, d.x), L = length(d);
+        sx += L * std::cos(a);
+        sy += L * std::sin(a);
+    }
+    const float base = std::atan2(sy, sx) / 4;
+    struct Edge {
+        vec2 mid, dir;
+        float len;
+        int axis;  // 0 to 3 for a quarter turn from the main direction, -1 for an oblique edge
+    };
+    std::vector<Edge> e;
+    for (size_t i = 0; i < n; i++) {
+        vec2 a = r[i], b = r[(i + 1) % n], d = b - a;
+        float L = length(d), t = std::atan2(d.y, d.x) - base, q = std::round(t / (PI / 2)), off = t - q * PI / 2;
+        int axis = std::fabs(off) < .32f || L < 1.6f ? (int(q) % 4 + 4) % 4 : -1;
+        float g = base + axis * PI / 2;
+        vec2 dir = axis < 0 ? d / std::max(L, 1e-3f) : vec2(std::cos(g), std::sin(g));
+        if (!e.empty() && axis >= 0 && e.back().axis == axis &&
+            std::fabs(cross(dir, (a + b) * .5f - e.back().mid)) < 1.1f) {
+            Edge& p = e.back();  // same wall, traced in two pieces
+            p.mid = (p.mid * p.len + (a + b) * (.5f * L)) / (p.len + L);
+            p.len += L;
+            continue;
+        }
+        if (!e.empty() && axis >= 0 && e.back().axis == axis) {  // a step between two parallel walls
+            float h = g + (cross(dir, (a + b) * .5f - e.back().mid) > 0 ? PI / 2 : -PI / 2);
+            e.push_back({a, {std::cos(h), std::sin(h)}, .5f, (axis + (h > g ? 1 : 3)) % 4});
+        }
+        e.push_back({(a + b) * .5f, dir, L, axis});
+    }
+    if (e.size() > 4 && e.front().axis >= 0 && e.front().axis == e.back().axis) {
+        Edge &p = e.front(), &q = e.back();
+        if (std::fabs(cross(p.dir, q.mid - p.mid)) > 1.1f) return r;
+        p.mid = (p.mid * p.len + q.mid * q.len) / (p.len + q.len);
+        e.pop_back();
+    }
+    Ring out;
+    for (size_t i = 0; i < e.size(); i++) {
+        const Edge &p = e[(i + e.size() - 1) % e.size()], &q = e[i];
+        float k = cross(p.dir, q.dir);
+        if (std::fabs(k) < .2f) return r;
+        out.push_back(p.mid + p.dir * (cross(q.mid - p.mid, q.dir) / k));
+    }
+    if (out.size() < 4) return r;
+    float A = signedArea(r), B = signedArea(out);
+    if (B < .85f * A || B > 1.18f * A) return r;
+    Paths u = unite({toPath(out)});  // a crossing outline falls into pieces
+    if (u.size() != 1 || std::fabs(areaOf(toPolys(u)[0].outer) - B) > .02f * B) return r;
+    for (vec2 p : out)
+        if (distToRing(r, p) > 1.7f) return r;
+    return out;
+}
+
 }  // namespace vv

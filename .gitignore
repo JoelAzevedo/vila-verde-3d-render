@@ -1,5 +1,4 @@
 build*/
-/data/buildings.geojson
 vila-verde-*.png
 .DS_Store
 .vs/

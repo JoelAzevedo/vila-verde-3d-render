@@ -43,7 +43,8 @@ enum Mat : uint8_t {
     M_POOL,
     M_STAINED,
     M_LEAF,
-    M_FENCE
+    M_FENCE,
+    M_CURTAIN  // tinted band windows; alpha is the distance between mullions in 1/50 m
 };
 
 struct Vertex {  // 28 bytes

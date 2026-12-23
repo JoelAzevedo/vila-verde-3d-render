@@ -55,11 +55,11 @@ struct Px {
 };
 static vec3 grey(float g) { return {g, g, g}; }
 static vec3 speckle(float u, float v, float base, int k) {  // granite: quartz, feldspar and mica grains
-    float a = pn(u * 170, v * 170, 170, k), b = pn(u * 96, v * 96, 96, k + 3);
-    float g = base + .16f * (a - .5f) + .12f * (b - .5f);
+    float a = pn(u * 256, v * 256, 256, k), b = pn(u * 140, v * 140, 140, k + 3);
+    float g = base + .11f * (a - .5f) + .09f * (b - .5f);
     vec3 c(g * 1.01f, g * .985f, g * .95f);
-    if (a > .84f) c = c * .62f;
-    else if (b > .82f) c = c * 1.12f;
+    if (a > .85f) c = c * .78f;
+    else if (b > .82f) c = c * 1.07f;
     return c;
 }
 
@@ -84,7 +84,7 @@ static Px sample(int m, float u, float v) {
             float ex = std::min(fx, 1 - fx) * .6f, ey = std::min(fy, 1 - fy) * .3f, e = std::min(ex, ey),
                   j = smoothst(.004f, .016f, e);
             int cc = ((c % 4) + 4) % 4;
-            float tone = .87f + .13f * ph(cc, r, 8, 7);
+            float tone = .9f + .1f * ph(cc, r, 8, 7);
             vec3 s = speckle(u, v, .8f, 40) * tone;
             if (ph(cc, r, 8, 9) > .7f) s = s * vec3(1.03f, .99f, .93f);
             o.c = mix(grey(.55f), s, j);
@@ -157,8 +157,8 @@ static Px sample(int m, float u, float v) {
             int c = int(x), r = int(y);
             float fx = x - c, fy = y - r, e = std::min(std::min(fx, 1 - fx), std::min(fy, 1 - fy)),
                   j = smoothst(.008f, .028f, e),
-                  t = .76f + .1f * ph(c, r, 4, 8) + .08f * (pf(u, v, 40, 3, 6) - .5f) +
-                      .1f * (pf(u, v, 3, 4, 16) - .5f);
+                  t = .79f + .05f * ph(c, r, 4, 8) + .08f * (pf(u, v, 40, 3, 6) - .5f) +
+                      .05f * (pf(u, v, 3, 4, 16) - .5f);
             o.c = mix(grey(.42f), vec3(t, t * .985f, t * .96f), j);
             o.h = j;
             o.gloss = .1f;

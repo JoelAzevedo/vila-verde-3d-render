@@ -94,6 +94,7 @@ void World::parseRoads() {
         if (r.cls <= RC::Living && r.cls != RC::Unclassified && !noWalk && (r.urban || tagged))
             r.walk = r.cls == RC::Primary ? 2.2f : r.cls <= RC::Tertiary ? 2.0f : 1.6f;
         if (r.roundabout) r.walk = r.urban ? 2.f : 0;
+        if (w.id == 133342393 || w.id == 133342394) r.hw = 2.f;  // the two sides of Avenida Abade de Priscos
         // resample to 8 m so the road can follow the ground, keeping shared map nodes shared
         for (size_t i = 0; i < p.size(); i++) {
             auto f = vid.find(ids[i]);
@@ -359,6 +360,10 @@ void World::surfaces() {
             ringsInside.push_back(toPath(l));
         }
     }
+    {  // planted strip between the two sides of Avenida Abade de Priscos
+        vec2 a(12, -112), b(60, -126.4f), n = perpL(normalize(b - a)) * 1.25f;
+        pIsland.push_back(toPath({a - n, b - n, b + n, a + n}));
+    }
     std::map<std::pair<int, int>, std::pair<int, float>>
         ends;  // (surface, vertex) -> number of road ends there, narrowest half width
     for (auto& r : roads)
@@ -453,7 +458,7 @@ void World::surfaces() {
             ter.drape(q, cSurf[size_t(k)], centre ? M_CALCADA : M_PAVER,
                       centre ? Color(236, 232, 224) : Color(222, 219, 212), KERB);
     });
-    drapeAll(pIsland, cSurf, M_GRASS, Color(168, 205, 120), .22f);
+    drapeAll(pIsland, cSurf, M_GRASS, Color(142, 160, 104), .22f);
     auto edges = [&](const Paths& p, float h, Color c) {
         for (auto& q : toPolys(p)) {
             auto one = [&](const Ring& r) {

@@ -148,6 +148,27 @@ void World::parseAreas() {
             areas.push_back(a);
         }
     }
+    // car parks along Avenida Abade de Priscos and beside the parish church, seen from above but not on the map
+    int64_t serial = -910000;
+    auto parking = [&](const Ring& r) {
+        Area a;
+        a.kind = AK::Parking;
+        a.p.outer = r;
+        makeCCW(a.p.outer);
+        a.id = serial--;
+        a.area = areaOf(r);
+        a.c = centroid(r);
+        areas.push_back(a);
+    };
+    auto strip = [&](vec2 a, vec2 b, float s0, float s1, float o0, float o1) {
+        vec2 d = normalize(b - a), n = perpL(d);
+        parking({a + d * s0 + n * o0, a + d * s1 + n * o0, a + d * s1 + n * o1, a + d * s0 + n * o1});
+    };
+    strip({8, -107}, {62, -123}, 16, 53, 2.1f, 7.1f);
+    strip({6, -114}, {60, -130}, 9, 54, -7.1f, -2.1f);
+    const vec2 o(-2.2f, -149.2f), u(.957f, -.289f);
+    strip(o, o + u, 1.5f, 21, 6.3f, 22.5f);
+    strip(o, o + u, 1.5f, 19, -17, -6.3f);
 }
 
 void World::parseBuildings() {
@@ -157,6 +178,7 @@ void World::parseBuildings() {
         makeCCW(r);
         vec2 c = centroid(r);
         if (std::any_of(r.begin(), r.end(), [](vec2 p) { return length(p) > 1997; })) return;
+        if (id == 347382653) return;  // front part of the town hall, drawn with it
         Building b;
         b.fp = r;
         b.id = id;
@@ -173,14 +195,14 @@ void World::parseBuildings() {
         else if (id == 159377826) b.landmark = LM_TOWNHALL;
         else if (id == 159377839) b.landmark = LM_COURT;
         else if (id == 347382578) b.landmark = LM_NEWCHURCH;
+        else if (id == 347382701) b.landmark = LM_HALL;
         else if (id == 419451257) b.landmark = LM_OLDCHURCH;
         else if (id == 900361977) b.landmark = LM_BARBUDO;
         else if (k == "church" || k == "chapel" || am == "place_of_worship") b.landmark = A > 60 ? LM_RURALCHURCH : 0;
         if (b.landmark == LM_TOWNHALL || b.landmark == LM_COURT) {
             b.kind = BK::Public;
-            b.levels = 3;
-            b.levelH = 3.7f;
-            b.flags = BF_QUOINS;
+            b.levels = 2;
+            b.levelH = 4.4f;
         } else if (b.landmark) {
             b.kind = BK::Church;
             b.levels = 2;
@@ -274,12 +296,34 @@ void World::parseBuildings() {
                     {"building:levels", "2"}};
             take(a.id, t, a.p.outer);
         }  // mapped as a shop outline only
+    // Two landmarks without a usable outline on the map, placed and sized from aerial photographs.
+    auto place = [&](int landmark, BK kind, int levels, const char* name, vec2 c, vec2 u, float hu, float hv) {
+        Building b;
+        b.kind = kind;
+        b.landmark = landmark;
+        b.real = false;
+        b.levels = levels;
+        b.levelH = 3.45f;
+        b.name = name;
+        b.id = -900000 - landmark;
+        b.seed = mix64(uint64_t(landmark) * 7919);
+        b.fp = rectRing(c, normalize(u), hu, hv);
+        b.c = centroid(b.fp);
+        b.rad = std::hypot(hu, hv);
+        buildings.push_back(b);
+    };
+    place(LM_CHAPEL, BK::Church, 2, "Capela de Santo António", {43.2f, -.6f}, {.682f, .731f}, 11.2f, 3.6f);
+    place(LM_MANOR, BK::Public, 3, "", {30.4f, -29.6f}, {.28f, .96f}, 13.3f, 4.6f);
     // downloaded outlines add what OpenStreetMap does not have
     const size_t mapped = buildings.size();
     int64_t serial = 0;
     for (auto& f : outlines) {
+        // The outlines traced from aerial images sit about 3.5 m south-east of the map here. The shift was found by
+        // sliding them until they overlapped the mapped streets least; all four quarters of the town agree on it.
+        const vec2 shift = f.osm ? vec2() : vec2(-3, 1.7f);
         Ring r;
-        for (auto& q : f.outline) r.push_back(proj.toMap(q.second, q.first));
+        for (auto& q : f.outline) r.push_back(proj.toMap(q.second, q.first) + shift);
+        r = squareUp(r);
         vec2 c = centroid(r);
         serial--;
         if (length(c) > 1997) continue;
@@ -309,21 +353,9 @@ void World::parseBuildings() {
                         break;
                     }
                 }
-    // the chapel is on the map as a point; its outline is sized from its description
-    for (auto& [id, n] : osm.nodes)
-        if (n.tags.is("amenity", "place_of_worship") && n.tags.get("name").find("Santo Ant") == 0) {
-            Building b;
-            b.kind = BK::Church;
-            b.landmark = LM_CHAPEL;
-            b.name = "Capela de Santo António";
-            b.id = id;
-            b.seed = mix64(uint64_t(id));
-            b.fp = rectRing(n.p + vec2(.6f, 0), normalize(vec2(.957f, -.29f)), 6.1f, 3.35f);
-            b.c = centroid(b.fp);
-            b.rad = 7.2f;
-            buildings.push_back(b);
-        }
-    stats.realBuildings = int(buildings.size());
+    centreBlocks();
+    stats.realBuildings =
+        int(std::count_if(buildings.begin(), buildings.end(), [](const Building& b) { return b.real; }));
 }
 
 // ----------------------------------------------------------------
@@ -382,12 +414,12 @@ void World::occupancy() {
         if (b.landmark == LM_CHAPEL || b.landmark == LM_NEWCHURCH || b.landmark == LM_LIBRARY)
             mark(b.fp, OC_AREA, b.landmark == LM_NEWCHURCH ? 9.f : 8.f);
         else if (b.landmark) mark(b.fp, OC_AREA, 6.f);
-    // civic square between library, court, town hall and avenue
-    plaza = {{-45, 15}, {-26, 11}, {-23, 18},   {-10, 21},  {16, 13},   {9, -16},
-             {27, -14}, {6, -78},  {-19, -100}, {-38, -64}, {-39, -44}, {-47, -16}};
+    // Praca do Municipio, between library, town hall and avenue, and the paved square north of the library
+    plaza = {{-45, 15},   {-26, 11},  {-23, 18},     {-10, 21},     {16, 13},   {26, 5},    {20, -12.5f}, {-7, -102},
+             {-21, -101}, {-49, -92}, {-41.5f, -68}, {-37, -48.6f}, {-41, -39}, {-33, -36}, {-31, -15},   {-46, -9}};
     mark(plaza, OC_AREA);
-    garden = {{-7, 19}, {15, 12}, {31, 13}, {46, 60}, {26, 66}, {-6, 66}, {-19, 22}};
-    mark(garden, OC_AREA);
+    square = {{-22, 19.5f}, {-7, 19}, {15, 12}, {20, 5}, {26, 5}, {44, 62}, {29.5f, 60}, {-9, 72.5f}, {-9.4f, 62}};
+    mark(square, OC_AREA);
     for (auto& b : buildings) {
         Building c = b;
         finishBuilding(c);
@@ -396,11 +428,89 @@ void World::occupancy() {
     }
 }
 
+// Real houses get a garden: the free ground between the street and a few metres behind the house, with a wall and gate.
+void World::gardens() {
+    const uint8_t TAKEN = OC_ROAD | OC_WALK | OC_BUILD | OC_LOT | OC_WATER | OC_AREA | OC_PATH;
+    for (size_t i = 0; i < buildings.size(); i++) {
+        const Building& b = buildings[i];
+        if (b.landmark || length(b.c) > 1960) continue;
+        const float A = areaOf(b.fp);
+        const bool urban = !town.outer.empty() && inside(town, b.c);
+        if ((b.kind == BK::Apartment || b.kind == BK::Market || b.kind == BK::Industrial) && A > 200) {
+            // blocks and halls stand on paved ground
+            for (auto& q : toPolys(inflate({toPath(b.fp)}, b.kind == BK::Apartment ? 3.2f : 5.5f))) {
+                bool ok = true;
+                for (vec2 p : q.outer) ok &= !(occ.get(p) & (OC_WATER | OC_LOT));
+                if (ok) (b.kind == BK::Apartment ? pApron : pYard).push_back(toPath(q.outer));
+            }
+            continue;
+        }
+        if (urban && length(b.c) < 420 && (b.kind == BK::Row || (b.flags & BF_SHOPS)))
+            for (auto& q : toPolys(inflate({toPath(b.fp)}, 2.6f))) pApron.push_back(toPath(q.outer));
+        if (b.kind != BK::House || A < 62 || (b.flags & BF_SHOPS)) continue;
+        float s;
+        int k = nearestRoad(b.c, 40, &s);
+        if (k < 0) continue;
+        const Road& r = roads[size_t(k)];
+        vec2 t, f = roadPoint(r, s, &t), n = perpL(t);
+        if (dot(b.c - f, n) < 0) {
+            n = -n;
+            t = -t;
+        }
+        float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f;
+        for (vec2 p : b.fp) {
+            float u = dot(p - f, t), v = dot(p - f, n);
+            u0 = std::min(u0, u);
+            u1 = std::max(u1, u);
+            v0 = std::min(v0, v);
+            v1 = std::max(v1, v);
+        }
+        const float edge = r.hw + r.walk + .4f;
+        if (v0 < edge + 1.3f || u1 - u0 > 34) continue;  // straight on the street
+        auto clear = [&](float ua, float ub, float va, float vb) {
+            for (float u = ua; u <= ub + .01f; u += std::max(.45f, (ub - ua) / std::ceil((ub - ua) / .9f + .01f)))
+                for (float v = va; v <= vb + .01f; v += .9f)
+                    if (occ.get(f + t * u + n * v, 255) & TAKEN) return false;
+            return true;
+        };
+        if (!clear(u0, u1, edge + .3f, v0 - 1)) continue;
+        Rng g(b.seed ^ 5);
+        const float side = urban ? g.range(3, 6) : g.range(4, 9), deep = urban ? g.range(5, 12) : g.range(8, 20);
+        float a = u0 - .7f, c = u1 + .7f, d = v1 + .8f;
+        while (u0 - a < side && clear(a - .9f, a - .9f, edge + .3f, v1 + .8f)) a -= .8f;
+        while (c - u1 < side && clear(c + .9f, c + .9f, edge + .3f, v1 + .8f)) c += .8f;
+        while (d - v1 < deep && clear(a, c, d + .9f, d + .9f)) d += .8f;
+        Lot l;
+        l.building = int(i);
+        l.seed = b.seed;
+        l.urban = urban;
+        l.t = t;
+        l.n = n;
+        l.o = f + t * ((a + c) / 2) + n * (edge - .2f);
+        l.w = c - a;
+        l.d = d - edge;
+        vec2 gp, go;
+        garagePosition(b, gp, go);
+        l.gate = clampv(dot(gp - l.o, t), -l.w / 2 + 2, l.w / 2 - 2);
+        l.drive = dot(gp - l.o, n);
+        l.r = {l.o - t * (l.w / 2), l.o + t * (l.w / 2), l.o + t * (l.w / 2) + n * l.d, l.o - t * (l.w / 2) + n * l.d};
+        makeCCW(l.r);
+        if (dot(go, n) < -.5f) {  // the door looks at the street: a drive leads to it
+            vec2 p = l.o + t * l.gate - n * .4f, e = gp + go * .02f;
+            Ring q = {p - t * 1.45f, p + t * 1.45f, e + t * 1.45f, e - t * 1.45f};
+            makeCCW(q);
+            pDrive.push_back(toPath(q));
+        }
+        mark(l.r, OC_LOT);
+        lots.push_back(l);
+    }
+}
+
 void World::infill() {
     for (auto& c : chunks) c.buildings.clear();
     const uint8_t BUILD_ON = OC_ROAD | OC_WALK | OC_BUILD | OC_LOT | OC_WATER | OC_AREA | OC_PATH;
     Rng rng(20260613);
-    stats.estBuildings = 0;
+    stats.estBuildings = int(buildings.size()) - stats.realBuildings;
     std::vector<vec2> hamlets;
     for (auto& [id, n] : osm.nodes)
         if (n.tags.is("place", "hamlet") || n.tags.is("place", "village") || n.tags.is("place", "locality") ||
@@ -482,7 +592,15 @@ void World::infill() {
         poi.push_back({n.p, t.get("name"), id});
     }
     std::sort(poi.begin(), poi.end(), [](const Poi& a, const Poi& b) { return a.id < b.id; });
-    if (!outlines.empty()) poi.clear();  // the real outlines are there, nothing to estimate
+    if (!outlines.empty()) {  // the real buildings are there: nothing to estimate, but shops get shop windows
+        for (auto& q : poi)
+            for (auto& b : buildings)
+                if (!b.landmark && length(b.c - q.p) < b.rad + 6 && (inside(b.fp, q.p) || distToRing(b.fp, q.p) < 5) &&
+                    (b.kind == BK::House || b.kind == BK::Row || b.kind == BK::Apartment))
+                    b.flags |= BF_SHOPS;
+        poi.clear();
+        gardens();
+    }
     for (auto& q : poi) {
         if (occ.get(q.p) & OC_BUILD) continue;
         float s;
@@ -696,6 +814,17 @@ void World::infill() {
         }
     Paths yd = subtract(subtract(unite(pYard), unite(unite(pCarriage, pSett), pWalk)), pPark);
     drapeAll(intersect(yd, circle), cSurf, M_ASPHALT, Color(250, 248, 246), .01f);
+    {  // in the centre the ground between shops or flats and the street is paved up to the pavement
+        Paths fronts;
+        for (auto& b : buildings)
+            if (length(b.c) < 450 && !b.landmark &&
+                (b.kind == BK::Apartment || b.kind == BK::Row || (b.flags & BF_SHOPS)))
+                fronts.push_back(toPath(b.fp));
+        const Paths street = unite(unite(pCarriage, pSett), pWalk);
+        for (auto& q : intersect(inflate(unite(fronts), 9), inflate(street, 7))) pApron.push_back(q);
+    }
+    Paths ap = subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark);
+    drapeAll(intersect(ap, circle), cSurf, M_PAVER, Color(196, 191, 184), .01f);
     // driveways
     Paths dr = subtract(subtract(unite(pDrive), unite(unite(pCarriage, pSett), pWalk)), pPark);
     for (auto& b : buildings)
@@ -739,7 +868,7 @@ void World::buildFar() {
     for (auto& b : buildings) {
         size_t c = size_t(b.chunk);
         if (b.landmark) meshLandmark(*this, b, cAlways[c]);
-        if (!b.landmark || b.landmark == LM_TOWNHALL || b.landmark == LM_COURT) meshBuilding(*this, b, cFar[c], false);
+        else meshBuilding(*this, b, cFar[c], false);
     }
     for (size_t c = 0; c < chunks.size(); c++)
         for (int k : chunks[c].lots) meshLot(*this, lots[size_t(k)], cFar[c], false);

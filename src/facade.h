@@ -36,4 +36,33 @@ void stripWall(const World& w, Mesh& m, vec2 a, vec2 b, float h, float thick, Ma
 void pediment(Mesh& m, const Wall& w, float u0, float u1, float z, float rise, float out, Mat mat, Color c, Color face);
 void cross3(Mesh& m, vec2 p, vec2 along, float z, float h, Color c);
 
+// stone details shared by landmarks.cpp and civic.cpp
+const Color GRANITE(216, 201, 175), GRANITE_DK(192, 179, 158), WHITE(244, 242, 236), TILES(168, 100, 76),
+    IRON(40, 43, 43), BLUE(150, 184, 222);
+struct Frame {
+    vec2 o, u, v;
+    vec2 at(float a, float b) const { return o + u * a + v * b; }
+};  // u runs into the building, v to its left
+void walls(Mesh& m, const Ring& r, float z0, float z1, Mat mt, Color c);
+void pinnacle(Mesh& m, vec2 p, vec2 u, float z, float s);
+void band(Mesh& m, const Ring& r, float z0, float z1, float out, Color c = GRANITE);
+void quoins(Mesh& m, const Ring& r, float z0, float z1, float wd, float out = .06f);
+void pyramid(Mesh& m, vec2 c, vec2 u, float h0, float z, float rise, Mat mt, Color col);
+void steps(Mesh& m, vec2 c, vec2 along, vec2 out, float half, float zTop, float zBot, float tread = .34f);
+void disc(Mesh& m, const Wall& q, float c, float z, float rx, float ry, float out, Mat mt, Color col, int n = 20);
+void lunette(Mesh& m, const Wall& q, float c, float z, float rx, float ry, float o0, float o1, Mat mt, Color col,
+             float inner = 0);  // half ellipse standing on z; with inner > 0 only its rim
+void arms(Mesh& m, const Wall& q, float c, float z, float h);  // carved shield under a mural crown
+void recess(Mesh& m, const Wall& q, float u0, float u1, float z0, float z1, float depth, Mat mt, Color c, Color side);
+// Part of a wall, optionally standing in front of it.
+inline Wall part(const Wall& q, float u0, float u1, float out = 0) { return Wall(q.at(u0, out), q.at(u1, out)); }
+Wall wallNear(const Ring& r, vec2 p);  // the side of an outline that passes closest to p
+
+// civic.cpp
+void meshLibrary(const World& w, const Building& b, Mesh& m);
+void meshCourt(const World& w, const Building& b, Mesh& m);
+void meshTownHall(const World& w, const Building& b, Mesh& m);
+void meshManor(const World& w, const Building& b, Mesh& m);
+void meshSquares(const World& w, Mesh& m);
+
 }  // namespace vv

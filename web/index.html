@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vila Verde 1:1</title>
-<meta name="claude:search" content="Interactive 3D model of the town of Vila Verde, Braga, Portugal at real scale, centred on the municipal library with a 2 km radius. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which buildings are mapped and which are estimated. A C++ program compiled to WebAssembly.">
+<meta name="claude:search" content="Interactive 3D model of the town of Vila Verde, Braga, Portugal at real scale, centred on the municipal library with a 2 km radius. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.72);--panel:rgba(16,24,26,.78);--line:rgba(255,255,255,.14);--accent:#e24a3a}
@@ -50,7 +50,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   <button id="walk" aria-pressed="false">Walk</button>
   <label class="time"><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day"><output id="clock">10:36</output></label>
   <button id="names" aria-pressed="true">Names</button>
-  <button id="real" aria-pressed="false" title="Blue: mapped in OpenStreetMap. Orange: estimated.">What is real</button>
+  <button id="real" aria-pressed="false" title="Blue: the outline comes from a map. Orange: placed by eye or estimated.">What is real</button>
   <button id="tape" aria-pressed="false">Measure</button>
 </div>
 <script>

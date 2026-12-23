@@ -10,36 +10,24 @@ distances.
 
 | | |
 |---|---|
-| ![The town from the south](docs/images/town.jpg) | ![The whole 2 km circle](docs/images/overview.jpg) |
-| ![The library and the chapel in the evening](docs/images/evening.jpg) | ![The new parish church at night](docs/images/night.jpg) |
+| ![Praça do Município and the avenue in the evening](docs/images/evening.jpg) | ![The new parish church](docs/images/church.jpg) |
+| ![The town hall, the gardens and the library from above](docs/images/town.jpg) | ![The whole 2 km circle](docs/images/overview.jpg) |
 
 ## What is real and what is estimated
 
 | Part of the model | Where it comes from |
 |---|---|
 | Streets, paths, streams, car parks, pitches, pools, power lines, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, since almost none have a mapped width. |
-| 206 building outlines: library, town hall, court, churches, schools, apartment blocks, shops | **Mapped outline.** Heights, colours and façades are estimated, because the map rarely has them. |
-| Library, town hall, court, churches and chapel | **Mapped outline, interpreted façade.** Modelled one by one, from written descriptions where there are any. No photo was used. |
-| About 3,300 other houses and sheds | **Estimated.** The map has streets here but no houses, so typical ones are placed along the real streets. |
-| Ground | **Measured.** NASA elevation data with a point every 30 m or so. Heights can be a few metres off, and walls and terraces are missing. |
-| Fields, vineyards, trees, cars, street lamps, benches | **Estimated**, apart from a few mapped woods and trees. |
+| Outlines of 4,327 buildings | **Mapped.** 204 from OpenStreetMap. The other 4,123 are outlines that Microsoft traced by machine from aerial images, published by Overture Maps. They can be 3 or 4 m off, and some buildings are missing. |
+| Library, town hall, court, churches and the squares between them | **Modelled one by one after photographs**: Google Street View, the satellite view of Google Maps and pictures on the web. Outlines are mapped, details are judged by eye. |
+| 27 buildings within 300 m of the library that no map has, the granite manor and the chapel | **Placed by eye** from the satellite view of Google Maps, good to about 3 m. |
+| Heights, façades and colours of all other buildings | **Estimated** from size and position. For about 20 blocks in the centre, the number of floors and the type of roof follow photographs. |
+| Ground | **Measured.** NASA elevation data with a point every 30 m or so. Heights can be a few metres off, and most walls and terraces are missing. |
+| Fields, vineyards, gardens, trees, cars, street lamps, benches | **Estimated**, apart from a few mapped woods and trees and the planting around the library. |
 
-Press `V` in the program to see it in colour: blue buildings are mapped, orange ones are estimated.
+Press `V` in the program to see it in colour: outlines from a map are blue, the ones placed by eye are orange.
 
-![Mapped in blue, estimated in orange](docs/images/mapped-estimated.jpg)
-
-### Replace the estimated houses with the real ones
-
-Overture Maps publishes free building outlines traced from aerial images. If you download them for this area, the
-program uses them in place of the estimated houses:
-
-```sh
-pip install overturemaps
-overturemaps download --bbox=-8.4602,41.6312,-8.4119,41.6673 -f geojson --type=building -o data/buildings.geojson
-```
-
-Start the program again and it picks the file up. To go back, delete the file. This was tested with a sample file in the
-same format, not with the real download.
+![Mapped outlines in blue, the ones placed by eye in orange](docs/images/mapped-estimated.jpg)
 
 ## Build and run
 
@@ -86,7 +74,7 @@ has not been run on Windows or macOS yet.
 | `N`, `K` | Night or day; let the clock run |
 | `L` | Names: landmarks and streets, shops too, or none |
 | `R` | Measure: click two points |
-| `V` | Show what is mapped and what is estimated |
+| `V` | Show which building outlines are mapped |
 | `M`, `U` | Minimap; hide all panels |
 | `P` | Save a picture |
 | `H` | Show these controls |
@@ -138,10 +126,11 @@ Then open http://localhost:8000.
 
 | File | What it does |
 |---|---|
-| `src/osm`, `src/terrain`, `src/footprints` | Read the map, the elevation grid and the optional building outlines |
+| `src/osm`, `src/terrain`, `src/footprints` | Read the map, the elevation grid and the building outlines |
 | `src/roads.cpp` | Streets, pavements, markings, crossings, bridges, water; levels the ground around them |
-| `src/town.cpp` | Decides what each mapped building is and places the estimated ones |
-| `src/buildings.cpp`, `src/landmarks.cpp` | Façades and roofs; the library, churches and chapel |
+| `src/town.cpp`, `src/centre.cpp` | Decide what each building is; gardens; corrections for the blocks around the library |
+| `src/buildings.cpp` | Façades and roofs |
+| `src/civic.cpp`, `src/landmarks.cpp` | Library, town hall, court, manor and squares; churches and chapel |
 | `src/nature.cpp` | Fields, woods, trees, street furniture, power lines, sports pitches, names |
 | `src/models.cpp`, `src/textures.cpp` | Trees, cars, lamps and all materials, generated when the program starts |
 | `src/renderer.cpp`, `src/shaders.h`, `src/sun.cpp` | Drawing, shadows, sky and the position of the sun |
@@ -153,7 +142,10 @@ Then open http://localhost:8000.
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
   [Open Database License](https://opendatacommons.org/licenses/odbl/). If you share the model or pictures of it, keep
   this credit.
+- Building outlines: [Overture Maps Foundation](https://overturemaps.org), release 2026-12-16.0, with data from Microsoft
+  ML Buildings, also under the Open Database License.
 - Elevation: NASA SRTM, public domain.
+- Google Maps and Street View were only looked at. No Google image, map tile or 3D model is in this repository.
 - The Inter typeface is under the SIL Open Font License. Clipper2, Earcut and stb are included in `third_party/` with
   their licences. The OpenGL loader there was generated with [glad](https://github.com/Dav1dde/glad), whose output is in
   the public domain, with parts from Khronos under Apache 2.0.

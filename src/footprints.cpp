@@ -134,6 +134,7 @@ std::vector<Footprint> readFootprints(const std::string& geojson) {
         b.floors = int(q["num_floors"].number);
         b.use = q["class"].text;
         b.name = q["names"]["primary"].text;
+        for (auto& s : q["sources"].items) b.osm |= s["dataset"].text == "OpenStreetMap";
         auto take = [&](const Json& polygon) {  // outer ring only; courtyards are rare here
             if (polygon.items.empty()) return;
             b.outline.clear();

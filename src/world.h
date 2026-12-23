@@ -266,7 +266,7 @@ public:
     std::vector<Label> labels;
     std::vector<StreetLabel> streetLabels;
     Poly town;
-    Ring plaza, garden;
+    Ring plaza, square;
     std::vector<Chunk> chunks;
     std::vector<TerrainVertex> tv;
     std::vector<uint32_t> ti;
@@ -298,7 +298,7 @@ public:
 
     std::vector<Mesh> cSurf, cOver, cAlways, cFar, cWater;
     std::array<std::vector<Inst>, I_COUNT> cInst;
-    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard;
+    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard, pApron;
 
 private:
     void parseAreas();
@@ -312,6 +312,8 @@ private:
     void waterMesh();
     void occupancy();
     void infill();
+    void gardens();
+    void centreBlocks();
     void landCover();
     void vegetation();
     void props();
@@ -337,6 +339,18 @@ void gableRoof(Mesh& m, vec2 c, vec2 u, float hu, float hv, float overU, float o
 void flatRoof(Mesh& m, const Ring& fp, float z, float parapet, Color wall, Color deck);
 
 // landmark numbers used by Building::landmark
-enum { LM_NONE, LM_LIBRARY, LM_TOWNHALL, LM_COURT, LM_NEWCHURCH, LM_CHAPEL, LM_OLDCHURCH, LM_BARBUDO, LM_RURALCHURCH };
+enum {
+    LM_NONE,
+    LM_LIBRARY,
+    LM_TOWNHALL,
+    LM_COURT,
+    LM_NEWCHURCH,
+    LM_CHAPEL,
+    LM_OLDCHURCH,
+    LM_BARBUDO,
+    LM_MANOR,
+    LM_HALL,
+    LM_RURALCHURCH
+};
 
 }  // namespace vv

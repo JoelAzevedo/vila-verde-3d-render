@@ -1,6 +1,5 @@
-// Optional building outlines from a GeoJSON file, in the format of the Overture Maps "building" download.
-// OpenStreetMap has few houses in Vila Verde; with data/buildings.geojson present, these outlines replace the
-// estimated ones. The README has the one-line download command.
+// Building outlines from a GeoJSON file, in the format of the Overture Maps "building" download. OpenStreetMap has few
+// houses in Vila Verde, so most of the town comes from here. Without the file, houses are estimated along the streets.
 #pragma once
 #include "core.h"
 
@@ -11,6 +10,7 @@ struct Footprint {
     float height = 0;                                // metres, 0 when unknown
     int floors = 0;                                  // 0 when unknown
     std::string use, name;
+    bool osm = false;  // already comes from OpenStreetMap
 };
 std::vector<Footprint> readFootprints(const std::string& geojson);
 

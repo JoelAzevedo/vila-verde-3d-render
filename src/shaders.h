@@ -274,6 +274,14 @@ static const char* OBJ_FS = R"GLSL(
             float so = max(fr, sh);
             outc = mix(glass, shade(P, N, V, solid, .3, .04, .9, 0.), so);
             raw = true;
+        } else if (vM == 46) {  // tinted band windows
+            float s = a8 * .02, w = max(fw.x, .004),
+                  fr = ss(s * .5 - .035 - w, s * .5 - .035 + w, abs(mod(vUV.x, s) - s * .5));
+            float f = .09 + .91 * pow(1. - sat(dot(N, V)), 5.);
+            vec3 g = vC.rgb * vC.rgb * (uAmbSky * .55 + uSunCol * .16 * max(dot(N, uSun), 0.)) +
+                     mirrored(reflect(-V, N)) * f * 1.15 + vec3(.8, .95, .62) * uNight * .16;
+            outc = mix(g, shade(P, N, V, vec3(.36, .4, .38), .3, .04, .9, 0.), fr);
+            raw = true;
         } else if (vM == 34) {  // shop fronts: the view ray is followed into a room behind the glass
             float bw = max(vC.r * 4., 1.), hh = max(vC.g * 4., 1.), w = max(fw.x, .004);
             float x = mod(vUV.x, bw), e = min(x, bw - x);
