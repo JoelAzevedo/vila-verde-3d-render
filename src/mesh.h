@@ -4,7 +4,7 @@
 
 namespace vv {
 
-// Materials below MAT_TEXTURED are layers of the procedural texture array (textures.cpp);
+// Materials below MAT_TEXTURED are layers of the texture array (textures.cpp);
 // the rest are drawn by special cases in the surface shader (shaders.h).
 enum Mat : uint8_t {
     M_PLASTER,
@@ -29,6 +29,7 @@ enum Mat : uint8_t {
     M_HEDGE,
     M_ROCK,
     M_TURF,
+    M_SPLIT,  // split-faced granite blocks
     MAT_TEXTURED,
     M_PLAIN = 32,
     M_GLASS,

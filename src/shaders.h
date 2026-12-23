@@ -176,7 +176,7 @@ static const char* OBJ_FS = R"GLSL(
     uniform int uKind;
 #endif
     uniform sampler2DArray uAlb, uNrm, uLeaf;
-    uniform float uTexM[22];
+    uniform float uTexM[TEXN];
     uniform float uHighlight;
     layout(location = 0) out vec4 oC;
 #ifdef BAKE
@@ -206,7 +206,7 @@ static const char* OBJ_FS = R"GLSL(
         vec3 alb = col, emi = vec3(0);
         bool raw = false;
         vec3 outc;
-        if (vM < 22) {
+        if (vM < TEXN) {
             vec2 uv = vUV / uTexM[vM];
             vec4 t = texture(uAlb, vec3(uv, float(vM))), b = texture(uNrm, vec3(uv, float(vM)));
             alb = t.rgb * col;
@@ -486,8 +486,8 @@ static const char* TER_FS = R"GLSL(
     in vec3 vN;
     uniform sampler2D uGround, uClass;
     uniform sampler2DArray uAlb, uNrm;
-    uniform float uTexM[22];
-    uniform vec3 uTexAvg[22];
+    uniform float uTexM[TEXN];
+    uniform vec3 uTexAvg[TEXN];
     layout(location = 0) out vec4 oC;
     void main() {
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);

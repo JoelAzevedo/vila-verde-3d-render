@@ -1,0 +1,176 @@
+// The official land-use map (data/landuse.geojson) as rasters, cut into fields, gardens and vineyards.
+#include "world.h"
+
+namespace vv {
+
+static LandUse useOf(const std::string& code) {
+    static const std::pair<const char*, LandUse> table[] = {
+        // longest match wins
+        {"1.1.1", U_TOWN},       {"1.1.2.1", U_HOUSES},   {"1.1.2.2", U_SPARSE},
+        {"1.2.1.1", U_INDUSTRY}, {"1.2.1.2", U_INDUSTRY}, {"1.3", U_PUBLIC},
+        {"1.5", U_BARE},         {"1.6", U_BARE},         {"1.7", U_BARE},
+        {"1.8", U_GREEN},        {"2.1", U_CROPS},        {"2.2.1", U_VINES},
+        {"2.2.2", U_ORCHARD},    {"2.2.3", U_OLIVES},     {"2.2.2.3", U_ORCHARD_ROWS},
+        {"2.3", U_CROPS},        {"2.4", U_GREENHOUSE},   {"3.", U_PASTURE},
+        {"4.", U_FARMED_TREES},  {"5.1.1.3", U_OAKS},     {"5.1.1.4", U_OAKS},
+        {"5.1.1.6", U_EUCALYPT}, {"5.1.1.7", U_ACACIA},   {"5.1.1.8", U_MIXED},
+        {"5.1.2", U_PINES},      {"6.", U_SCRUB},         {"9.", U_WATER}};
+    LandUse u = U_NONE;
+    size_t best = 0;
+    for (auto& t : table)
+        if (std::strlen(t.first) > best && !code.compare(0, std::strlen(t.first), t.first)) {
+            best = std::strlen(t.first);
+            u = t.second;
+        }
+    return u;
+}
+
+// What grows in one parcel. r is a random number that belongs to the parcel.
+static GroundClass typeOf(LandUse u, float r) {
+    struct Share {
+        GroundClass g;
+        float to;
+    };
+    auto pick = [&](std::initializer_list<Share> s) {
+        for (auto& q : s)
+            if (r < q.to) return q.g;
+        return (s.end() - 1)->g;
+    };
+    switch (u) {
+        case U_TOWN:
+            return pick(
+                {{G_PAVED, .4f}, {G_LAWN, .62f}, {G_GRAVEL, .72f}, {G_DRY, .82f}, {G_SOIL, .9f}, {G_MEADOW, 1}});
+        case U_HOUSES:
+            return pick(
+                {{G_LAWN, .3f}, {G_MEADOW, .5f}, {G_DRY, .64f}, {G_SOIL, .76f}, {G_CROP, .88f}, {G_ORCHARD, 1}});
+        case U_SPARSE:
+            return pick({{G_LAWN, .18f},
+                         {G_MEADOW, .46f},
+                         {G_DRY, .6f},
+                         {G_SOIL, .7f},
+                         {G_CROP, .82f},
+                         {G_VINE, .9f},
+                         {G_ORCHARD, 1}});
+        case U_INDUSTRY: return pick({{G_PAVED, .6f}, {G_GRAVEL, .84f}, {G_DRY, 1}});
+        case U_PUBLIC: return pick({{G_LAWN, .45f}, {G_PAVED, .8f}, {G_DRY, 1}});
+        case U_BARE: return pick({{G_DRY, .4f}, {G_GRAVEL, .75f}, {G_SOIL, 1}});
+        case U_GREEN: return G_LAWN;
+        case U_CROPS:
+            return pick({{G_MAIZE, .33f},
+                         {G_CROP, .42f},
+                         {G_SOIL, .5f},
+                         {G_STUBBLE, .64f},
+                         {G_MEADOW, .82f},
+                         {G_DRY, .93f},
+                         {G_VINE, 1}});
+        case U_PASTURE: return pick({{G_MEADOW, .75f}, {G_DRY, 1}});
+        case U_VINES: return G_VINE;
+        case U_ORCHARD:
+        case U_ORCHARD_ROWS:
+        case U_OLIVES: return G_ORCHARD;
+        case U_GREENHOUSE: return G_SOIL;
+        case U_OAKS:
+        case U_EUCALYPT:
+        case U_ACACIA:
+        case U_MIXED:
+        case U_PINES: return G_FOREST;
+        case U_SCRUB: return G_SCRUB;
+        case U_WATER: return G_BANK;
+        default: return G_MEADOW;
+    }
+}
+static float parcelSide(LandUse u) {  // usual length of a parcel in metres, 0 for uses that are not divided
+    switch (u) {
+        case U_TOWN: return 20;
+        case U_HOUSES: return 26;
+        case U_SPARSE: return 34;
+        case U_INDUSTRY:
+        case U_PUBLIC:
+        case U_BARE: return 45;
+        case U_CROPS: return 92;
+        case U_PASTURE: return 130;
+        case U_VINES:
+        case U_ORCHARD:
+        case U_ORCHARD_ROWS:
+        case U_OLIVES: return 240;
+        default: return 0;
+    }
+}
+
+namespace {
+struct Cut {
+    vec2 u;
+    float t;
+    int a, b;  // where to go on either side: another cut, or ~index of a field
+};
+struct Divider {
+    std::vector<Field>& fields;
+    std::vector<Cut> cuts;
+    LandUse use;
+    int patch;
+    Rng g;
+    float side;
+    int divide(vec2 c, vec2 u, float hu, float hv) {
+        if (hv > hu) {
+            std::swap(hu, hv);
+            u = perpL(u);
+        }
+        if (side <= 0 || 2 * hu < side * g.range(.75f, 1.35f) || cuts.size() > 4000) {
+            float r = g.f();
+            fields.push_back({c, u, hu, hv, patch, typeOf(use, r), g.f()});
+            return ~int(fields.size() - 1);
+        }
+        const float t = g.range(-.26f, .26f) * hu;
+        const int k = int(cuts.size());
+        cuts.push_back({u, dot(c, u) + t, 0, 0});
+        int a = divide(c + u * ((t - hu) / 2), u, (t + hu) / 2, hv),
+            b = divide(c + u * ((t + hu) / 2), u, (hu - t) / 2, hv);
+        cuts[size_t(k)].a = a;
+        cuts[size_t(k)].b = b;
+        return k;
+    }
+};
+}  // namespace
+
+// Fills the rasters use and field; field stays 0 along the banks and paths between fields.
+void World::divideLand() {
+    for (auto& f : landuse)
+        if (f.shape == GeoFeature::Area) {
+            LandPatch q;
+            q.use = useOf(f.get("code"));
+            for (size_t k = 0; k < f.rings.size(); k++) {
+                Ring r;
+                for (auto& a : f.rings[k]) r.push_back(proj.toMap(a.second, a.first));
+                if (r.size() < 3) continue;
+                if (k) q.p.holes.push_back(r);
+                else q.p.outer = r;
+            }
+            if (q.p.outer.empty()) continue;
+            q.box = orientedBox(q.p.outer);
+            patches.push_back(q);
+        }
+    for (size_t k = 0; k < patches.size(); k++) {
+        LandPatch& q = patches[k];
+        Divider d{fields, {}, q.use, int(k), Rng(mix64(k * 7919 + 5)), parcelSide(q.use)};
+        const int root = d.divide(q.box.c, q.box.u, q.box.hu + 6, q.box.hv + 6);
+        const float bank = q.use == U_CROPS ? 1.5f : q.use == U_SPARSE || q.use == U_HOUSES ? .7f : 0;
+        use.fill(q.p, [&](uint8_t& c, int i, int j) {
+            c = q.use;
+            vec2 p = use.centre(i, j);
+            // field boundaries are never quite straight
+            p += vec2(vnoise(p.x / 38, p.y / 38, 71) - .5f, vnoise(p.x / 38, p.y / 38, 72) - .5f) *
+                 std::min(9.f, d.side * .12f);
+            int n = root;
+            float edge = 1e9f;
+            while (n >= 0) {
+                const Cut& s = d.cuts[size_t(n)];
+                float o = dot(p, s.u) - s.t;
+                edge = std::min(edge, std::fabs(o));
+                n = o < 0 ? s.a : s.b;
+            }
+            field.at(i, j) = edge < bank ? uint16_t(0) : uint16_t(~n + 1);
+        });
+    }
+}
+
+}  // namespace vv

@@ -35,6 +35,10 @@ bool World::load(std::string& err) {
             return false;
         }
     }
+    o = findData("landuse.geojson");
+    if (!o.empty()) landuse = readFeatures(readFile(o, &ok));
+    o = findData("traced.geojson");
+    if (!o.empty()) traced = readFeatures(readFile(o, &ok));
     return true;
 }
 
@@ -148,31 +152,14 @@ void World::parseAreas() {
             areas.push_back(a);
         }
     }
-    // car parks along Avenida Abade de Priscos and beside the parish church, seen from above but not on the map
-    int64_t serial = -910000;
-    auto parking = [&](const Ring& r) {
-        Area a;
-        a.kind = AK::Parking;
-        a.p.outer = r;
-        makeCCW(a.p.outer);
-        a.id = serial--;
-        a.area = areaOf(r);
-        a.c = centroid(r);
-        areas.push_back(a);
-    };
-    auto strip = [&](vec2 a, vec2 b, float s0, float s1, float o0, float o1) {
-        vec2 d = normalize(b - a), n = perpL(d);
-        parking({a + d * s0 + n * o0, a + d * s1 + n * o0, a + d * s1 + n * o1, a + d * s0 + n * o1});
-    };
-    strip({8, -107}, {62, -123}, 16, 53, 2.1f, 7.1f);
-    strip({6, -114}, {60, -130}, 9, 54, -7.1f, -2.1f);
-    const vec2 o(-2.2f, -149.2f), u(.957f, -.289f);
-    strip(o, o + u, 1.5f, 21, 6.3f, 22.5f);
-    strip(o, o + u, 1.5f, 19, -17, -6.3f);
+    drawnAreas();
 }
 
 void World::parseBuildings() {
     auto take = [&](int64_t id, const Tags& t, Ring r) {
+        // building outlines on the map sit a little west of the 2025 aerial photo, measured on six landmarks
+        if (id > 0)
+            for (vec2& p : r) p.x += OUTLINE_DX;
         r = simplify(r, .12f);
         if (r.size() < 3) return;
         makeCCW(r);
@@ -312,8 +299,8 @@ void World::parseBuildings() {
         b.rad = std::hypot(hu, hv);
         buildings.push_back(b);
     };
-    place(LM_CHAPEL, BK::Church, 2, "Capela de Santo António", {43.2f, -.6f}, {.682f, .731f}, 11.2f, 3.6f);
-    place(LM_MANOR, BK::Public, 3, "", {30.4f, -29.6f}, {.28f, .96f}, 13.3f, 4.6f);
+    place(LM_CHAPEL, BK::Church, 2, "Capela de Santo António", {44.4f, -3.7f}, {.724f, .69f}, 11.2f, 3.1f);
+    place(LM_MANOR, BK::Public, 3, "", {31.2f, -29.8f}, {.287f, .958f}, 13.4f, 5.3f);
     // downloaded outlines add what OpenStreetMap does not have
     const size_t mapped = buildings.size();
     int64_t serial = 0;
@@ -353,7 +340,7 @@ void World::parseBuildings() {
                         break;
                     }
                 }
-    centreBlocks();
+    drawnBuildings();
     stats.realBuildings =
         int(std::count_if(buildings.begin(), buildings.end(), [](const Building& b) { return b.real; }));
 }
@@ -527,8 +514,8 @@ void World::infill() {
     // 0. public sites whose grounds are mapped but not their building
     for (auto& a : areas)
         if (a.kind == AK::School || a.kind == AK::Civic) {
-            if (std::any_of(buildings.begin(), buildings.end(),
-                            [&](const Building& b) { return inside(a.p.outer, b.c); }))
+            if (isTraced(a.c) || std::any_of(buildings.begin(), buildings.end(),
+                                             [&](const Building& b) { return inside(a.p.outer, b.c); }))
                 continue;
             OBB o = orientedBox(a.p.outer);
             Building b;

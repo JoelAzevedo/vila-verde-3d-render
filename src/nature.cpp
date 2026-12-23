@@ -8,139 +8,55 @@ static vec2 rot(vec2 p, float a) {
     return {p.x * c - p.y * s, p.x * s + p.y * c};
 }
 
-// Fields: jittered cells, slightly elongated, turned a different way in every valley section.
-struct Parcel {
-    int id;
-    vec2 seed;
-    float ang;
-    float edge;
-    int type;
-    float r;
-};
-static Parcel parcelAt(vec2 p) {
-    const float BIG = 420, S = 46, K = 1.55f;
-    float bx = p.x / BIG, by = p.y / BIG;
-    int ci = 0, cj = 0;
-    float bd = 1e9f;
-    for (int j = -1; j <= 1; j++)
-        for (int i = -1; i <= 1; i++) {
-            int a = int(std::floor(bx)) + i, b = int(std::floor(by)) + j;
-            vec2 s(a + .2f + .6f * hash2(a, b, 61), b + .2f + .6f * hash2(a, b, 62));
-            float d = length(s - vec2(bx, by));
-            if (d < bd) {
-                bd = d;
-                ci = a;
-                cj = b;
-            }
-        }
-    float ang = hash2(ci, cj, 63) * PI;
-    vec2 q = rot(p, -ang);
-    q.x /= S * K;
-    q.y /= S;
-    float d1 = 1e9f, d2 = 1e9f;
-    int si = 0, sj = 0;
-    vec2 ss;
-    for (int j = -1; j <= 1; j++)
-        for (int i = -1; i <= 1; i++) {
-            int a = int(std::floor(q.x)) + i, b = int(std::floor(q.y)) + j;
-            vec2 s(a + .5f + .62f * (hash2(a, b, 64 + ci) - .5f), b + .5f + .62f * (hash2(a, b, 65 + cj) - .5f));
-            vec2 e = q - s;
-            float d = std::max(std::fabs(e.x), std::fabs(e.y)) + .25f * length(e);
-            if (d < d1) {
-                d2 = d1;
-                d1 = d;
-                si = a;
-                sj = b;
-                ss = s;
-            } else d2 = std::min(d2, d);
-        }
-    float r = hash2(si * 7 + ci * 131, sj * 5 + cj * 97, 66);
-    int t = r < .43f ? G_MEADOW : r < .58f ? G_CROP : r < .74f ? G_VINE : r < .84f ? G_SOIL : r < .95f ? G_DRY : G_LAWN;
-    return {(((si * 73856093) ^ (sj * 19349663) ^ (ci * 83492791) ^ (cj * 2971215)) & 0x7fff) + 1,
-            rot({ss.x * S * K, ss.y * S}, ang),
-            ang,
-            (d2 - d1) * S,
-            t,
-            hash2(si, sj, 67)};
-}
-
 // Width of the paving around a landmark.
 static float apron(const Building& b) {
     return b.landmark == LM_LIBRARY ? 5.5f : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL ? 1.6f : 4.f;
 }
 
-// Setts with a white lattice in front of the parish church, between the avenue and the west front.
+// Dark setts with a white lattice in front of the parish church, along the avenue.
 static Ring forecourt() {
-    const vec2 o(-2.2f, -149.2f), u(.957f, -.289f), v = perpL(u);
-    return {o - u * 9.f - v * 17.f, o - u * .1f - v * 17.f, o - u * .1f + v * 23.f, o - u * 9.f + v * 23.f};
+    return {{-3.3f, -123.4f}, {-10.6f, -154.2f}, {-13.9f, -166.5f}, {-6.5f, -169},
+            {-2.4f, -154.5f}, {.4f, -144},       {4.9f, -128.2f}};
 }
 
 void World::landCover() {
     const int N = GROUND_N;
     Raster<uint8_t> cls(N, 2.f, uint8_t(G_MEADOW));
-    std::vector<uint16_t> pid(size_t(N) * N, 0);
+    std::vector<uint16_t> pid(size_t(N) * N, 0);  // tells neighbouring fields apart
     std::vector<float> built(size_t(N) * N, 0), ang(size_t(N) * N, 0);
     groundRGBA.assign(size_t(N) * N * 4, 128);
     groundClass.assign(size_t(N) * N * 2, 0);
-    // woods stand on the steeper and higher ground, as they do in the Minho; coarse field, then interpolated
-    const int M = 260;
-    std::vector<float> wood(size_t(M) * M);
-    for (int j = 0; j < M; j++)
-        for (int i = 0; i < M; i++) {
-            vec2 p((i - M / 2) * 16.f, (j - M / 2) * 16.f);
-            vec3 n = ter.normal(p);
-            float tan = std::sqrt(n.x * n.x + n.z * n.z) / std::max(.1f, n.y), h = ter.at(p);
-            wood[size_t(j) * M + size_t(i)] = .85f * smoothst(.08f, .23f, tan) +
-                                              1.25f * (fbm(p.x / 240, p.y / 240, 4, 21) - .5f) +
-                                              .55f * smoothst(95, 175, h) - .1f;
-        }
-    auto woodAt = [&](vec2 p) {
-        float x = p.x / 16 + M / 2, y = p.y / 16 + M / 2;
-        int i = clampv(int(x), 0, M - 2), j = clampv(int(y), 0, M - 2);
-        float u = x - i, v = y - j;
-        auto W = [&](int a, int b) { return wood[size_t(b) * M + size_t(a)]; };
-        return lerp(lerp(W(i, j), W(i + 1, j), u), lerp(W(i, j + 1), W(i + 1, j + 1), u), v);
-    };
-    Raster<uint8_t> osmWood(N, 2.f, 0);
-    for (auto& a : areas)
-        if (a.kind == AK::Wood || a.kind == AK::Scrub)
-            osmWood.fill(a.p, [&](uint8_t& c, int, int) { c = a.kind == AK::Wood ? 1 : 2; });
-    Raster<uint8_t> inTown(N, 2.f, 0);
-    if (!town.outer.empty()) inTown.fill(town, [](uint8_t& c, int, int) { c = 1; });
-    // distance to the nearest plot, so woods keep off the houses
+    divideLand();
+    // crops keep a few metres from the houses, woods a little more
     Raster<uint8_t> nearHouse(N, 2.f, 0);
-    for (auto& b : buildings)
-        nearHouse.stroke(b.c, b.c + vec2(.1f, 0), b.rad + 17, [](uint8_t& c, float, float, int, int) { c = 1; });
+    for (auto& b : buildings) {
+        nearHouse.stroke(b.c, b.c + vec2(.1f, 0), b.rad + 13, [](uint8_t& c, float, float, int, int) { c |= 1; });
+        nearHouse.stroke(b.c, b.c + vec2(.1f, 0), b.rad + 5, [](uint8_t& c, float, float, int, int) { c |= 2; });
+    }
+    Raster<uint8_t> zone(N, 2.f, 0);
+    for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
-            vec2 p = cls.centre(i, j);
+            const vec2 p = cls.centre(i, j);
             if (length(p) > 2012) continue;
-            size_t q = size_t(j) * N + size_t(i);
-            uint8_t o = occ.get(p), c;
-            float w = woodAt(p) + .16f * (vnoise(p.x / 14, p.y / 14, 31) - .5f);
-            if (osmWood.d[q] == 1 || (w > .5f && !inTown.d[q] && !nearHouse.d[q] && !(o & (OC_LOT | OC_AREA))))
-                c = G_FOREST;
-            else if (inTown.d[q]) {
-                Parcel k = parcelAt(p);
-                ang[q] = k.ang;
-                pid[q] = uint16_t(k.id);
-                c = k.r < .34f ? G_MEADOW : k.r < .56f ? G_DRY : k.r < .72f ? G_SOIL : G_LAWN;
-                if (k.edge < 1.4f) c = G_DRY;
-                if (length(p) < 330) {
-                    c = k.r < .4f ? G_LAWN : k.r < .72f ? G_MEADOW : k.r < .86f ? G_SOIL : G_DRY;
-                    if (c == G_SOIL)  // kitchen gardens lie behind the houses, not on the street
-                        for (int a = 0; a < 8; a++)
-                            if (occ.get(p + rot({14, 0}, float(a) * PI / 4)) & OC_ROAD) c = G_LAWN;
-                }
+            const size_t q = size_t(j) * N + size_t(i);
+            const uint8_t near = nearHouse.d[q];
+            const LandUse u = LandUse(use.d[q]);
+            uint8_t c;
+            if (field.d[q]) {
+                const Field& f = fields[size_t(field.d[q] - 1)];
+                c = f.type;
+                pid[q] = field.d[q];
+                ang[q] = std::atan2(f.u.y, f.u.x);
+                if (near && (c == G_CROP || c == G_VINE || c == G_MAIZE || c == G_STUBBLE))
+                    c = f.r < .5f ? G_LAWN : G_MEADOW;
+                if ((near & 2) && (c == G_FOREST || c == G_SCRUB)) c = G_DRY;
+                if (zone.d[q] && c != G_FOREST) c = (near & 2) && f.r < .7f ? G_PAVED : f.r < .5f ? G_LAWN : G_DRY;
             } else {
-                Parcel k = parcelAt(p);
-                ang[q] = k.ang;
-                pid[q] = uint16_t(k.id);
-                c = uint8_t(k.type);
-                if (nearHouse.d[q] && (c == G_CROP || c == G_VINE)) c = k.r < .5f ? G_SOIL : G_MEADOW;
-                if (k.edge < 1.7f) c = k.r < .45f ? G_BANK : k.r < .75f ? G_DRY : G_MEADOW;
+                float r = vnoise(p.x / 23, p.y / 23, 33);
+                c = u == U_CROPS ? (r < .45f ? G_BANK : r < .7f ? G_DRY : G_MEADOW) : r < .5f ? G_DRY : G_LAWN;
             }
-            if (o & OC_WATER) c = G_BANK;
+            if (occ.get(p) & OC_WATER) c = G_BANK;
             cls.d[q] = c;
         }
     auto paint = [&](const Ring& r, uint8_t c) {
@@ -169,16 +85,49 @@ void World::landCover() {
             default: break;
         }
     for (auto& l : lots) {
+        if (isTraced(l.o)) continue;  // its ground is drawn below
         float r = hash2(int(l.seed & 0xffff), 3);
-        paint(l.r, l.urban ? (r < .72f   ? G_LAWN
-                              : r < .88f ? G_GRAVEL
+        paint(l.r, l.urban ? (r < .66f   ? G_LAWN
+                              : r < .86f ? G_PAVED
                                          : G_DRY)
                            : (r < .42f   ? G_LAWN
-                              : r < .66f ? G_MEADOW
-                              : r < .84f ? G_SOIL
+                              : r < .6f  ? G_MEADOW
+                              : r < .78f ? G_PAVED
+                              : r < .88f ? G_SOIL
                                          : G_DRY));
     }
     for (auto& y : yards) paint(y.r, y.paved ? G_PAVED : hash2(int(y.c.x), int(y.c.y)) < .6f ? G_LAWN : G_SOIL);
+    int serial = 40000;
+    for (auto& d : drawn) {
+        static const std::pair<const char*, GroundClass> kinds[] = {
+            {"lawn", G_LAWN},   {"meadow", G_MEADOW}, {"dry", G_DRY},       {"soil", G_SOIL},
+            {"dirt", G_GRAVEL}, {"gravel", G_GRAVEL}, {"crop", G_CROP},     {"stubble", G_STUBBLE},
+            {"scrub", G_SCRUB}, {"garden", G_LAWN},   {"vineyard", G_VINE}, {"hedgebeds", G_SOIL},
+            {"trees", G_LAWN},  {"paved", G_PAVED},   {"square", G_PAVED}};
+        for (auto& k : kinds)
+            if (d.kind == k.first) {
+                GroundClass g = d.f->is("name", "maize") ? G_MAIZE : k.second;
+                if (d.kind == "trees" && d.f->is("clipped", "1")) g = G_GRAVEL;
+                const OBB o = orientedBox(d.r);
+                const float row = d.f->num("row", std::atan2(o.u.y, o.u.x) * 180 / PI) * PI / 180;
+                const uint16_t id = uint16_t(serial++);
+                Poly p;
+                p.outer = d.r;
+                const bool plots = d.kind == "garden";
+                cls.fill(p, [&](uint8_t& v, int i, int j) {
+                    size_t q = size_t(j) * N + size_t(i);
+                    v = g;
+                    pid[q] = id;
+                    ang[q] = row;
+                    if (!plots) return;
+                    vec2 z = cls.centre(i, j) - o.c;  // kitchen garden: beds, grass and bushes in small plots
+                    int a = int(std::floor(dot(z, o.u) / 9)), b = int(std::floor(dot(z, o.v) / 6));
+                    float r = hash2(a + id * 31, b, 6);
+                    v = r < .3f ? G_CROP : r < .52f ? G_SOIL : r < .8f ? G_LAWN : G_MEADOW;
+                    pid[q] = uint16_t(1 + (hash2(a, b + id, 7) * 30000));
+                });
+            }
+    }
     // contact shading around buildings
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
@@ -206,9 +155,10 @@ void World::landCover() {
             built.swap(t);
         }
     }
-    static const Color base[] = {Color(101, 109, 66), Color(88, 105, 58), Color(134, 126, 86),  Color(74, 76, 48),
-                                 Color(122, 98, 74),  Color(98, 112, 56), Color(158, 147, 127), Color(170, 165, 154),
-                                 Color(120, 118, 76), Color(76, 95, 50)};
+    static const Color base[G_CLASSES] = {
+        Color(101, 109, 66), Color(88, 105, 58),   Color(134, 126, 86),  Color(74, 76, 48),   Color(122, 98, 74),
+        Color(98, 112, 56),  Color(164, 152, 130), Color(166, 162, 152), Color(120, 118, 76), Color(76, 95, 50),
+        Color(98, 96, 58),   Color(70, 94, 42),    Color(166, 152, 118), Color(108, 112, 66)};
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             size_t q = size_t(j) * N + size_t(i);
@@ -253,34 +203,36 @@ void World::landCover() {
                 for (int b = -1; b <= 1; b++) o |= occ.get(p + vec2(a * 1.25f, b * 1.25f));
             if (o & (OC_ROAD | OC_WALK | OC_PATH | OC_BUILD)) groundClass[(size_t(j) * N + size_t(i)) * 2] |= 128;
         }
-    // vines follow the plough lines of their parcel
-    std::unordered_map<int, Parcel> found;
-    for (int j = 0; j < N; j += 5)
-        for (int i = 0; i < N; i += 5) {
-            size_t q = size_t(j) * N + size_t(i);
-            if (cls.d[q] == G_VINE && pid[q] && !found.count(pid[q])) {
-                Parcel k = parcelAt(cls.centre(i, j));
-                found.emplace(k.id, k);
-            }
-        }
-    for (auto& entry : found) {
-        const int id = entry.first;
-        const Parcel& k = entry.second;
-        vec2 u = rot({1, 0}, k.ang), v = perpL(u);
-        const float step = 2.9f;
-        Rng g{uint64_t(id)};
-        float hgt = g.range(.92f, 1.1f), tint = g.f();
-        for (float b = -48; b <= 48; b += step)
-            for (float a = -72; a <= 72; a += 5) {
-                vec2 p = k.seed + u * a + v * b, e0 = p - u * 2.3f, e1 = p + u * 2.3f;
+    // rows of vines
+    auto vines = [&](vec2 c, vec2 u, float hu, float hv, float step, uint64_t seed,
+                     const std::function<bool(vec2)>& in) {
+        const vec2 v = perpL(u);
+        Rng g(seed);
+        const float hgt = g.range(.92f, 1.1f), tint = g.f(), yaw = std::atan2(u.y, u.x);
+        for (float b = -hv + step / 2; b < hv; b += step)
+            for (float a = -hu + 2.5f; a < hu; a += 5) {
+                vec2 p = c + u * a + v * b, e0 = p - u * 2.3f, e1 = p + u * 2.3f;
                 auto ok = [&](vec2 z) {
                     int i = cls.ix(z.x), j = cls.ix(z.y);
-                    return length(z) < 1994 && cls.in(i, j) && cls.at(i, j) == G_VINE &&
-                           pid[size_t(j) * N + size_t(i)] == id && !(occ.get(z) & ~OC_TREE);
+                    return length(z) < 1994 && cls.in(i, j) && cls.at(i, j) == G_VINE && in(z) &&
+                           !(occ.get(z) & ~OC_TREE);
                 };
-                if (ok(e0) && ok(e1) && ok(p)) add(I_VINE, p, hgt, k.ang, tint, ter.at(e1) - ter.at(e0));
+                if (ok(e0) && ok(e1) && ok(p)) add(I_VINE, p, hgt, yaw, tint, ter.at(e1) - ter.at(e0));
             }
+    };
+    for (size_t k = 0; k < fields.size(); k++) {
+        const Field& f = fields[k];
+        if (f.type == G_VINE && length(f.c) < 2100 + f.hu)
+            vines(f.c, f.u, f.hu + 6, f.hv + 6, 2.9f, k, [&](vec2 z) { return field.get(z) == k + 1; });
     }
+    for (auto& d : drawn)
+        if (d.kind == "vineyard") {
+            const float a = d.f->num("row", 0) * PI / 180;
+            const vec2 u(std::cos(a), std::sin(a));
+            float R = 0;
+            for (vec2 p : d.r) R = std::max(R, length(p - d.c));
+            vines(d.c, u, R, R, d.f->num("step", 3), 99, [&](vec2 z) { return inside(d.r, z); });
+        }
 }
 
 void World::add(IT t, vec2 p, float s, float yaw, float tint, float a, float b, float lift) {
@@ -301,49 +253,77 @@ void World::vegetation() {
     };
     const uint8_t HARD = OC_ROAD | OC_WALK | OC_BUILD | OC_WATER | OC_PATH;
     const int N = GROUND_N;
-    auto cls = [&](vec2 p) {
+    auto at = [&](vec2 p) {
         int i = clampv(int((p.x + 2048) / 2), 0, N - 1), j = clampv(int((p.y + 2048) / 2), 0, N - 1);
-        return groundClass[(size_t(j) * N + size_t(i)) * 2] & 127;
+        return size_t(j) * N + size_t(i);
     };
+    auto cls = [&](vec2 p) { return groundClass[at(p) * 2] & 127; };
+    Raster<uint8_t> zone(N, 2.f, 0);
+    for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
+    auto free = [&](vec2 p) { return !zone.get(p); };  // not in the part whose trees are drawn one by one
     auto clear = [&](vec2 p, float r, uint8_t m) {
         return !((occ.get(p, 255) | occ.get(p + vec2(r, 0), 255) | occ.get(p - vec2(r, 0), 255) |
                   occ.get(p + vec2(0, r), 255) | occ.get(p - vec2(0, r), 255)) &
                  m);
     };
-    // woods: maritime pine, eucalyptus and oak in patches
-    const float S = 6.3f;
+    // woods, by the species that the land-use map gives
+    const float S = 6.1f;
     for (float y = -2000; y < 2000; y += S)
         for (float x = -2000; x < 2000; x += S) {
             vec2 p(x + g.f() * S * .9f, y + g.f() * S * .9f);
-            if (cls(p) != G_FOREST || !clear(p, 3, HARD | OC_LOT | OC_AREA)) continue;
-            float k = fbm(p.x / 150, p.y / 150, 3, 51) + .16f * (g.f() - .5f);
-            if (g.chance(.1f)) continue;
-            if (k < .44f) plant(I_EUCALYPT, p, g.range(.62f, 1.08f));
-            else if (k < .57f) plant(I_PINE, p, g.range(.6f, 1.05f));
-            else plant(I_OAK, p, g.range(.62f, 1.1f));
+            const int c = cls(p);
+            if (c != G_FOREST || !clear(p, 3, HARD | OC_LOT | OC_AREA) || g.chance(.07f)) continue;
+            const LandUse u = LandUse(use.d[at(p)]);
+            const int stand = field.d[at(p)];
+            const float age = .55f + .5f * hash2(stand, 1), r = g.f(),  // a plantation is all of one age
+                patchy = .8f + .4f * vnoise(p.x / 34, p.y / 34, 52);
+            if (u == U_EUCALYPT) {
+                if (r < .88f) plant(I_EUCALYPT, p, age * g.range(.9f, 1.08f));
+                else plant(r < .95f ? I_PINE : I_OAK, p, g.range(.5f, .85f));
+            } else if (u == U_PINES) {
+                if (r < .8f) plant(I_PINE, p, (.4f + .6f * age) * patchy * g.range(.85f, 1.1f));
+                else plant(r < .93f ? I_OAK : I_EUCALYPT, p, g.range(.5f, .9f));
+            } else if (u == U_OAKS) plant(r < .95f ? I_OAK : I_PINE, p, patchy * g.range(.66f, 1.12f));
+            else if (u == U_ACACIA) plant(I_OLIVE, p, g.range(.9f, 1.3f));
+            else plant(r < .55f ? I_OAK : r < .93f ? I_PLANE : I_PINE, p, patchy * g.range(.55f, 1.02f));
         }
-    // orchards: lawn parcels planted in rows
-    std::unordered_map<int, Parcel> groves;
-    for (float y = -1980; y < 1980; y += 14)
-        for (float x = -1980; x < 1980; x += 14) {
-            vec2 p(x, y);
-            if (length(p) > 1980 || length(p) < 330 || cls(p) != G_LAWN || !clear(p, 2, HARD | OC_LOT | OC_AREA))
-                continue;
-            Parcel k = parcelAt(p);
-            groves.emplace(k.id, k);
+    // scrub: gorse and broom, a few young pines
+    for (float y = -2000; y < 2000; y += 3.6f)
+        for (float x = -2000; x < 2000; x += 3.6f) {
+            vec2 p(x + g.f() * 3.4f, y + g.f() * 3.4f);
+            if (cls(p) != G_SCRUB || !clear(p, 1.5f, HARD | OC_LOT | OC_AREA)) continue;
+            float k = vnoise(p.x / 17, p.y / 17, 53), r = g.f();
+            if (r > (k > .5f ? .62f : .2f)) continue;
+            if (r < .018f) plant(I_PINE, p, g.range(.3f, .62f));
+            else if (r < .03f) plant(I_OAK, p, g.range(.35f, .6f));
+            else plant(I_SHRUB, p, g.range(.8f, 2.f));
         }
-    for (auto& [id, k] : groves) {
-        Rng q{uint64_t(id) * 3};
-        vec2 u = rot({1, 0}, k.ang), v = perpL(u);
-        float st = q.range(4.6f, 6), sz = q.range(.5f, .78f);
-        if (q.chance(.25f)) continue;
-        for (float b = -44; b < 44; b += st)
-            for (float a = -66; a < 66; a += st) {
-                vec2 p = k.seed + u * a + v * b;
-                if (length(p) > 1990 || length(p) < 330 || cls(p) != G_LAWN || !clear(p, 2, HARD | OC_LOT | OC_AREA) ||
-                    parcelAt(p).id != id || q.chance(.08f))
+    // pasture and crops under trees
+    for (float y = -2000; y < 2000; y += 13)
+        for (float x = -2000; x < 2000; x += 13) {
+            vec2 p(x + g.f() * 12, y + g.f() * 12);
+            if (use.d[at(p)] == U_FARMED_TREES && clear(p, 3, HARD | OC_LOT | OC_AREA) && g.chance(.75f))
+                plant(I_OAK, p, g.range(.6f, 1.05f));
+        }
+    // orchards and olive groves in rows
+    for (size_t k = 0; k < fields.size(); k++) {
+        const Field& f = fields[k];
+        if (f.type != G_ORCHARD || length(f.c) > 2080 + f.hu) continue;
+        const LandUse u = patches[size_t(f.patch)].use;
+        Rng q(mix64(k * 31 + 7));
+        const bool olives = u == U_OLIVES, rows = u == U_ORCHARD_ROWS;
+        const float across = rows ? 3.6f : q.range(4.8f, 6), along = rows ? 1.9f : q.range(4, 5.4f),
+                    size = olives ? q.range(.55f, .8f)
+                           : rows ? .3f
+                                  : q.range(.32f, .46f);
+        const vec2 v = perpL(f.u);
+        for (float b = -f.hv - 5; b < f.hv + 5; b += across)
+            for (float a = -f.hu - 5; a < f.hu + 5; a += along) {
+                vec2 p = f.c + f.u * (a + q.range(-.3f, .3f)) + v * (b + q.range(-.3f, .3f));
+                if (length(p) > 1990 || field.d[at(p)] != k + 1 || cls(p) != G_ORCHARD ||
+                    !clear(p, 2, HARD | OC_LOT | OC_AREA) || q.chance(.05f))
                     continue;
-                plant(I_OLIVE, p, sz * q.range(.85f, 1.12f));
+                plant(olives ? I_OLIVE : I_OAK, p, size * q.range(.85f, 1.15f));
             }
     }
     // alders and oaks along the water
@@ -354,42 +334,49 @@ void World::vegetation() {
                     if (!g.chance(s.river ? .75f : .42f)) continue;
                     vec2 d = normalize(s.p[i + 1] - s.p[i - 1]),
                          p = s.p[i] + perpL(d) * (side * (s.width / 2 + g.range(2.8f, 6.5f))) + d * g.range(-2, 2);
-                    if (clear(p, 2, OC_ROAD | OC_WALK | OC_BUILD | OC_PATH | OC_LOT))
+                    if (free(p) && clear(p, 2, OC_ROAD | OC_WALK | OC_BUILD | OC_PATH | OC_LOT))
                         plant(g.chance(.7f) ? I_OAK : I_PLANE, p, g.range(.5f, .95f));
                 }
-    // back gardens and leftover ground inside the town: fruit trees, bushes and self-sown groves
-    if (!town.outer.empty()) {
-        const float T = 7.5f;
-        for (float y = -2000; y < 2000; y += T)
-            for (float x = -2000; x < 2000; x += T) {
-                vec2 p(x + g.f() * T * .9f, y + g.f() * T * .9f);
-                if (!inside(town, p) || !clear(p, 2.4f, HARD | OC_LOT | OC_AREA | OC_WATER)) continue;
-                float k = fbm(p.x / 46, p.y / 46, 3, 61);
-                if (!g.chance(k > .56f ? .8f : k > .47f ? .26f : .05f)) continue;
-                float r = g.f();
-                if (r < .3f) plant(I_OLIVE, p, g.range(.5f, .85f));
-                else if (r < .55f) plant(I_SHRUB, p, g.range(.9f, 1.5f));
-                else if (r < .85f) plant(I_OAK, p, g.range(.4f, .75f));
-                else if (r < .95f) plant(I_PLANE, p, g.range(.4f, .65f));
-                else plant(I_CYPRESS, p, g.range(.5f, .7f));
-            }
-    }
-    // hedgerow and field trees
-    for (float y = -2000; y < 2000; y += 17)
-        for (float x = -2000; x < 2000; x += 17) {
-            vec2 p(x + g.f() * 17, y + g.f() * 17);
-            uint8_t c = cls(p);
-            if (c == G_FOREST || !clear(p, 2.5f, HARD | OC_LOT | OC_AREA)) continue;
-            float r = g.f();
-            Parcel k = parcelAt(p);
-            if (k.edge < 4.f ? r < .52f : r < .035f)
-                plant(r < .012f ? I_PINE : r < .16f ? I_OAK : r < .26f ? I_OLIVE : I_PLANE, p, g.range(.42f, .85f));
-            else if (k.edge < 3 && r < .6f) plant(I_SHRUB, p, g.range(.8f, 1.7f));
+    // back gardens: fruit trees and bushes
+    const float T = 7.5f;
+    for (float y = -2000; y < 2000; y += T)
+        for (float x = -2000; x < 2000; x += T) {
+            vec2 p(x + g.f() * T * .9f, y + g.f() * T * .9f);
+            const LandUse u = LandUse(use.d[at(p)]);
+            if (u < U_TOWN || u > U_PUBLIC || !free(p) || !clear(p, 2.4f, HARD | OC_LOT | OC_AREA)) continue;
+            const int c = cls(p);
+            if (c == G_PAVED || c == G_GRAVEL || c == G_VINE || c == G_ORCHARD) continue;
+            float k = fbm(p.x / 46, p.y / 46, 3, 61), r = g.f();
+            if (!g.chance(k > .56f ? .8f : k > .47f ? .3f : .07f)) continue;
+            if (r < .28f) plant(I_OLIVE, p, g.range(.5f, .85f));
+            else if (r < .54f) plant(I_SHRUB, p, g.range(.9f, 1.5f));
+            else if (r < .84f) plant(I_OAK, p, g.range(.36f, .72f));
+            else if (r < .93f) plant(I_PLANE, p, g.range(.4f, .65f));
+            else if (r < .97f) plant(I_PALM, p, g.range(.5f, .9f));
+            else plant(I_CYPRESS, p, g.range(.5f, .7f));
+        }
+    // trees on the banks between the fields
+    for (float y = -2000; y < 2000; y += 6.5f)
+        for (float x = -2000; x < 2000; x += 6.5f) {
+            vec2 p(x + g.f() * 6, y + g.f() * 6);
+            const LandUse u = LandUse(use.d[at(p)]);
+            if ((u != U_CROPS && u != U_PASTURE) || !free(p) || !clear(p, 2.5f, HARD | OC_LOT | OC_AREA)) continue;
+            const bool bank = !field.d[at(p)];
+            const float line = vnoise(p.x / 90, p.y / 90, 54),
+                        r = g.f();  // some banks carry a row of trees, others none
+            if (bank ? r < (line > .55f ? .6f : .07f) : r < .004f)
+                plant(r < .02f         ? I_PINE
+                      : g.chance(.62f) ? I_OAK
+                      : g.chance(.5f)  ? I_PLANE
+                                       : I_OLIVE,
+                      p, g.range(.4f, .88f));
+            else if (bank && g.chance(.25f)) plant(I_SHRUB, p, g.range(.8f, 1.7f));
         }
     // gardens around the houses
     for (auto& l : lots) {
         Rng q(l.seed ^ 5);
-        int n = l.urban ? q.irange(1, 4) : q.irange(2, 7);
+        const bool own = free(l.o);
+        int n = !own ? 0 : l.urban ? q.irange(1, 4) : q.irange(2, 7);
         for (int i = 0; i < n * 3 && n > 0; i++) {
             vec2 p = l.o + l.t * (q.range(-.46f, .46f) * l.w) + l.n * q.range(1.2f, l.d - .8f);
             if (occ.get(p) & (HARD | OC_TREE) || !clear(p, 1.6f, OC_BUILD)) continue;
@@ -417,7 +404,7 @@ void World::vegetation() {
                 if (clear(p, 1.2f, OC_BUILD)) plant(q.chance(.6f) ? I_OLIVE : I_SHRUB, p, q.range(.5f, .85f));
             }
         }
-    // parks, the garden of Praca da Republica, school and pool grounds
+    // parks, school and pool grounds
     for (auto& a : areas) {
         float d = a.kind == AK::Garden || a.kind == AK::Park    ? 95
                   : a.kind == AK::Grass                         ? 130
@@ -433,7 +420,8 @@ void World::vegetation() {
         for (float y = lo.y; y < hi.y; y += st)
             for (float x = lo.x; x < hi.x; x += st) {
                 vec2 p(x + g.f() * st * .8f, y + g.f() * st * .8f);
-                if (!inside(a.p, p) || !clear(p, 2.6f, HARD) || distToRing(a.p.outer, p) < 1.6f || g.chance(.18f))
+                if (!free(p) || !inside(a.p, p) || !clear(p, 2.6f, HARD) || distToRing(a.p.outer, p) < 1.6f ||
+                    g.chance(.18f))
                     continue;
                 bool inner = false;
                 for (auto& o : areas)
@@ -451,39 +439,41 @@ void World::vegetation() {
                       p, a.kind == AK::Garden && a.area > 5000 ? g.range(.65f, 1.1f) : g.range(.45f, .8f));
             }
     }
-    {  // tall planes along the avenue where it passes the square
-        const vec2 a(26, 5), b(45, 64), d = normalize(b - a), n = perpL(d);
-        for (float s = 6; s < length(b - a) - 2; s += 8.4f)
-            for (float o : {5.4f, 11.8f, -5.4f}) {
-                vec2 c = a + d * (s + (o > 6 ? 4.2f : 0.f)) + n * o;
-                if (clear(c, .8f, OC_ROAD | OC_BUILD)) plant(I_PLANE, c, g.range(.92f, 1.12f));
+    // trees seen on the aerial photo, one by one and as closed canopies
+    for (auto& d : drawn) {
+        const bool planes = d.f->is("species", "plane");
+        if (d.kind == "tree") {
+            const float w = d.f->num("crown", 6);
+            if (occ.get(d.c) & OC_BUILD) continue;
+            const float r = hash2(int(d.c.x * 10), int(d.c.y * 10), 8);
+            if (w < 3.4f && !planes) plant(I_SHRUB, d.c, w / 1.9f);
+            else if (planes) plant(I_PLANE, d.c, w / 10.4f);
+            else if (r < .16f && w < 7) plant(I_OLIVE, d.c, w / 5.2f);
+            else if (r < .3f) plant(I_PLANE, d.c, w / 10.4f);
+            else plant(I_OAK, d.c, w / 9.2f);
+        } else if (d.kind == "trees") {
+            const float w = d.f->num("crown", 8), st = w * .8f;
+            const OBB o = orientedBox(d.r);
+            const int A = int(o.hu / st) + 1, B = int(o.hv / st) + 1;
+            for (int i = -A; i <= A; i++)
+                for (int j = -B; j <= B; j++) {
+                    vec2 p = o.c + o.u * ((float(i) + (j & 1 ? .5f : 0)) * st) + o.v * (float(j) * st * .9f) +
+                             vec2(g.range(-.5f, .5f), g.range(-.5f, .5f));
+                    if (!inside(d.r, p) || distToRing(d.r, p) < w * .3f || !clear(p, .6f, OC_ROAD | OC_BUILD)) continue;
+                    plant(planes ? I_PLANE : I_OAK, p, w / 10.4f * g.range(1.02f, 1.14f));
+                }
+        } else if (d.kind == "hedge") {
+            const float h = d.f->num("height", 1.4f) / 1.4f;
+            for (size_t i = 0; i + 1 < d.r.size(); i++) {
+                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
+                for (float s = .8f; s < length(b - a); s += 1.5f)
+                    if (!(occ.get(a + e * s) & (OC_ROAD | OC_BUILD)))
+                        add(I_HEDGE, a + e * s, h * g.range(.95f, 1.08f), std::atan2(e.y, e.x), g.f());
             }
-        // the same planes go on through the garden of Praca da Republica
-        const vec2 c0(46, 68), c1(93, 267), e = normalize(c1 - c0), o1 = perpL(e);
-        for (float t = 4; t < length(c1 - c0); t += 8.6f)
-            for (int k = -2; k < 3; k++) {
-                vec2 c =
-                    c0 + e * (t + (k & 1 ? 4.3f : 0.f)) + o1 * (float(k < 0 ? k : k + 1) * 6.4f - (k < 0 ? -1.f : 1.f));
-                if (!g.chance(.1f) && clear(c, .8f, OC_ROAD | OC_BUILD | OC_WALK))
-                    plant(I_PLANE, c, g.range(.86f, 1.1f));
-            }
-        // young trees in box hedges along Praca do Municipio, older ones round the car-park ramp
-        for (vec2 c : {vec2(6.7f, -24), vec2(2.3f, -38.7f), vec2(-2, -53), vec2(-6.3f, -67.1f), vec2(-10.7f, -81.9f),
-                       vec2(-15, -95)})
-            plant(I_PLANE, c, g.range(.4f, .48f));
-        for (vec2 c :
-             {vec2(-40, -30), vec2(-37, -22), vec2(-36, -36), vec2(-43, -25), vec2(-41, -17), vec2(-46.5f, -21)})
-            if (clear(c, 1, OC_ROAD | OC_BUILD)) plant(I_OAK, c, g.range(.6f, .8f));
-        // parish church: clipped bushes and cypresses between avenue and forecourt
-        const vec2 o(-2.2f, -149.2f), u(.957f, -.289f), v = perpL(u);
-        for (int k = 0; k < 9; k++) {
-            vec2 c = o - u * (11.f + float(k % 2)) + v * (-15.f + 4.6f * float(k));
-            if (clear(c, .6f, OC_ROAD | OC_WALK | OC_BUILD))
-                plant(k % 4 == 1 ? I_CYPRESS : I_SHRUB, c, k % 4 == 1 ? .6f : 1.f);
         }
     }
     for (auto& [id, n] : osm.nodes)
-        if (n.tags.is("natural", "tree") && length(n.p) < 1990) plant(I_PLANE, n.p, .7f);  // individually mapped trees
+        if (n.tags.is("natural", "tree") && length(n.p) < 1990 && free(n.p)) plant(I_PLANE, n.p, .7f);
     // street trees on the wider pavements
     for (auto& r : roads) {
         if (!r.urban || r.walk < 1.9f || r.bridge || r.roundabout || r.surf != Surf::Asphalt) continue;
@@ -496,7 +486,8 @@ void World::vegetation() {
             for (float s = 9; s < r.len - 9; s += st) {
                 vec2 d, p = roadPoint(r, s, &d);
                 p += perpL(d) * (side * (r.hw + .7f));
-                if (!(occ.get(p) & OC_WALK) || (occ.get(p) & (OC_ROAD | OC_BUILD | OC_TREE)) || q.chance(.15f))
+                if (!free(p) || !(occ.get(p) & OC_WALK) || (occ.get(p) & (OC_ROAD | OC_BUILD | OC_TREE)) ||
+                    q.chance(.15f))
                     continue;
                 bool ok = true;
                 for (float k = 1.5f; k < 4.6f && ok; k += 1.5f)
@@ -553,9 +544,9 @@ void World::props() {
                 }
         }
     // the two squares: black lamp posts along the avenue, round the garden and beside the plane trees
-    for (vec2 p : {vec2(6.6f, -31.6f), vec2(2.2f, -46), vec2(-2.1f, -60.2f), vec2(-6.4f, -74.6f), vec2(-10.8f, -88.6f),
-                   vec2(-24.5f, -19), vec2(-28.6f, -36), vec2(-32.4f, -50), vec2(-34.5f, -74), vec2(-14.5f, 27),
-                   vec2(-9.5f, 44), vec2(-4.5f, 60), vec2(13.5f, 20), vec2(19, 38), vec2(24, 54)})
+    for (vec2 p : {vec2(7.4f, -34), vec2(3, -49.4f), vec2(-1.6f, -64), vec2(-6, -79), vec2(-10.4f, -93),
+                   vec2(-24.5f, -24), vec2(-28.6f, -39), vec2(-32.4f, -52), vec2(-34.5f, -76), vec2(-13.2f, 27),
+                   vec2(-8.2f, 44), vec2(-3.2f, 60), vec2(12.5f, 20), vec2(16, 38), vec2(20, 57)})
         lamp(p, {1, 0}, I_LAMP2);
     for (int k = 0; k < 6; k++) {
         vec2 p = vec2(15.5f, 21) + vec2(1.95f, 6.05f) * float(k);
@@ -570,7 +561,7 @@ void World::props() {
         add(g.chance(.2f) ? I_VAN : I_CAR, p, 1, yaw, tone[g.irange(0, 12)], n.x, n.z, .01f);
     };
     for (auto& a : areas)
-        if (a.kind == AK::Parking && a.area > 90) {
+        if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {
             OBB b = orientedBox(a.p.outer);
             bool strip = b.hv < 4;
             float row = strip ? b.hv * 2 : 16, step = strip && b.hv < 1.6f ? 5.5f : 2.5f;
@@ -589,7 +580,8 @@ void World::props() {
                     }
         }
     for (auto& r : roads) {
-        if (!r.urban || r.cls < RC::Residential || r.cls > RC::Living || r.hw < 2.6f || r.bridge || r.roundabout)
+        if (!r.urban || r.cls < RC::Residential || r.cls > RC::Living || r.hw < 2.6f || r.bridge || r.roundabout ||
+            isTraced(rv[size_t(r.v[r.v.size() / 2])].p))
             continue;
         int side = (mix64(uint64_t(r.id)) & 2) ? 1 : -1;
         for (float s = 10; s < r.len - 10; s += 6.2f) {
@@ -603,6 +595,16 @@ void World::props() {
             car(p + perpL(d) * (side * (r.hw - 1.02f)), std::atan2(h.y, h.x));
         }
     }
+    for (auto& d : drawn)
+        if (d.kind == "cars")
+            for (size_t i = 0; i + 1 < d.r.size(); i++) {  // rows of parked cars, side by side or nose to tail
+                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
+                const bool tail = d.f->is("side", "1");
+                for (float s = 1.3f; s < length(b - a); s += tail ? 5.9f : 2.55f) {
+                    const vec2 p = a + e * s, h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
+                    if (!(occ.get(p) & OC_BUILD) && g.chance(.86f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
+                }
+            }
     for (auto& y : yards)
         if (y.paved)
             for (float x = -y.w / 2 + 1.7f; x < y.w / 2 - 1.2f; x += 2.6f)

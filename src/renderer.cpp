@@ -22,8 +22,9 @@ static GLuint compile(GLenum t, const std::string& s) {
     return k;
 }
 void Program::start(const char* vs, const char* fs, const std::string& defs, bool com) {
-    part[0] = compile(GL_VERTEX_SHADER, std::string(HEAD) + defs + vs);
-    part[1] = compile(GL_FRAGMENT_SHADER, std::string(HEAD) + defs + (com ? glsl::COMMON : "") + fs);
+    const std::string head = HEAD + ("#define TEXN " + std::to_string(TEX_LAYERS)) + "\n" + defs;
+    part[0] = compile(GL_VERTEX_SHADER, head + vs);
+    part[1] = compile(GL_FRAGMENT_SHADER, head + (com ? glsl::COMMON : "") + fs);
     id = glCreateProgram();
     glAttachShader(id, part[0]);
     glAttachShader(id, part[1]);
@@ -309,7 +310,9 @@ static void samplers(const Program& p) {
     p.set("uHgt", 12);
     p.set("uClassV", 7);
     p.set("uGroundV", 6);
-    glUniform1fv(p.loc("uTexM"), TEX_LAYERS, TEX_METRES);
+    float metres[TEX_LAYERS];
+    for (int k = 0; k < TEX_LAYERS; k++) metres[k] = texMetres(k);
+    glUniform1fv(p.loc("uTexM"), TEX_LAYERS, metres);
 }
 
 void Renderer::bakeImpostors() {

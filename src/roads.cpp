@@ -407,15 +407,30 @@ void World::surfaces() {
     asphalt = subtract(asphalt, pIsland);
     sett = subtract(inflate(inflate(sett, 2.f), -2.f), asphalt);
     Paths hard = unite(asphalt, sett);
-    Paths park;
+    Paths park, stony, sandy, slabs;  // car parks by surface, paved ground
     for (auto& a : areas)
         if (a.kind == AK::Parking || a.kind == AK::Forecourt)
-            for (auto& q : toPaths(a.p)) park.push_back(q);
+            for (auto& q : toPaths(a.p))
+                (a.surf == Surf::Sett ? stony : a.surf == Surf::Dirt ? sandy : park).push_back(q);
+    for (auto& d : drawn) {
+        const float w = d.f->num("width", 2.4f) / 2;
+        if (d.kind == "paved") slabs.push_back(toPath(d.r));
+        else if (d.kind == "path")
+            for (auto& q : ribbon({d.r}, w)) foot.push_back(q);
+        else if (d.kind == "track")
+            for (auto& q : ribbon({d.r}, w)) trail.push_back(q);
+    }
     for (auto& b : buildings)
         if (b.kind != BK::Canopy) pBuild.push_back(toPath(b.fp));
     pBuild = unite(pBuild);
     pPark = subtract(subtract(unite(park), hard), pBuild);
     hard = unite(hard, pPark);
+    stony = subtract(subtract(unite(stony), hard), pBuild);
+    sandy = subtract(subtract(unite(sandy), unite(hard, stony)), pBuild);
+    hard = unite(hard, unite(stony, sandy));
+    slabs = subtract(subtract(unite(slabs), hard), pBuild);
+    foot = unite(foot);
+    trail = unite(trail);
     Paths walk;
     {
         std::map<int, std::vector<Ring>> g;
@@ -441,10 +456,17 @@ void World::surfaces() {
     cut(trail);
     cut(cycle);
     cut(pPark);
+    cut(stony);
+    cut(sandy);
+    slabs = subtract(slabs, unite(walk, unite(foot, cycle)));
+    cut(slabs);
     cut(pIsland);
     drapeAll(asphalt, cSurf, M_ASPHALT, Color(255, 255, 255));
     drapeAll(sett, cSurf, M_SETT, Color(236, 232, 226));
     drapeAll(pPark, cSurf, M_ASPHALT, Color(238, 238, 242));
+    drapeAll(stony, cSurf, M_SETT, Color(230, 214, 206));
+    drapeAll(sandy, cSurf, M_GRAVEL, Color(240, 224, 200));
+    drapeAll(slabs, cSurf, M_PAVER, Color(226, 220, 208), .01f);
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
     drapeAll(foot, cSurf, M_PAVER, Color(232, 228, 220), .02f);
     drapeAll(trail, cSurf, M_GRAVEL, Color(214, 196, 166));
@@ -488,8 +510,9 @@ void World::surfaces() {
     pSett = sett;
     pWalk = walk;
     pDirt = unite(dirt, trail);
-    pFoot = foot;
+    pFoot = unite(foot, slabs);
     pCycle = cycle;
+    pPark = unite(pPark, unite(stony, sandy));
 }
 
 void World::markings() {
@@ -577,7 +600,7 @@ void World::markings() {
     }
     // parking bays: rows of 2.5 x 5 m along the longer side of each car park
     for (auto& a : areas)
-        if (a.kind == AK::Parking && a.area > 90) {
+        if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {
             OBB b = orientedBox(a.p.outer);
             Paths bay;
             bool strip = b.hv < 4;

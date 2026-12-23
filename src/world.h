@@ -1,6 +1,7 @@
 // The town: everything the generator derives from the map and hands to the renderer.
 #pragma once
 #include "footprints.h"
+#include "geojson.h"
 #include "terrain.h"
 
 namespace vv {
@@ -8,6 +9,7 @@ namespace vv {
 constexpr int NCH = 32;    // 32 x 32 chunks ...
 constexpr float CH = 128;  // ... of 128 m
 constexpr float CH0 = -NCH * CH / 2;
+constexpr float OUTLINE_DX = 1.3f;  // mapped building outlines are moved this far east, see parseBuildings
 
 enum class RC : uint8_t {
     Primary,
@@ -83,7 +85,7 @@ struct Area {
     Tags tags;
     vec2 c;
     float area = 0;
-    bool real = true;
+    Surf surf = Surf::Asphalt;  // car parks
 };
 
 enum class BK : uint8_t {
@@ -100,6 +102,8 @@ enum class BK : uint8_t {
     Ruin,
     Substation,
     Shed,
+    Frame,       // under construction
+    Greenhouse,  // plastic tunnel
     Landmark
 };
 enum class RK : uint8_t { Hip, Gable, Flat, None };
@@ -114,7 +118,9 @@ enum : uint16_t {
     BF_QUOINS = 128,
     BF_MODERN = 256,
     BF_WING = 512,
-    BF_NOWINDOWS = 1024
+    BF_NOWINDOWS = 1024,
+    BF_SHEET = 2048,  // roof of metal sheets
+    BF_GLASS = 4096   // glazed fronts
 };
 struct Building {
     Ring fp;
@@ -133,6 +139,8 @@ struct Building {
     float rad = 0;
     int chunk = 0;
     int landmark = 0;
+    bool traced = false, wallSet = false, roofSet = false;  // from traced.geojson; colours that must stay
+    std::vector<std::pair<Ring, Color>> boxes;              // rooms and plant on top of the roof
     float eave() const { return base + levels * levelH; }
 };
 struct Lot {
@@ -226,7 +234,67 @@ enum Occ : uint8_t {
     OC_PATH = 64,
     OC_TREE = 128
 };
-enum GroundClass : uint8_t { G_MEADOW, G_LAWN, G_DRY, G_FOREST, G_SOIL, G_CROP, G_GRAVEL, G_PAVED, G_VINE, G_BANK };
+enum GroundClass : uint8_t {
+    G_MEADOW,
+    G_LAWN,
+    G_DRY,
+    G_FOREST,
+    G_SOIL,
+    G_CROP,
+    G_GRAVEL,
+    G_PAVED,
+    G_VINE,
+    G_BANK,
+    G_SCRUB,
+    G_MAIZE,
+    G_STUBBLE,
+    G_ORCHARD,
+    G_CLASSES
+};
+// Land use from the official map (COS2025), grouped by how it is drawn.
+enum LandUse : uint8_t {
+    U_NONE,
+    U_TOWN,
+    U_HOUSES,
+    U_SPARSE,
+    U_INDUSTRY,
+    U_PUBLIC,
+    U_BARE,
+    U_GREEN,
+    U_CROPS,
+    U_PASTURE,
+    U_VINES,
+    U_ORCHARD,
+    U_ORCHARD_ROWS,
+    U_OLIVES,
+    U_GREENHOUSE,
+    U_FARMED_TREES,
+    U_OAKS,
+    U_EUCALYPT,
+    U_ACACIA,
+    U_MIXED,
+    U_PINES,
+    U_SCRUB,
+    U_WATER
+};
+struct LandPatch {
+    LandUse use;
+    Poly p;
+    OBB box;
+};
+struct Field {  // one field, garden or vineyard parcel of a land-use area
+    vec2 c, u;
+    float hu, hv;
+    int patch;
+    GroundClass type;
+    float r;
+};
+struct Drawn {  // a feature of data/traced.geojson in map coordinates
+    std::string kind;
+    const GeoFeature* f;
+    Ring r;
+    vec2 c;
+};
 
 struct Stats {
     int realBuildings = 0, estBuildings = 0, trees = 0;
@@ -250,9 +318,16 @@ public:
     bool sees(vec3 from, vec3 to) const;       // true when no building stands between two points
     float groundAt(vec2 p) const;              // terrain, or bridge deck where there is one
 
+    static constexpr int GROUND_N = 2048, MINI_N = 1024;
     Projection proj;
     OsmData osm;
-    std::vector<Footprint> outlines;  // optional, see footprints.h
+    std::vector<Footprint> outlines;          // building outlines, see footprints.h
+    std::vector<GeoFeature> landuse, traced;  // data/landuse.geojson and data/traced.geojson
+    std::vector<LandPatch> patches;
+    std::vector<Field> fields;
+    std::vector<Drawn> drawn;
+    Paths tracedZone;  // everything in here comes from traced.geojson
+    bool isTraced(vec2 p) const;
     Dem dem;
     Terrain ter;
     Stats stats;
@@ -275,7 +350,8 @@ public:
     std::vector<WireVertex> wires;
     Raster<uint8_t> occ{4096, 1.f, 0};
     std::vector<uint8_t> groundRGBA, groundClass, lampMap, miniRGBA, heights;
-    static constexpr int GROUND_N = 2048, MINI_N = 1024;
+    Raster<uint8_t> use{GROUND_N, 2.f, 0};     // LandUse
+    Raster<uint16_t> field{GROUND_N, 2.f, 0};  // index + 1 into fields
 
     // helpers shared by the generator modules
     static int chunkOf(vec2 p) {
@@ -298,7 +374,7 @@ public:
 
     std::vector<Mesh> cSurf, cOver, cAlways, cFar, cWater;
     std::array<std::vector<Inst>, I_COUNT> cInst;
-    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard, pApron;
+    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard, pApron, pLawn;
 
 private:
     void parseAreas();
@@ -313,7 +389,9 @@ private:
     void occupancy();
     void infill();
     void gardens();
-    void centreBlocks();
+    void drawnAreas();      // traced.cpp
+    void drawnBuildings();  // traced.cpp
+    void divideLand();      // landuse.cpp
     void landCover();
     void vegetation();
     void props();

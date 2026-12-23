@@ -1,0 +1,176 @@
+// data/traced.geojson: buildings, trees and ground in the middle of the town, traced by eye from the 2025 aerial photo
+// of Direção-Geral do Território and checked against street-level pictures. Inside the "traced" outline nothing else
+// is used except the landmarks and the streets. The file can be edited in QGIS or geojson.io.
+#include "world.h"
+
+namespace vv {
+
+static Color colourOf(const std::string& s) {  // "#rrggbb"
+    return Color::hex(s.size() == 7 ? uint32_t(std::strtoul(s.c_str() + 1, nullptr, 16)) : 0x9A9A98u);
+}
+
+bool World::isTraced(vec2 p) const {
+    for (auto& q : tracedZone) {
+        Ring r;
+        for (auto& a : q) r.push_back({float(a.x / 1000.), float(a.y / 1000.)});
+        if (inside(r, p)) return true;
+    }
+    return false;
+}
+
+void World::drawnAreas() {
+    for (auto& f : traced) {
+        Drawn d{f.kind, &f, {}, {}};
+        for (auto& a : f.rings[0]) d.r.push_back(proj.toMap(a.second, a.first));
+        if (f.shape == GeoFeature::Area) {
+            makeCCW(d.r);
+            d.c = centroid(d.r);
+        } else d.c = d.r[d.r.size() / 2];
+        if (d.kind == "traced") tracedZone.push_back(toPath(d.r));
+        drawn.push_back(std::move(d));
+    }
+    // mapped things that are drawn better here
+    areas.erase(std::remove_if(areas.begin(), areas.end(),
+                               [&](const Area& a) {
+                                   return (a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Grass) &&
+                                          isTraced(a.c);
+                               }),
+                areas.end());
+    int64_t serial = -910000;
+    for (auto& d : drawn) {
+        Area a;
+        if (d.kind == "pool") a.kind = AK::Pool;
+        else if (d.kind == "rubber") a.kind = AK::Playground;
+        else if (d.kind == "parking") {
+            a.kind = AK::Parking;
+            a.tags.kv = {{"bays", d.f->get("bays")}};
+            a.surf = d.f->is("surface", "setts")    ? Surf::Sett
+                     : d.f->is("surface", "gravel") ? Surf::Dirt
+                                                    : Surf::Asphalt;
+        } else if (d.kind == "green" || d.kind == "court") {
+            a.kind = AK::Pitch;
+            a.tags.kv = {{"sport", d.kind == "green" ? "padel" : "multi"}};
+        } else continue;
+        a.p.outer = d.r;
+        a.id = serial--;
+        a.area = areaOf(d.r);
+        a.c = d.c;
+        areas.push_back(a);
+    }
+}
+
+void World::drawnBuildings() {
+    std::vector<Building> add;
+    std::vector<Paths> taken;
+    int64_t serial = -920000;
+    for (auto& d : drawn) {
+        if (d.kind != "building") continue;
+        const GeoFeature& f = *d.f;
+        const std::string &use = f.get("use"), &roof = f.get("roof");
+        Building b;
+        b.traced = true;
+        b.id = serial--;
+        b.seed = mix64(uint64_t(int64_t(d.c.x * 4)) << 24 ^ uint64_t(int64_t(d.c.y * 4)));
+        b.levels = std::max(1, int(f.num("floors", 2)));
+        b.levelH = 2.95f;
+        b.name = f.get("name");
+        b.roof = roof == "gable" || roof == "sheet" ? RK::Gable : roof == "flat" ? RK::Flat : RK::Hip;
+        if (roof == "sheet") b.flags |= BF_SHEET;
+        if (f.is("shops", "1")) b.flags |= BF_SHOPS;
+        if (f.is("stone", "1")) b.flags |= BF_STONE | BF_OLD;
+        if (f.is("glass", "1")) b.flags |= BF_GLASS;
+        if (use == "house") b.kind = BK::House;
+        else if (use == "row" || use == "terrace") b.kind = BK::Row;
+        else if (use == "flats") b.kind = BK::Apartment;
+        else if (use == "shop") {
+            b.kind = BK::Market;
+            b.levels = 1;
+            b.levelH = 6.4f;
+        } else if (use == "industry") {
+            b.kind = BK::Industrial;
+            b.levels = 1;
+            b.levelH = 6.6f;
+        } else if (use == "public") {
+            b.kind = BK::Public;
+            b.levelH = 3.5f;
+        } else if (use == "school") {
+            b.kind = BK::School;
+            b.levelH = 3.5f;
+        } else if (use == "hall" || use == "market") {
+            b.kind = BK::Hall;
+            b.levels = 1;
+            b.levelH = 6.4f;
+        } else if (use == "canopy") b.kind = BK::Canopy;
+        else if (use == "ruin") b.kind = BK::Ruin;
+        else if (use == "construction") {
+            b.kind = BK::Frame;
+            b.levelH = 3.1f;
+        } else if (use == "greenhouse") b.kind = BK::Greenhouse;
+        else {
+            b.kind = BK::Shed;
+            b.levelH = 2.7f;
+        }
+        b.levelH = f.num("floor_height", b.levelH);
+        if (!f.get("roof_colour").empty()) {
+            b.roofCol = colourOf(f.get("roof_colour"));
+            b.roofSet = true;
+        }
+        if (!f.get("wall_colour").empty()) {
+            b.wall = colourOf(f.get("wall_colour"));
+            b.wallSet = true;
+        }
+        const int units = use == "terrace" ? std::max(1, int(f.num("units", 1))) : 1;
+        if (units > 1 && d.r.size() == 4) {  // a row of equal houses, each with a roof of its own shade
+            Ring q = d.r;
+            if (length(q[1] - q[0]) < length(q[2] - q[1])) std::rotate(q.begin(), q.begin() + 1, q.end());
+            for (int k = 0; k < units; k++) {
+                float a = float(k) / units, e = float(k + 1) / units;
+                Building u = b;
+                u.fp = {mix(q[0], q[1], a), mix(q[0], q[1], e), mix(q[3], q[2], e), mix(q[3], q[2], a)};
+                u.id = serial--;
+                u.seed = mix64(b.seed + uint64_t(k));
+                u.roof = RK::Gable;
+                float s = .84f + .3f * hash2(k, int(d.c.x), 3);
+                u.roofCol =
+                    hash2(k, int(d.c.y), 4) < .3f ? Color(int(196 * s), int(108 * s), int(74 * s)) : b.roofCol.scale(s);
+                add.push_back(u);
+            }
+            taken.push_back({toPath(d.r)});
+            continue;
+        }
+        b.fp = squareUp(d.r);
+        const float A = areaOf(b.fp);
+        bool twice = false;  // seen in two neighbouring views
+        for (auto& t : taken) twice |= std::fabs(Clipper2Lib::Area(intersect(t, {toPath(b.fp)}))) > A * .45e6;
+        if (twice || A < 5) continue;
+        taken.push_back({toPath(b.fp)});
+        add.push_back(b);
+    }
+    for (auto& d : drawn)
+        if (d.kind == "roofbox")
+            for (auto& b : add)
+                if (inside(b.fp, d.c)) {
+                    b.boxes.emplace_back(squareUp(d.r), colourOf(d.f->get("roof_colour")));
+                    break;
+                }
+    // outlines from the other sources make way
+    buildings.erase(
+        std::remove_if(buildings.begin(), buildings.end(),
+                       [&](const Building& b) {
+                           if (b.landmark) return false;
+                           if (isTraced(b.c)) return true;
+                           for (auto& a : add)
+                               if (length(a.fp[0] - b.c) < 120 && (inside(a.fp, b.c) || inside(b.fp, centroid(a.fp))))
+                                   return true;
+                           return false;
+                       }),
+        buildings.end());
+    for (auto& b : add) {
+        b.c = centroid(b.fp);
+        b.rad = 0;
+        for (vec2 p : b.fp) b.rad = std::max(b.rad, length(p - b.c));
+        if (length(b.c) < 1990) buildings.push_back(b);
+    }
+}
+
+}  // namespace vv

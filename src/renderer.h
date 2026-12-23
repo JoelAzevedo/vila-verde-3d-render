@@ -17,7 +17,7 @@ struct Env {
     bool streetNames = true, source = false;
 };
 struct Quality {
-    int shadow = 2048, tex = 512, impostor = 256;
+    int shadow = 2048, tex = 1024, impostor = 256;
     float detail = 230;
     float treeNear = 62, treeMid = 210;
     bool msaa = true;
@@ -25,7 +25,7 @@ struct Quality {
     static Quality light() {
         Quality q;
         q.shadow = 1024;
-        q.tex = 256;
+        q.tex = 512;
         q.impostor = 128;
         q.detail = 140;
         q.treeNear = 32;

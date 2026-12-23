@@ -143,11 +143,12 @@ void meshCourt(const World& w, const Building& b, Mesh& m) {
     const Color dark(116, 102, 96);
     float lo, hi;
     w.ter.range(b.fp, lo, hi);
-    const Wall E(vec2(-22, 19.5f), vec2(-9.4f, 61.9f));  // from the south end to the north corner, seen from the square
+    const Wall E(vec2(-20.7f, 19.5f),
+                 vec2(-8.1f, 61.9f));  // from the south end to the north corner, seen from the square
     const float z0 = std::max(w.ter.at(E.at(12, 1)), w.ter.at(E.at(36, 1))) + .35f, z1 = z0 + 4.3f, z2 = z1 + 4.3f,
                 D = 17.3f, S = 35.9f, z3 = z2 + 1.35f;
     const Ring& r = b.fp;
-    const Wall N = wallNear(r, {-17.7f, 64.4f}), G = wallNear(r, {-36.2f, 63.6f});
+    const Wall N = wallNear(r, {-16.4f, 64.4f}), G = wallNear(r, {-34.9f, 63.6f});
     Trim t;
     t.w = .2f;
     t.out = .05f;
@@ -260,9 +261,9 @@ void meshCourt(const World& w, const Building& b, Mesh& m) {
     band(m, r, z2 - .05f, z2 + .22f, .22f);
     // everything south and west of the taller block shares one hipped roof
     Ring low = {E.at(0), E.at(S), E.at(S, -D), G.at(0), G.at(G.L)};
-    if (length(G.at(0) - vec2(-27.7f, 61.1f)) > 3) std::swap(low[3], low[4]);
+    if (length(G.at(0) - vec2(-26.4f, 61.1f)) > 3) std::swap(low[3], low[4]);
     for (vec2 p :
-         {vec2(-48.6f, 52.9f), vec2(-31.6f, 47.9f), vec2(-40.8f, 16.8f), vec2(-25.8f, 12.4f), vec2(-23.5f, 19.9f)})
+         {vec2(-47.3f, 52.9f), vec2(-30.3f, 47.9f), vec2(-39.5f, 16.8f), vec2(-24.5f, 12.4f), vec2(-22.2f, 19.9f)})
         low.push_back(p);
     makeCCW(low);
     hipRoof(m, low, .55f, z2 + .22f + .55f * .4f, .4f, 7, dark, WHITE);
@@ -290,7 +291,7 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
     const Color stone(238, 231, 216), glass(112, 186, 166, 80), metal(86, 90, 94), roof(214, 211, 203);
     float lo, hi;
     w.ter.range(b.fp, lo, hi);
-    const float z0 = std::max(w.ter.at(vec2(-40, -72)), w.ter.at(vec2(-30, -92))) + .12f, H = 9.15f;
+    const float z0 = std::max(w.ter.at(vec2(-38.7f, -72)), w.ter.at(vec2(-28.7f, -92))) + .12f, H = 9.15f;
     auto clad = [&](const Wall& q, float a, float c, float z, float t) {  // stone panels one metre square
         if (t > z)
             m.quad(q.P(a, z0 + z), q.P(c, z0 + z), q.P(c, z0 + t), q.P(a, z0 + t), q.N(), M_PAVER, stone,
@@ -322,17 +323,17 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
     }
     flatRoof(m, r, z0 + H - .45f, .45f, stone, roof);
     {  // the metal block stands a little taller
-        Ring top, cut = {{-37.3f, -48.6f}, {-41, -40}, {-46.4f, -40.5f}, {-52.3f, -41.5f}, {-57.2f, -48.f}};
+        Ring top, cut = {{-36.0f, -48.6f}, {-39.7f, -40}, {-45.1f, -40.5f}, {-51.0f, -41.5f}, {-55.9f, -48}};
         for (auto& q : toPolys(intersect({toPath(r)}, {toPath(cut)}))) top = q.outer;
         if (top.size() > 2) {
             walls(m, top, z0 + H - .5f, z0 + H + 1.1f, M_METAL, metal);
             flatRoof(m, top, z0 + H + .9f, .2f, metal, metal.scale(1.15f));
         }
     }
-    for (vec2 p : {vec2(-55, -64), vec2(-58, -78), vec2(-44, -101), vec2(-34, -104)})
+    for (vec2 p : {vec2(-53.7f, -64), vec2(-56.7f, -78), vec2(-42.7f, -101), vec2(-32.7f, -104)})
         m.box(p, EAST, 1.7f, 1.1f, z0 + H - .5f, z0 + H + .75f, M_METAL, Color(196, 198, 196));
     // front part in the inner corner, under a darker roof, with the entrance
-    Ring hall = {{-41.2f, -68.2f}, {-47.6f, -65.2f}, {-53.6f, -84.8f}, {-49.8f, -91.6f}};
+    Ring hall = {{-39.9f, -68.2f}, {-46.3f, -65.2f}, {-52.3f, -84.8f}, {-48.5f, -91.6f}};
     makeCCW(hall);
     for (size_t i = 0; i < 4; i++) {
         Wall q(hall[i], hall[(i + 1) % 4]);
@@ -513,21 +514,21 @@ void meshSquares(const World& w, Mesh& m) {
     for (int k = 0; k < 6; k++)
         for (float s : {-4.7f, 4.7f}) {
             float half = 3.2f + .5f * float((k * 7 + (s > 0 ? 3 : 0)) % 3);
-            bar(at({-6.6f, -15}, s, (float(k) - 2.5f) * 1.95f), EAST, half, .27f, .46f, M_CONCRETE, stone);
+            bar(at({-9.6f, -19.6f}, s, (float(k) - 2.5f) * 1.95f), EAST, half, .27f, .46f, M_CONCRETE, stone);
         }
     // long beds: clipped hedges, lavender and gravel in stripes
-    const vec2 beds(-12, -29.3f);
-    bed(beds, 8, 6, .03f, M_GRAVEL, soil);
-    for (int k = 0; k < 8; k++) {
-        vec2 c = at(beds, float((k * 5) % 3 - 1) * .7f, (float(k) - 3.5f) * 1.5f);
+    const vec2 beds(-12.6f, -32.6f);
+    bed(beds, 8.6f, 7, .03f, M_GRAVEL, soil);
+    for (int k = 0; k < 9; k++) {
+        vec2 c = at(beds, float((k * 5) % 3 - 1) * .7f, (float(k) - 4) * 1.6f);
         if (k == 3 || k == 6) continue;
-        bar(c, EAST, 7.2f, k % 3 == 1 ? .34f : .48f, k % 3 == 1 ? .42f : .62f, M_HEDGE,
+        bar(c, EAST, 7.6f, k % 3 == 1 ? .34f : .48f, k % 3 == 1 ? .42f : .62f, M_HEDGE,
             k == 2 || k == 5 ? red
             : k % 3 == 1     ? Color(176, 172, 158)
                              : box);
     }
     // two parterres
-    const vec2 p1(-16.2f, -43.5f), p2(-20.2f, -56.9f);
+    const vec2 p1(-16.5f, -47.8f), p2(-20.2f, -60.2f);
     bed(p1, 7, 7, .03f, M_GRAVEL, soil);
     for (float s : {5.6f, 3.9f, 2.2f})
         for (int k = 0; k < 2; k++) {
@@ -543,7 +544,7 @@ void meshSquares(const World& w, Mesh& m) {
     }
     bed(p2, 2.6f, 2.6f, .05f, M_GRAVEL, soil);
     m.box(p2, EAST, .55f, .55f, Z(p2) - .2f, Z(p2) + 1.1f, M_GRANITE, GRANITE);
-    const vec2 p3(-24.6f, -68.6f);
+    const vec2 p3(-24.3f, -72.1f);
     bed(p3, 7.2f, 3.2f, .03f, M_GRAVEL, Color(186, 116, 88));
     for (int k = 0; k < 2; k++) {
         float g = k ? 1.f : -1.f;
@@ -551,7 +552,7 @@ void meshSquares(const World& w, Mesh& m) {
         bar(at(p3, 7.3f * g, 0), SOUTH, 3.2f, .12f, .14f, M_GRANITE, GRANITE);
     }
     {  // round basin with a bronze, in a star of white stone
-        const vec2 c(-30.5f, -2.6f);
+        const vec2 c(-29.2f, -7);
         const float z = Z(c);
         for (int k = 0; k < 24; k++) {
             float a = 2 * PI * float(k) / 24, len = k % 3 == 0 ? 6.4f : k % 3 == 1 ? 5.f : 3.8f;
@@ -574,7 +575,7 @@ void meshSquares(const World& w, Mesh& m) {
         m.tube(q, q + vec3(0, 2.7f, 0), .17f, .05f, 8, M_PLAIN, bronze);
     }
     // green glass stair houses of the underground car park
-    for (vec2 c : {vec2(9.f, -19.2f), vec2(-37, -55.6f)}) {
+    for (vec2 c : {vec2(5.9f, -18.5f), vec2(-36, -59.5f)}) {
         const float z = Z(c), he = c.x > 0 ? 1.15f : 1.5f, hs = c.x > 0 ? 2.8f : 3.2f;
         Ring r = {at(c, -he, -hs), at(c, he, -hs), at(c, he, hs), at(c, -he, hs)};
         makeCCW(r);
@@ -585,8 +586,8 @@ void meshSquares(const World& w, Mesh& m) {
         m.box(c, EAST, he + .12f, hs + .12f, z + 2.5f, z + 2.66f, M_METAL, Color(96, 100, 104), true, true);
     }
     // box hedges round the young trees along the avenue, low hedges between them
-    static const vec2 trees[] = {{6.7f, -24.f},   {2.3f, -38.7f},   {-2.f, -53.f},
-                                 {-6.3f, -67.1f}, {-10.7f, -81.9f}, {-15.f, -95.f}};
+    static const vec2 trees[] = {{8, -26.4f},     {3.9f, -41.7f},  {-.8f, -57.3f},
+                                 {-5.3f, -71.5f}, {-9.8f, -86.3f}, {-13.9f, -99.6f}};
     for (int k = 0; k < 6; k++) {
         const vec2 c = trees[k];
         for (int s = -1; s <= 1; s += 2) {
@@ -596,7 +597,7 @@ void meshSquares(const World& w, Mesh& m) {
         if (k < 5) bar(at(mix(c, trees[k + 1], .5f), 0, 0), SOUTH, 2.9f, .28f, .5f, M_HEDGE, box);
     }
     {  // the town's name in front of the town hall, flags behind it
-        Wall q(vec2(-24.7f, -79.3f), vec2(-16.6f, -75.2f));
+        Wall q(vec2(-25.3f, -82.3f), vec2(-16.4f, -77.2f));
         const float z = std::max(Z(q.at(0)), Z(q.at(q.L)));
         m.box(q.at(q.L / 2, -.2f), q.d, q.L / 2, .48f, z - .5f, z + .55f, M_GRANITE, GRANITE);
         letters(m, Wall(q.at(0, -.25f), q.at(q.L, -.25f)), z + .55f, 1.15f, "VILA VERDE");

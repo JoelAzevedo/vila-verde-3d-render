@@ -178,6 +178,11 @@ void cross3(Mesh& m, vec2 p, vec2 along, float z, float h, Color c) {
 }
 
 // ---- roofs ----------------------------------------------------------------------------------------------------------
+static Mat roofMat = M_TILE;  // what the roof functions below lay
+struct RoofOf {               // clay tiles, unless told otherwise for the life of this object
+    explicit RoofOf(Mat t) { roofMat = t; }
+    ~RoofOf() { roofMat = M_TILE; }
+};
 static void roofTri(Mesh& m, vec3 a, vec3 b, vec3 c, Color col) {  // tile courses follow the slope
     vec3 n = normalize(cross(b - a, c - a));
     if (n.y < 0) {
@@ -190,7 +195,9 @@ static void roofTri(Mesh& m, vec3 a, vec3 b, vec3 c, Color col) {  // tile cours
     float k = 1 / std::max(.2f, n.y);
     auto V = [&](vec3 p) {
         vec2 q(p.x, p.z);
-        return m.vert(p, n, M_TILE, dot(q, al), -dot(q, dn) * k, col);
+        // ribs of metal sheets run up the slope, courses of tiles across it
+        if (roofMat == M_METAL) return m.vert(p, n, M_METAL, -dot(q, dn) * k, dot(q, al), col);
+        return m.vert(p, n, roofMat, dot(q, al), -dot(q, dn) * k, col);
     };
     uint32_t i = V(a), j = V(b), l = V(c);
     m.tri(i, j, l);
@@ -199,7 +206,7 @@ static void roofQuad(Mesh& m, vec3 a, vec3 b, vec3 c, vec3 d, Color col) {
     roofTri(m, a, b, c, col);
     roofTri(m, a, c, d, col);
 }
-static void ridge(Mesh& m, vec3 a, vec3 b, Color c) { m.tube(a, b, .1f, .1f, 5, M_TILE, c.scale(.93f)); }
+static void ridge(Mesh& m, vec3 a, vec3 b, Color c) { m.tube(a, b, .1f, .1f, 5, roofMat, c.scale(.93f)); }
 
 static void hipRect(Mesh& m, vec2 c, vec2 u, float hu, float hv, float over, float zEave, float pitch, Color tile,
                     Color soffit, bool detail) {
@@ -405,6 +412,7 @@ void flatRoof(Mesh& m, const Ring& fp, float z, float par, Color wall, Color dec
 
 // ---- appearance -----------------------------------------------------------------------------------------------------
 void World::styleBuilding(Building& b) const {
+    const Color wall = b.wall, tile = b.roofCol;
     static const std::vector<Color> light = {
         Color::hex(0xF4F2EC), Color::hex(0xF4F2EC), Color::hex(0xF1EEE6), Color::hex(0xEFE9DB), Color::hex(0xF0E6CC),
         Color::hex(0xEBDDBE), Color::hex(0xE9E4DA), Color::hex(0xE3E1DC), Color::hex(0xEFD9B4), Color::hex(0xE8CDB2),
@@ -463,6 +471,8 @@ void World::styleBuilding(Building& b) const {
         b.shutter = r.pick(
             std::vector<Color>{Color::hex(0x2E6B4A), Color::hex(0x3A5F8A), Color::hex(0x9A3B34), Color::hex(0x56606A)});
     }
+    if (b.wallSet) b.wall = wall;
+    if (b.roofSet) b.roofCol = tile;
 }
 void World::finishBuilding(Building& b) const {
     b.c = centroid(b.fp);
@@ -574,6 +584,68 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 vec2 k = o.c + o.u * (o.hu * .72f * i);
                 m.box(k, o.u, .5f, .28f, w.ter.at(k), w.ter.at(k) + 1.7f, M_PLAIN, b.shutter);
             }
+        return;
+    }
+    if (b.kind == BK::Frame) {  // concrete skeleton: slabs, columns, stairs
+        OBB o = orientedBox(b.fp);
+        const Color raw(206, 203, 196);
+        const int A = std::max(1, int(o.hu / 2.7f)), B = std::max(1, int(o.hv / 2.7f));
+        for (int lv = 0; lv <= b.levels; lv++) {
+            const float z = b.base + lv * b.levelH;
+            Poly p;
+            p.outer = b.fp;
+            Ring v;
+            std::vector<uint32_t> ix;
+            triangulate(p, v, ix);
+            for (int s = 0; s < 2; s++) {
+                uint32_t f = uint32_t(m.v.size());
+                for (vec2 a : v)
+                    m.vert(toWorld(a, z - (s ? 0 : .26f)), {0, s ? 1.f : -1.f, 0}, M_CONCRETE, a.x, a.y, raw);
+                for (uint32_t k : ix) m.i.push_back(f + k);
+            }
+            for (size_t i = 0; i < b.fp.size(); i++) {
+                Wall wl(b.fp[i], b.fp[(i + 1) % b.fp.size()]);
+                wl.rect(m, 0, wl.L, lv ? z - .26f : b.zmin - .5f, z, 0, M_CONCRETE, raw);
+            }
+            if (lv == b.levels) break;
+            for (int i = -A; i <= A; i++)
+                for (int j = -B; j <= B; j++) {
+                    vec2 c =
+                        o.c + o.u * ((o.hu - .35f) * float(i) / float(A)) + o.v * ((o.hv - .35f) * float(j) / float(B));
+                    if (inside(b.fp, c)) m.box(c, o.u, .16f, .16f, z, z + b.levelH - .26f, M_CONCRETE, raw, false);
+                }
+            if (lv < b.levels - 1 && A > 1)  // brick infill on some bays
+                for (int s = -1; s <= 1; s += 2)
+                    for (int i = -A; i < A; i++)
+                        if (h01(b.seed, i, lv, s) < .45f) {
+                            float a0 = (o.hu - .35f) * float(i) / float(A),
+                                  a1 = (o.hu - .35f) * float(i + 1) / float(A);
+                            vec2 c = o.c + o.u * ((a0 + a1) / 2) + o.v * ((o.hv - .35f) * s);
+                            if (inside(b.fp, c))
+                                m.box(c, o.u, (a1 - a0) / 2 - .16f, .1f, z, z + b.levelH - .26f, M_BRICK,
+                                      Color(214, 128, 96), false);
+                        }
+        }
+        return;
+    }
+    if (b.kind == BK::Greenhouse) {  // a tunnel of plastic film
+        OBB o = orientedBox(b.fp);
+        const int K = 10;
+        const float z = w.ter.at(o.c), h = std::min(3.4f, o.hv * 1.1f);
+        for (int k = 0; k < K; k++) {
+            float a0 = PI * k / K, a1 = PI * (k + 1) / K;
+            auto P = [&](float a, float s) {
+                return toWorld(o.c + o.u * (o.hu * s) - o.v * (o.hv * std::cos(a)), z - .1f + h * std::sin(a));
+            };
+            m.quad(P(a0, -1), P(a0, 1), P(a1, 1), P(a1, -1), M_PLAIN, Color(214, 220, 216));
+            for (float s : {-1.f, 1.f}) {
+                uint32_t f = m.vert(toWorld(o.c + o.u * (o.hu * s), z), {s * o.u.x, 0, -s * o.u.y}, M_PLAIN, 0, 0,
+                                    Color(196, 204, 200));
+                m.vert(P(a0, s), {s * o.u.x, 0, -s * o.u.y}, M_PLAIN, 0, 0, Color(196, 204, 200));
+                m.vert(P(a1, s), {s * o.u.x, 0, -s * o.u.y}, M_PLAIN, 0, 0, Color(196, 204, 200));
+                m.tri(f, s > 0 ? f + 1 : f + 2, s > 0 ? f + 2 : f + 1);
+            }
+        }
         return;
     }
     if (b.kind == BK::Ruin) {
@@ -863,7 +935,7 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
     OBB o = orientedBox(b.fp);
     bool rect = b.fp.size() == 4 && areaOf(b.fp) > o.hu * o.hv * 4 * .93f;
     if (b.roof == RK::Flat) {
-        flatRoof(m, b.fp, ze, topH, b.wall, box ? Color(188, 190, 192) : Color(176, 168, 158));
+        flatRoof(m, b.fp, ze, topH, b.wall, b.roofSet ? b.roofCol : box ? Color(188, 190, 192) : Color(176, 168, 158));
         if (detail && flat) {
             vec2 c = o.c + o.u * (o.hu * .3f * (h01(b.seed, 21) - .5f));
             if (inside(b.fp, c)) m.box(c, o.u, 1.7f, 1.5f, ze, ze + 2.6f, M_PLASTER, b.wall);
@@ -879,6 +951,12 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                          o.v * (o.hv * 1.3f * (h01(b.seed, 23, k) - .5f));
                 if (inside(b.fp, p)) m.box(p, o.u, 1.4f, .9f, ze, ze + 1.3f, M_METAL, Color(206, 208, 208));
             }
+    } else if (b.flags & BF_SHEET) {  // low roofs of ribbed metal
+        RoofOf sheet(M_METAL);
+        const float pitch = o.hv > 9 ? .1f : .14f;
+        if (rect)
+            gableRoof(m, o.c, o.u, o.hu, o.hv, .12f, .15f, ze, pitch, b.roofCol, b.roofCol.scale(.8f), b.wall, wm);
+        else hipRoof(m, b.fp, .15f, ze, pitch, 1.6f, b.roofCol, b.roofCol.scale(.8f));
     } else if (hall || b.kind == BK::Industrial) {
         if (rect) {
             Mesh t;
@@ -907,7 +985,7 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
             gableRoof(m, o.c, u, hu, hv, b.kind == BK::Row ? .02f : over * .7f, over, ze, pitch, b.roofCol, sof, b.wall,
                       wm == M_METAL ? M_PLASTER : wm);
         } else if (rect) hipRect(m, o.c, o.u, o.hu, o.hv, over, ze, pitch, b.roofCol, sof, detail);
-        else hipRoof(m, b.fp, over, ze, pitch, 4.2f, b.roofCol, sof);
+        else hipRoof(m, b.fp, over, ze, pitch, b.boxes.empty() ? 4.2f : 1.9f, b.roofCol, sof);
         if ((b.flags & BF_CHIMNEY) && rect) {
             vec2 c = o.c + o.u * (o.hu * .45f * (h01(b.seed, 31) < .5f ? -1 : 1)) + o.v * (o.hv * .35f);
             float z = ze + o.hv * .5f * pitch;
@@ -930,6 +1008,14 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 m.quad(q[0], q[1], q[2], q[3], n, M_SOLAR, Color(30, 38, 62), {0, 0}, {2 * w2, (bb - a) * 1.1f});
             }
         }
+    }
+    for (auto& q : b.boxes) {  // lift rooms, plant and glazed terraces above the roof
+        const float top = ze + (b.roof == RK::Flat ? 2.5f : 2.7f);
+        for (size_t i = 0; i < q.first.size(); i++) {
+            Wall wl(q.first[i], q.first[(i + 1) % q.first.size()]);
+            wl.rect(m, 0, wl.L, ze - .1f, top, 0, M_PLASTER, mix(b.wall, white, .3f));
+        }
+        flatRoof(m, q.first, top, .12f, mix(b.wall, white, .3f), q.second);
     }
 }
 
