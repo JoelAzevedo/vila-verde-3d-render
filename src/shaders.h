@@ -291,6 +291,8 @@ inline const char* const OBJ_FS = R"GLSL(
         vec2 d1 = dFdx(vUV), d2 = dFdy(vUV);
         vec2 fw = abs(d1) + abs(d2);
         float eye = distance(P, uEye);
+        vec3 flat_ = cross(dp1, dp2);  // sheets seen from behind face the viewer
+        if (vM != 20 && dot(flat_, V) * dot(flat_, N) < 0. && dot(N, V) < 0.) N = -N;
         gFace = dot(N, V) < 0. ? -N : N;
         gSky = 0.;
         gDirect = 0.;
@@ -358,7 +360,7 @@ inline const char* const OBJ_FS = R"GLSL(
                 float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
                 alb *= 1. - .55 * ss(.012 + w * .1, .004, c) * ss(.5, .62, n1) * ss(60., 20., eye);
                 alb *= mix(1., .72, step(.76, h21(floor(vUV / 3.7) + 5.)) * step(.55, n1));
-                alb *= 1. - .3 * ss(.72, .86, n3);
+                alb *= 1.42 - .42 * ss(.72, .86, n3);  // years of sun have bleached it
             }
             if (vM == 3) {  // clay tiles: no two alike, lichen on the old ones
                 vec2 cell = floor(uv * vec2(13., 8.));
@@ -390,6 +392,7 @@ inline const char* const OBJ_FS = R"GLSL(
                 alb *= .8 + .4 * textureLod(uNoise, vUV * vec2(.01, .06), 0.).g;
             }
             vec3 m = b.xyz * 2. - 1.;
+            m.xy *= mix(1., .22, ss(-.4, -.8, vN.y));  // ceilings are smoother
             m.z = sqrt(max(0., 1. - dot(m.xy, m.xy)));
             if (framed) N = normalize(T * inv * m.x + B * inv * m.y + N * m.z);
             if (vM == 8) {
@@ -658,28 +661,44 @@ inline const char* const TER_FS = R"GLSL(
     uniform sampler2DArray uAlb, uNrm;
     uniform float uTexM[TEXN];
     uniform vec3 uTexAvg[TEXN];
+    vec4 smoothly(sampler2D s, vec2 p, vec2 dx, vec2 dy) {  // a rounder curve between the cells than straight lines
+        p -= .5;
+        vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+        vec2 w0 = (1. - 3. * f + 3. * f2 - f3) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w3 = f3 / 6.,
+             w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, h0 = (i - .5 + w1 / g0) / 2048.,
+             h1 = (i + 1.5 + w3 / g1) / 2048.;
+        dx /= 4096.;
+        dy /= 4096.;
+        return (textureGrad(s, h0, dx, dy) * g0.x + textureGrad(s, vec2(h1.x, h0.y), dx, dy) * g1.x) * g0.y +
+               (textureGrad(s, vec2(h0.x, h1.y), dx, dy) * g0.x + textureGrad(s, h1, dx, dy) * g1.x) * g1.y;
+    }
     void main() {
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
         gFace = N;
         vec2 g = vec2(P.x, -P.z), dx = dFdx(g), dy = dFdy(g);
         float dist = distance(P, uEye), near = ss(900., 60., dist);
-        vec4 base = texture(uGround, (g + 2048.) / 4096.);
+        vec4 base = smoothly(uGround, (g + 2048.) * .5, dx, dy);
         vec3 a = textureLod(uNoise, g * .09, 0.).rgb - .5, b = textureLod(uNoise, g * .6, 0.).rgb - .5;
         // The kind of ground is looked up at two spots close by. Where they differ, the one whose relief stands higher
         // shows, so borders fray like real ones.
         vec3 tint = vec3(1), n = vec3(0, 0, 1);
         float hollow = 1., best = 0.;
+        vec2 lane = g;
         int kind = 0;
-        int here = int(texelFetch(uClass, clamp(ivec2((g + 2048.) * .5), ivec2(0), ivec2(2047)), 0).r * 255. + .5);
-        bool hard = here == 7 || here == 135;  // paving ends in a line
+        // Paving ends in a clean line, drawn from a soft mask.
+        vec2 q0 = (g + 2048.) * .5 - .5, f0 = floor(q0), t0 = q0 - f0;
+        ivec2 i0 = clamp(ivec2(f0), ivec2(0), ivec2(2046));
+        float mask =
+            mix(mix(texelFetch(uClass, i0, 0).b, texelFetch(uClass, i0 + ivec2(1, 0), 0).b, t0.x),
+                mix(texelFetch(uClass, i0 + ivec2(0, 1), 0).b, texelFetch(uClass, i0 + ivec2(1, 1), 0).b, t0.x), t0.y) +
+            (a.b + b.b * .5) * .03;
+        float soft = max(fwidth(mask), .02), paved = ss(.47 - soft, .47 + soft, mask);
+        bool hard = paved > .5;
+        base.rgb = mix(base.rgb, vec3(.377, .358, .312) * (.9 + .5 * a.r + .3 * b.g), paved);
         for (int i = 0; i < 2; i++) {
-            vec2 j = hard ? vec2(0) : i == 0 ? a.rg * 5. + b.gr * 1.6 : a.gr * 4.2 - b.rg * 2.4;
+            vec2 j = i == 0 ? a.rg * 5. + b.gr * 1.6 : a.gr * 4.2 - b.rg * 2.4;
             vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
-            int c = int(cl.r * 255. + .5);
-            if ((c == 7 || c == 135) && !hard) {
-                cl = texelFetch(uClass, clamp(ivec2((g + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
-                c = here;
-            }
+            int c = hard ? 7 : int(cl.r * 255. + .5);
             if (c > 127) c -= 128;
             int l = c == 1              ? 21
                     : c == 3 || c == 10 ? 15
@@ -699,7 +718,7 @@ inline const char* const TER_FS = R"GLSL(
             w *= w;
             vec3 k = t.rgb / uTexAvg[l], q = m.xyz * 2. - 1.;
             q = vec3(q.xy * R, m.z);
-            if (w > best) kind = c;
+            if (w > best) kind = c, lane = R * g;
             float x = w / (w + best);
             tint = mix(tint, k, x);
             n.xy = mix(n.xy, q.xy, x);
@@ -708,6 +727,17 @@ inline const char* const TER_FS = R"GLSL(
         }
         float big = textureLod(uNoise, g * .0047, 0.).r * .55 + textureLod(uNoise, g * .021, 0.).g * .45;
         vec3 alb = base.rgb * mix(vec3(1), tint, .4 + .6 * near) * (.72 + .56 * big);
+        if (kind == 4 || kind == 5 || kind == 8 || kind == 11 || kind == 12) {  // the plough and the drill leave
+                                                                                // streaks
+            float streak = textureLod(uNoise, vec2(lane.x * .0021, lane.y * .043), 0.).g +
+                           textureLod(uNoise, vec2(lane.x * .004, lane.y * .13), 0.).r;
+            alb *= .74 + .5 * streak * (kind == 12 ? 1.1 : 1.);
+            if (kind == 8) {  // rows of vines, once they are too far away to be modelled
+                float q = lane.y / 2.9, thin = fwidth(q),
+                      row = mix(ss(.16, .3, abs(fract(q) - .5)), .55, ss(.35, .9, thin));
+                alb = mix(alb, alb * vec3(.5, .72, .42), row * ss(260., 420., dist));
+            }
+        }
         if (kind == 0 || kind == 8 || kind == 9 || kind == 13)  // drier patches
             alb = mix(alb, alb * vec3(1.2, 1.02, .68), ss(.5, .72, textureLod(uNoise, g * .011 + .4, 0.).r) * .7);
         float worn = ss(.6, .78, textureLod(uNoise, g * .037 + .2, 0.).g) * ss(.45, .7, a.r + .5);

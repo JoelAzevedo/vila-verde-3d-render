@@ -99,12 +99,14 @@ void World::landCover() {
     }
     for (auto& y : yards) paint(y.r, y.paved ? G_PAVED : hash2(int(y.c.x), int(y.c.y)) < .6f ? G_LAWN : G_SOIL);
     int serial = 40000;
+    std::map<uint16_t, Color> tints;  // ground whose colour was read from the photo
     for (auto& d : drawn) {
         static const std::pair<const char*, GroundClass> kinds[] = {
-            {"lawn", G_LAWN},   {"meadow", G_MEADOW}, {"dry", G_DRY},       {"soil", G_SOIL},
-            {"dirt", G_GRAVEL}, {"gravel", G_GRAVEL}, {"crop", G_CROP},     {"stubble", G_STUBBLE},
-            {"scrub", G_SCRUB}, {"garden", G_LAWN},   {"vineyard", G_VINE}, {"hedgebeds", G_SOIL},
-            {"trees", G_LAWN},  {"paved", G_PAVED},   {"square", G_PAVED}};
+            {"lawn", G_LAWN},      {"meadow", G_MEADOW}, {"dry", G_DRY},       {"soil", G_SOIL},
+            {"dirt", G_GRAVEL},    {"gravel", G_GRAVEL}, {"crop", G_CROP},     {"stubble", G_STUBBLE},
+            {"scrub", G_SCRUB},    {"garden", G_LAWN},   {"vineyard", G_VINE}, {"hedgebeds", G_SOIL},
+            {"trees", G_LAWN},     {"paved", G_PAVED},   {"square", G_PAVED},  {"maize", G_MAIZE},
+            {"orchard", G_ORCHARD}};
         for (auto& k : kinds)
             if (d.kind == k.first) {
                 GroundClass g = d.f->is("name", "maize") ? G_MAIZE : k.second;
@@ -112,6 +114,8 @@ void World::landCover() {
                 const OBB o = orientedBox(d.r);
                 const float row = d.f->num("row", std::atan2(o.u.y, o.u.x) * 180 / PI) * PI / 180;
                 const uint16_t id = uint16_t(serial++);
+                if (const std::string& own = d.f->get("tint"); !own.empty())
+                    tints[id] = Color::hex(uint32_t(std::strtoul(own.c_str() + 1, nullptr, 16)));
                 Poly p;
                 p.outer = d.r;
                 const bool plots = d.kind == "garden";
@@ -129,6 +133,8 @@ void World::landCover() {
                 });
             }
     }
+    ownGround.assign(size_t(N) * N, 0);
+    for (size_t q = 0; q < ownGround.size(); q++) ownGround[q] = pid[q] >= 40000;
     // contact shading around buildings
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
@@ -171,6 +177,8 @@ void World::landCover() {
             float s = .86f + .28f * big + .05f * (fine - .5f) + (pid[q] ? .16f * (id - .5f) : 0);
             if (pid[q] && c == G_MEADOW) k = mix(k, Color(132, 128, 72), hash2(pid[q], 8) * .7f);
             if (c == G_FOREST) k = mix(k, Color(116, 98, 62), vnoise(p.x / 9, p.y / 9, 43) * .5f);
+            if (pid[q] >= 40000)
+                if (auto t = tints.find(pid[q]); t != tints.end()) k = t->second;
             k = k.scale(s);
             float ao = 1 - .62f * std::min(1.f, built[q] * 1.6f);
             if (c == G_FOREST) ao *= .8f;
@@ -261,7 +269,8 @@ void World::vegetation() {
     auto cls = [&](vec2 p) { return groundClass[at(p) * 2] & 127; };
     Raster<uint8_t> zone(N, 2.f, 0);
     for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
-    auto free = [&](vec2 p) { return !zone.get(p); };  // not in the part whose trees are drawn one by one
+    // not in the part whose trees are drawn one by one, nor on ground that the photo shows bare
+    auto free = [&](vec2 p) { return !zone.get(p) && !ownGround[at(p)]; };
     auto clear = [&](vec2 p, float r, uint8_t m) {
         return !((occ.get(p, 255) | occ.get(p + vec2(r, 0), 255) | occ.get(p - vec2(r, 0), 255) |
                   occ.get(p + vec2(0, r), 255) | occ.get(p - vec2(0, r), 255)) &
@@ -279,14 +288,22 @@ void World::vegetation() {
             const float age = .55f + .5f * hash2(stand, 1), r = g.f(),  // a plantation is all of one age
                 patchy = .8f + .4f * vnoise(p.x / 34, p.y / 34, 52);
             if (u == U_EUCALYPT) {
-                if (r < .88f) plant(I_EUCALYPT, p, age * g.range(.9f, 1.08f));
-                else plant(r < .95f ? I_PINE : I_OAK, p, g.range(.5f, .85f));
+                if (r < .88f) plant(I_EUCALYPT, p, (.45f + .6f * age) * g.range(.9f, 1.08f));
+                else plant(r < .95f ? I_PINE : I_OAK, p, g.range(.65f, 1.f));
             } else if (u == U_PINES) {
-                if (r < .8f) plant(I_PINE, p, (.4f + .6f * age) * patchy * g.range(.85f, 1.1f));
-                else plant(r < .93f ? I_OAK : I_EUCALYPT, p, g.range(.5f, .9f));
-            } else if (u == U_OAKS) plant(r < .95f ? I_OAK : I_PINE, p, patchy * g.range(.66f, 1.12f));
+                if (r < .8f) plant(I_PINE, p, (.62f + .5f * age) * patchy * g.range(.86f, 1.1f));
+                else plant(r < .93f ? I_OAK : I_EUCALYPT, p, g.range(.7f, 1.05f));
+            } else if (u == U_OAKS) plant(r < .95f ? I_OAK : I_PINE, p, patchy * g.range(.8f, 1.3f));
             else if (u == U_ACACIA) plant(I_OLIVE, p, g.range(.9f, 1.3f));
-            else plant(r < .55f ? I_OAK : r < .93f ? I_PLANE : I_PINE, p, patchy * g.range(.55f, 1.02f));
+            else plant(r < .55f ? I_OAK : r < .93f ? I_PLANE : I_PINE, p, patchy * g.range(.72f, 1.18f));
+        }
+    // under the trees: ferns, brambles and gorse in patches
+    for (float y = -2000; y < 2000; y += 4.4f)
+        for (float x = -2000; x < 2000; x += 4.4f) {
+            vec2 p(x + g.f() * 4.2f, y + g.f() * 4.2f);
+            if (cls(p) != G_FOREST || !clear(p, 1.2f, HARD | OC_LOT | OC_AREA | OC_TREE)) continue;
+            if (g.f() < .75f * smoothst(.42f, .7f, vnoise(p.x / 13, p.y / 13, 57)))
+                add(I_SHRUB, p, g.range(.55f, 1.25f), g.f() * 2 * PI, g.f(), g.f());
         }
     // scrub: gorse and broom, a few young pines
     for (float y = -2000; y < 2000; y += 3.6f)
@@ -332,11 +349,13 @@ void World::vegetation() {
         if (!s.culvert)
             for (size_t i = 2; i + 2 < s.p.size(); i++)
                 for (int side = -1; side <= 1; side += 2) {
-                    if (!g.chance(s.river ? .75f : .42f)) continue;
+                    if (!g.chance(.78f)) continue;
                     vec2 d = normalize(s.p[i + 1] - s.p[i - 1]),
-                         p = s.p[i] + perpL(d) * (side * (s.width / 2 + g.range(2.8f, 6.5f))) + d * g.range(-2, 2);
+                         p = s.p[i] +
+                             perpL(d) * (side * (s.width / 2 + (s.river ? g.range(2.8f, 6.5f) : g.range(1.2f, 4.f)))) +
+                             d * g.range(-2, 2);
                     if (free(p) && clear(p, 2, OC_ROAD | OC_WALK | OC_BUILD | OC_PATH | OC_LOT))
-                        plant(g.chance(.7f) ? I_OAK : I_PLANE, p, g.range(.5f, .95f));
+                        plant(g.chance(.7f) ? I_OAK : I_PLANE, p, g.range(.6f, 1.12f));
                 }
     // back gardens: fruit trees and bushes
     const float T = 7.5f;
@@ -464,6 +483,15 @@ void World::vegetation() {
                              vec2(g.range(-.5f, .5f), g.range(-.5f, .5f));
                     if (!inside(d.r, p) || distToRing(d.r, p) < w * .3f || !clear(p, .6f, OC_ROAD | OC_BUILD)) continue;
                     plant(planes ? I_PLANE : I_OAK, p, w * 1.22f / crownWidth(I_PLANE) * g.range(.96f, 1.08f));
+                }
+        } else if (d.kind == "orchard") {
+            const OBB o = orientedBox(d.r);
+            const float st = d.f->num("step", 5.6f);
+            for (float a = -o.hu + st / 2; a < o.hu; a += st)
+                for (float e = -o.hv + st / 2; e < o.hv; e += st) {
+                    const vec2 p = o.c + o.u * (a + g.range(-.8f, .8f)) + o.v * (e + g.range(-.8f, .8f));
+                    if (inside(d.r, p) && clear(p, 1.5f, HARD) && g.chance(.86f))
+                        plant(g.chance(.7f) ? I_ORANGE : I_OLIVE, p, g.range(.7f, 1.15f));
                 }
         } else if (d.kind == "hedge") {
             const float h = d.f->num("height", 1.4f) / 1.4f;
@@ -611,6 +639,17 @@ void World::props() {
                 for (float s = 1.3f; s < length(b - a); s += tail ? 5.9f : 2.55f) {
                     const vec2 p = a + e * s, h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
                     if (!(occ.get(p) & OC_BUILD) && g.chance(.86f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
+                }
+            }
+    for (auto& d : drawn)
+        if (d.kind == "buses")
+            for (size_t i = 0; i + 1 < d.r.size(); i++) {
+                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
+                const bool tail = d.f->is("side", "1");
+                for (float s = tail ? 6.2f : 1.7f; s < length(b - a); s += tail ? 14.f : 4.4f) {
+                    const vec2 p = a + e * s, h = tail ? e : perpL(e);
+                    const vec3 n = ter.normal(p);
+                    add(I_COACH, p, 1, std::atan2(h.y, h.x), tone[g.irange(0, 3)], n.x, n.z, .01f);
                 }
             }
     for (auto& y : yards)
@@ -798,11 +837,14 @@ void World::sports() {
             bool court = sp == "tennis" || sp == "padel", big = a.area > 3000, hard = !big && !court;
             lw = big ? .1f : .06f;
             Rng g(mix64(uint64_t(a.id)));
+            const std::string& own = a.tags.get("colour");
             surface(a.p.outer, big ? M_TURF : M_ASPHALT,
-                    big     ? Color(112, 150, 78, int(std::fmod(std::atan2(b.u.y, b.u.x) + 2 * PI, PI) / PI * 255))
-                    : court ? g.chance(.5f) ? Color(120, 190, 150) : Color(110, 160, 220)
+                    !own.empty() ? Color::hex(uint32_t(std::strtoul(own.c_str() + 1, nullptr, 16)))
+                    : big        ? Color(112, 150, 78, int(std::fmod(std::atan2(b.u.y, b.u.x) + 2 * PI, PI) / PI * 255))
+                    : court      ? g.chance(.5f) ? Color(120, 190, 150) : Color(110, 160, 220)
                     : g.chance(.5f) ? Color(150, 214, 170)
                                     : Color(226, 150, 120));
+            if (sp == "none") continue;
             float X = b.hu - (big ? 2.5f : court ? 1.6f : 1.f), Y = b.hv - (big ? 2.5f : court ? 1.6f : 1.f);
             if (court) {
                 X = std::min(X, 11.9f);
@@ -854,30 +896,6 @@ void World::sports() {
                     m.quad(toWorld(e, z - .3f), toWorld(f, z - .3f), toWorld(f, z + 3), toWorld(e, z + 3), M_FENCE,
                            Color(70, 110, 84));
                 }
-            if (a.id == 1001503640) {  // main ground: covered stand on the town side, open terrace opposite
-                for (int s = 0; s < 2; s++) {
-                    float side = P(0, b.hv).x < P(0, -b.hv).x ? 1.f : -1.f;
-                    if (s) side = -side;
-                    vec2 n = b.v * side;
-                    int rows = s ? 4 : 9;
-                    float len = s ? 24 : 34;
-                    vec2 o = b.c + n * (b.hv + 4.5f);
-                    for (int k = 0; k < rows; k++)
-                        m.box(o + n * (k * .8f + .4f), b.u, len, .4f, z - 1, z + .5f + .42f * k, M_CONCRETE,
-                              k % 2 ? Color(206, 204, 198) : Color(190, 196, 200));
-                    if (!s) {
-                        vec2 e = o + n * (rows * .8f);
-                        Wall w(e + b.u * (side > 0 ? len : -len), e - b.u * (side > 0 ? len : -len));
-                        w.slab(m, 0, w.L, z - 1, z + 7.6f, -.25f, 0, M_PLASTER, white);
-                        vec2 r = o + n * 3.2f;
-                        for (int k = 0; k < 2; k++)
-                            m.box(r, b.u, len + 1, 5.2f, z + 7.5f + .12f * k, z + 7.6f + .12f * k, M_METAL,
-                                  Color(60, 122, 78), true, true);
-                        for (float x = -len; x <= len + .1f; x += len / 3)
-                            m.box(o + b.u * x - n * .2f, b.u, .12f, .12f, z, z + 7.5f, M_PLAIN, white, false);
-                    }
-                }
-            }
         } else if (a.kind == AK::Pool) {
             surface(
                 [&] {
@@ -891,6 +909,9 @@ void World::sports() {
             p.outer = a.p.outer;
             ter.drape(p, cSurf[size_t(chunkOf(a.c))], M_POOL, Color(96, 196, 214), .035f);
         } else if (a.kind == AK::PoolComplex) {
+            if (std::any_of(areas.begin(), areas.end(),
+                            [&](const Area& q) { return q.kind == AK::Pool && inside(a.p.outer, q.c); }))
+                continue;  // its pools are known
             for (int k = 0; k < 2; k++) {
                 float hu = k ? 5.f : 12.5f, hv = k ? 5.f : 8.f;
                 vec2 c;
@@ -928,6 +949,11 @@ void World::sports() {
             drapeAll(intersect(p, circle), cSurf, M_PAVER, Color(224, 218, 206), .01f);
         }
     }
+    for (auto& d : drawn)
+        if (d.kind == "footing")  // foundations of a building that has only just been begun
+            for (size_t i = 0; i + 1 < d.r.size(); i++)
+                stripWall(*this, cAlways[size_t(chunkOf(d.r[i]))], d.r[i], d.r[i + 1], .35f, .5f, M_CONCRETE,
+                          Color(222, 219, 212));
     // Paving of the civic centre. Praca do Municipio: pale slabs with darker joints; the square north of the library:
     // calcada with a lattice of stone bands; the church forecourt: setts with a white lattice.
     const Paths road = unite(unite(unite(pCarriage, pSett), unite(pWalk, pPark)), pBuild);
@@ -1092,6 +1118,54 @@ void World::shopSigns() {
         g.text = s;
         signs.push_back(g);
     }
+}
+
+// The paving becomes a soft-edged mask of its own, and the ground beside it carries on underneath, so its border can be
+// drawn as a clean line at any distance.
+void World::finishGround() {
+    const int N = GROUND_N;
+    std::vector<float> share(size_t(N) * N, 0), t(share.size());
+    auto paved = [&](size_t q) { return (groundClass[q * 2] & 127) == G_PAVED; };
+    for (size_t q = 0; q < share.size(); q++) share[q] = paved(q);
+    static const float K[] = {.24f, .2f, .12f, .06f};
+    for (int d = 0; d < 2; d++) {
+        for (int j = 0; j < N; j++)
+            for (int i = 0; i < N; i++) {
+                float s = 0;
+                for (int k = -3; k <= 3; k++) {
+                    const int a = clampv(d ? j + k : i + k, 0, N - 1);
+                    s += K[std::abs(k)] * (d ? share[size_t(a) * N + size_t(i)] : share[size_t(j) * N + size_t(a)]);
+                }
+                t[size_t(j) * N + size_t(i)] = s;
+            }
+        share.swap(t);
+    }
+    std::vector<uint8_t> todo(share.size());
+    for (size_t q = 0; q < todo.size(); q++) todo[q] = paved(q);
+    for (int pass = 0; pass < 7; pass++) {
+        const std::vector<uint8_t> before = todo;
+        for (int j = 1; j + 1 < N; j++)
+            for (int i = 1; i + 1 < N; i++) {
+                const size_t q = size_t(j) * N + size_t(i);
+                if (!before[q]) continue;
+                for (size_t o : {q - 1, q + 1, q - size_t(N), q + size_t(N)})
+                    if (!before[o]) {
+                        groundClass[q * 2] = uint8_t((groundClass[o * 2] & 127) | (groundClass[q * 2] & 128));
+                        groundClass[q * 2 + 1] = groundClass[o * 2 + 1];
+                        for (size_t k = 0; k < 3; k++) groundRGBA[q * 4 + k] = groundRGBA[o * 4 + k];
+                        todo[q] = 0;
+                        break;
+                    }
+            }
+    }
+    groundKind.assign(share.size() * 4, 0);
+    for (size_t q = 0; q < share.size(); q++) {
+        if (todo[q]) groundClass[q * 2] = uint8_t(G_DRY | (groundClass[q * 2] & 128));
+        groundKind[q * 4] = uint8_t(groundClass[q * 2] | (share[q] > .4f ? 128 : 0));  // no grass there
+        groundKind[q * 4 + 1] = groundClass[q * 2 + 1];
+        groundKind[q * 4 + 2] = uint8_t(clampv(share[q], 0.f, 1.f) * 255);
+    }
+    groundClass = {};
 }
 
 void World::minimap() {

@@ -55,7 +55,8 @@ inline const char* const CORNERS_FS = R"GLSL(
         vec3 P = fromEye(uv), V = normalize(-P);
         float z = -P.z, ao = 1., beam = 1.;
         if (d < 1. && uAo.y > .5 && z < 900.) {
-            vec3 N = uTurn * facing(textureLod(uAuxG, uv, 0.).rg);
+            // one texel only: the packed directions of ceilings must not be averaged
+            vec3 N = uTurn * facing(texelFetch(uAuxG, ivec2(uv * vec2(textureSize(uAuxG, 0))), 0).rg);
             float R = uAo.x * (1. + z * .02),
                   px = min(R / (z * uLens.y * 2.), .16);  // radius as a share of the picture's height
             float aspect = uLens.y / uLens.x, open = 0.;

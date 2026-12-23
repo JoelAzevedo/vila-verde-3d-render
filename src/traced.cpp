@@ -32,8 +32,9 @@ void World::drawnAreas() {
     // mapped things that are drawn better here
     areas.erase(std::remove_if(areas.begin(), areas.end(),
                                [&](const Area& a) {
-                                   return (a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Grass) &&
-                                          isTraced(a.c);
+                                   return ((a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Grass) &&
+                                           isTraced(a.c)) ||
+                                          (a.kind == AK::Pitch && a.tags.is("indoor", "yes"));
                                }),
                 areas.end());
     int64_t serial = -910000;
@@ -49,7 +50,11 @@ void World::drawnAreas() {
                                                     : Surf::Asphalt;
         } else if (d.kind == "green" || d.kind == "court") {
             a.kind = AK::Pitch;
-            a.tags.kv = {{"sport", d.kind == "green" ? "padel" : "multi"}};
+            const std::string& sport = d.f->get("sport");
+            a.tags.kv = {{"sport", d.kind == "green" ? "padel"
+                                   : sport.empty()   ? "multi"
+                                                     : sport},
+                         {"colour", d.f->get("colour")}};
         } else continue;
         a.p.outer = d.r;
         a.id = serial--;
@@ -100,13 +105,20 @@ void World::drawnBuildings() {
             b.kind = BK::Hall;
             b.levels = 1;
             b.levelH = 6.4f;
-        } else if (use == "canopy") b.kind = BK::Canopy;
-        else if (use == "ruin") b.kind = BK::Ruin;
+        } else if (use == "canopy") {
+            b.kind = BK::Canopy;
+            b.levelH = 5.1f;
+        } else if (use == "stand") {
+            b.kind = BK::Stand;
+            b.levelH = 7.4f;
+        } else if (use == "ruin") b.kind = BK::Ruin;
         else if (use == "construction") {
             b.kind = BK::Frame;
             b.levelH = 3.1f;
-        } else if (use == "greenhouse") b.kind = BK::Greenhouse;
-        else {
+        } else if (use == "greenhouse" || use == "net") {
+            b.kind = BK::Greenhouse;
+            if (use == "net") b.roofCol = Color(92, 116, 110);
+        } else {
             b.kind = BK::Shed;
             b.levelH = 2.7f;
         }
@@ -174,10 +186,11 @@ void World::drawnBuildings() {
         add.push_back(b);
     }
     for (auto& d : drawn)
-        if (d.kind == "roofbox")
+        if (d.kind == "roofbox" || d.kind == "solar")
             for (auto& b : add)
                 if (inside(b.fp, d.c)) {
-                    b.boxes.emplace_back(squareUp(d.r), colourOf(d.f->get("roof_colour")));
+                    if (d.kind == "solar") b.solar.push_back(d.r);
+                    else b.boxes.emplace_back(squareUp(d.r), colourOf(d.f->get("roof_colour")));
                     break;
                 }
     // outlines from the other sources make way

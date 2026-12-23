@@ -104,6 +104,7 @@ enum class BK : uint8_t {
     Shed,
     Frame,       // under construction
     Greenhouse,  // plastic tunnel
+    Stand,       // covered seating beside a sports ground
     Landmark
 };
 enum class RK : uint8_t { Hip, Gable, Flat, None };
@@ -148,6 +149,7 @@ struct Building {
     Color ground, accent;                       // walls of the ground floor; bands, panels and balcony fronts
     bool frontSet = false;                      // skin, balconies and accent come from the traced file
     std::vector<std::pair<Ring, Color>> boxes;  // rooms and plant on top of the roof
+    std::vector<Ring> solar;                    // fields of solar panels on the roof
     float eave() const { return base + levels * levelH; }
 };
 struct Lot {
@@ -209,6 +211,7 @@ enum IT : int {
     I_SALOON,
     I_SUV,
     I_VAN,
+    I_COACH,
     I_BENCH,
     I_BINS,
     I_BUSSTOP,
@@ -217,7 +220,7 @@ enum IT : int {
     I_TOMB,
     I_COUNT
 };
-inline bool isCar(IT t) { return t >= I_CAR && t <= I_VAN; }
+inline bool isCar(IT t) { return t >= I_CAR && t <= I_COACH; }
 struct Inst {
     vec3 p;
     float s = 1;
@@ -370,6 +373,8 @@ public:
     std::vector<WireVertex> wires;
     Raster<uint8_t> occ{4096, 1.f, 0};
     std::vector<uint8_t> groundRGBA, groundClass, lampMap, miniRGBA, heights;
+    std::vector<uint8_t> ownGround;            // 1 where the ground was traced from the photo
+    std::vector<uint8_t> groundKind;           // for the graphics card: class, direction of the rows, share of paving
     Raster<uint8_t> use{GROUND_N, 2.f, 0};     // LandUse
     Raster<uint16_t> field{GROUND_N, 2.f, 0};  // index + 1 into fields
 
@@ -421,6 +426,7 @@ private:
     void labelsPass();
     void shopSigns();
     void minimap();
+    void finishGround();
     void buildFar();
     void pack();
 };

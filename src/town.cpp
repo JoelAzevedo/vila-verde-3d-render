@@ -196,6 +196,8 @@ void World::parseBuildings() {
         } else if (k == "roof" || k == "carport") {
             b.kind = BK::Canopy;
             b.levels = 1;
+            b.levelH = 5.1f;
+            if (A > 60 && A < 700) b.flags |= BF_SHOPS;  // fuel stations
             b.roof = RK::Flat;
         } else if (k == "ruins") {
             b.kind = BK::Ruin;
@@ -930,6 +932,7 @@ std::vector<World::Step> World::steps() {
              labelsPass();
              shopSigns();
              minimap();
+             finishGround();
          }},
         {"Packing geometry", [this] { pack(); }},
     };

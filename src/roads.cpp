@@ -406,10 +406,13 @@ void World::surfaces() {
     Paths asphalt = collect(0), sett = collect(1), dirt = collect(3), foot = collect(11), trail = collect(12),
           cycle = collect(10);
     asphalt = inflate(inflate(asphalt, 2.4f), -2.4f);  // rounds the kerbs at junctions
+    for (auto& d : drawn)
+        if (d.kind == "island") pIsland.push_back(toPath(d.r));
+    pIsland = unite(pIsland);
     asphalt = subtract(asphalt, pIsland);
     sett = subtract(inflate(inflate(sett, 2.f), -2.f), asphalt);
     Paths hard = unite(asphalt, sett);
-    Paths park, stony, sandy, slabs;  // car parks by surface, paved ground
+    Paths park, stony, sandy, slabs, cinder, bands;  // car parks by surface, paved ground, running track
     for (auto& a : areas)
         if (a.kind == AK::Parking || a.kind == AK::Forecourt)
             for (auto& q : toPaths(a.p))
@@ -417,20 +420,26 @@ void World::surfaces() {
     for (auto& d : drawn) {
         const float w = d.f->num("width", 2.4f) / 2;
         if (d.kind == "paved") slabs.push_back(toPath(d.r));
+        else if (d.kind == "sand") cinder.push_back(toPath(d.r));
+        else if (d.kind == "road") park.push_back(toPath(d.r));
+        else if (d.kind == "path" && d.f->is("surface", "band"))  // strips of granite in the asphalt
+            for (auto& q : ribbon({d.r}, w)) bands.push_back(q);
         else if (d.kind == "path")
             for (auto& q : ribbon({d.r}, w)) foot.push_back(q);
         else if (d.kind == "track")
             for (auto& q : ribbon({d.r}, w)) trail.push_back(q);
     }
     for (auto& b : buildings)
-        if (b.kind != BK::Canopy) pBuild.push_back(toPath(b.fp));
+        if (b.kind != BK::Canopy && b.kind != BK::Greenhouse) pBuild.push_back(toPath(b.fp));
     pBuild = unite(pBuild);
-    pPark = subtract(subtract(unite(park), hard), pBuild);
+    pPark = subtract(subtract(subtract(unite(park), hard), pBuild), pIsland);
     hard = unite(hard, pPark);
     stony = subtract(subtract(unite(stony), hard), pBuild);
     sandy = subtract(subtract(unite(sandy), unite(hard, stony)), pBuild);
     hard = unite(hard, unite(stony, sandy));
     slabs = subtract(subtract(unite(slabs), hard), pBuild);
+    cinder = subtract(subtract(subtract(unite(cinder), hard), pBuild), slabs);
+    bands = intersect(unite(bands), subtract(pPark, asphalt));
     foot = unite(foot);
     trail = unite(trail);
     Paths walk;
@@ -462,6 +471,8 @@ void World::surfaces() {
     cut(sandy);
     slabs = subtract(slabs, unite(walk, unite(foot, cycle)));
     cut(slabs);
+    cut(cinder);
+    cut(bands);
     cut(pIsland);
     drapeAll(asphalt, cSurf, M_ASPHALT, Color(255, 255, 255));
     drapeAll(sett, cSurf, M_SETT, Color(212, 210, 206));
@@ -470,6 +481,8 @@ void World::surfaces() {
     drapeAll(sandy, cSurf, M_GRAVEL, Color(240, 224, 200));
     drapeAll(slabs, cSurf, M_PAVER, Color(226, 220, 208), .01f);
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
+    drapeAll(cinder, cSurf, M_GRAVEL, Color(214, 198, 172), .01f);
+    drapeAll(bands, cOver, M_PAVER, Color(214, 208, 198), .012f);
     drapeAll(foot, cSurf, M_PAVER, Color(232, 228, 220), .02f);
     drapeAll(trail, cSurf, M_GRAVEL, Color(214, 196, 166));
     drapeAll(cycle, cSurf, M_ASPHALT, Color(206, 208, 214), .01f);
@@ -516,7 +529,7 @@ void World::surfaces() {
     pSett = sett;
     pWalk = walk;
     pDirt = unite(dirt, trail);
-    pFoot = unite(foot, slabs);
+    pFoot = unite(foot, unite(slabs, cinder));
     pCycle = cycle;
     pPark = unite(pPark, unite(stony, sandy));
 }
@@ -703,14 +716,16 @@ void World::bridges() {
 
 void World::waterMesh() {
     for (auto& s : streams)
-        if (!s.culvert) {
-            float w = s.river ? s.width / 2 + 3 : 3.3f, run = 0;
+        if (!s.culvert && !s.river) {  // a brook lies on its bed, narrower than the ground mesh could carve it
+            drapeAll(intersect(ribbon({s.p}, s.width * .45f), circle), cWater, M_WATER, Color(74, 84, 66, 120), .05f);
+        } else if (!s.culvert) {
+            float w = s.width / 2 + 3, run = 0;
             std::vector<vec2> n(s.p.size());
             for (size_t i = 0; i < s.p.size(); i++) n[i] = miter(s.p, i);
             for (size_t i = 0; i + 1 < s.p.size(); i++) {
                 vec2 a = s.p[i], b = s.p[i + 1];
                 float L = length(b - a);
-                int K = s.river ? 6 : 1;
+                const int K = 6;
                 Mesh& m = cWater[size_t(chunkOf(mix(a, b, .5f)))];
                 for (int k = 0; k < K; k++) {
                     float o0 = lerp(-w, w, float(k) / K), o1 = lerp(-w, w, float(k + 1) / K);
@@ -718,8 +733,7 @@ void World::waterMesh() {
                     if (length(q[0]) > 2000 || length(q[1]) > 2000 || length(q[2]) > 2000 || length(q[3]) > 2000)
                         continue;
                     m.quad(toWorld(q[0], s.h[i]), toWorld(q[1], s.h[i + 1]), toWorld(q[2], s.h[i + 1]),
-                           toWorld(q[3], s.h[i]), {0, 1, 0}, M_WATER,
-                           s.river ? Color(70, 96, 84, 255) : Color(92, 104, 84, 120), {run, o0}, {run + L, o1});
+                           toWorld(q[3], s.h[i]), {0, 1, 0}, M_WATER, Color(70, 96, 84, 255), {run, o0}, {run + L, o1});
                 }
                 run += L;
             }

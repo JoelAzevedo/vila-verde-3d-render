@@ -479,8 +479,28 @@ static Mesh carOf(IT t, int lod) {
             .33f,
             {1.1f, .12f, -1.f},
             .82f,
-            .8f};
-    return car(t == I_VAN ? van : t == I_SUV ? suv : t == I_SALOON ? saloon : hatch, lod);
+            .8f},
+        coach{{{6.03f, .8f, 1.08f, 1.1f, .9f},
+               {5.98f, 1.12f, 1.16f, 1.2f, .95f},
+               {5.9f, 1.36f, 1.2f, 1.3f, 1.f},
+               {5.5f, 3.f, 1.25f, 1.42f, 1.08f},
+               {4.9f, 3.3f, 1.27f, 1.46f, 1.12f},
+               {0, 3.36f, 1.275f, 1.48f, 1.14f},
+               {-5.3f, 3.3f, 1.27f, 1.48f, 1.12f},
+               {-5.82f, 3.12f, 1.24f, 1.5f, 1.1f},
+               {-6.f, 1.7f, 1.2f, 1.5f, 1.05f},
+               {-6.04f, .8f, 1.1f, 1.2f, 1.f}},
+              5.9f,
+              5.5f,
+              -5.84f,
+              -5.99f,
+              {4.2f, 2.8f, 1.4f, 0, -1.4f, -2.8f, -4.2f},
+              {3.5f, -3.1f},
+              .48f,
+              {5.1f, 4.1f, -.6f},
+              .72f,
+              .95f};
+    return car(t == I_COACH ? coach : t == I_VAN ? van : t == I_SUV ? suv : t == I_SALOON ? saloon : hatch, lod);
 }
 
 Mesh propMesh(IT t, int lod) {
@@ -586,7 +606,8 @@ Mesh propMesh(IT t, int lod) {
         case I_CAR:
         case I_SALOON:
         case I_SUV:
-        case I_VAN: return carOf(t, lod);
+        case I_VAN:
+        case I_COACH: return carOf(t, lod);
         case I_BENCH: {
             const Color w(150, 104, 66);
             for (float x : {-.7f, .7f}) {
@@ -649,6 +670,7 @@ float propRange(IT t) {
         case I_SALOON:
         case I_SUV:
         case I_VAN: return 1100;
+        case I_COACH: return 1600;
         case I_BENCH: return 160;
         case I_BINS: return 420;
         case I_BUSSTOP: return 520;

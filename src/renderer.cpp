@@ -418,7 +418,7 @@ void Renderer::upload(World& w) {
     const int N = World::GROUND_N;
     glActiveTexture(GL_TEXTURE0);
     tGround = tex2D({GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, N, N, w.groundRGBA.data(), true);
-    tClass = tex2D({GL_RG8, GL_RG, GL_UNSIGNED_BYTE, false}, N, N, w.groundClass.data());
+    tClass = tex2D({GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, false}, N, N, w.groundKind.data());
     std::vector<uint8_t> aux(size_t(N) * N * 4, 0);
     Raster<uint8_t> prov(N, 2.f, 0);
     for (auto& b : w.buildings) {
@@ -451,7 +451,7 @@ void Renderer::upload(World& w) {
     w.inst = {};
     w.wires = {};
     w.groundRGBA = {};
-    w.groundClass = {};
+    w.groundKind = {};
     w.lampMap = {};
     w.miniRGBA = {};
     w.heights = {};
