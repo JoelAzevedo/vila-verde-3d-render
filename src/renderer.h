@@ -1,4 +1,6 @@
 #pragma once
+#include <chrono>
+
 #include "models.h"
 #include "post.h"
 #include "sky.h"
@@ -82,9 +84,13 @@ public:
     // Shaders compile in the background while the town is generated.
     bool startPrograms();                  // hands over a few per call, true while there are more
     int finishPrograms(std::string& err);  // 1 while some still compile, 0 when all are ready, -1 on an error
-    bool textureStep();                    // makes one texture per call, true while there is more to do
-    void upload(World& w);                 // moves the generated town to the GPU and frees the CPU copies
-    float sharp = 1;                       // share of the resolution of the window that is drawn, less on slow machines
+    size_t programsLeft() const { return waiting.size(); }
+    float programsDone() const {
+        return progStart > 7 ? 1 - float(waiting.size()) / float(std::max<size_t>(started, 1)) : 0;
+    }
+    bool textureStep();     // makes one texture per call, true while there is more to do
+    void upload(World& w);  // moves the generated town to the GPU and frees the CPU copies
+    float sharp = 1;        // share of the resolution of the window that is drawn, less on slow machines
     // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
     void draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt, bool offline);
     void flushUi(int W, int H);
@@ -100,6 +106,9 @@ private:
     Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
         pImpP;
     std::vector<Program*> waiting;
+    size_t started = 0;              // programs in all
+    const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
+    std::chrono::steady_clock::time_point askedFrom;
     GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tNoise = 0, tAux = 0, tGround = 0, tClass = 0, tMini = 0, tImpA = 0,
            tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0, dCube = 0, vEmpty = 0, plainRead = 0;
     int texStep = 0, progStart = 0;

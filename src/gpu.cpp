@@ -33,16 +33,23 @@ void Program::start(const std::string& vs, const std::string& fs, const std::str
     glLinkProgram(id);
 }
 bool Program::done() const {
+    static const bool parallel = [] {  // the driver compiles by itself and can be asked how far it is
 #ifdef __EMSCRIPTEN__
-    static const bool parallel =
-        emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(), "KHR_parallel_shader_compile");
-    if (parallel) {
-        GLint v = 1;
-        glGetProgramiv(id, 0x91B1, &v);  // COMPLETION_STATUS_KHR
-        return v != 0;
-    }
+        return bool(
+            emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(), "KHR_parallel_shader_compile"));
+#else
+        GLint n = 0;
+        glGetIntegerv(GL_NUM_EXTENSIONS, &n);
+        for (GLint i = 0; i < n; i++) {
+            const char* name = reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS, GLuint(i)));
+            if (name && std::strstr(name, "_parallel_shader_compile")) return true;
+        }
+        return false;
 #endif
-    return true;
+    }();
+    GLint v = 1;
+    if (parallel) glGetProgramiv(id, 0x91B1, &v);  // COMPLETION_STATUS
+    return v != 0;
 }
 bool Program::finish(std::string& err) {
     GLint ok;

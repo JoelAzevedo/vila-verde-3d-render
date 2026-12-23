@@ -179,6 +179,36 @@ metres on the towers.
 
 The descriptions come from the municipality's website, cm-vilaverde.pt, and from visitors on Google Maps.
 
+## History on the start screen
+
+`data/history.json` holds the facts that the start screen shows while the town loads, each in English and in Portuguese. Both
+versions of the program read that file. To add a fact, copy an entry, keep it to one or two short sentences so that it can be
+read in a few seconds, and note its source below.
+
+| Year | What the source says | Source |
+|---|---|---|
+| 1089 | A deed of sale places the village below the hill of Barbudo, with its waters running to the Homem. The author identifies it with the present town. | Azevedo 1958 |
+| 1258 | The royal inquiries: *Sancti Pelagii de Vila Verde* is a couto and pays no dues to the king. | Azevedo 1958 |
+| 1706 | 68 households and a fair on the 13th of each month, after Father Carvalho da Costa. | Azevedo 1958 |
+| 13 June | Municipal holiday; feast of Santo António; baroque chapel in the centre of the town. | [Wikipedia](https://en.wikipedia.org/wiki/Vila_Verde), [Chapel](https://www.cm-vilaverde.pt/locais/capela-de-santo-antonio/?lang=en), Azevedo 1958 |
+| 1834–1930 | Manuel Joaquim Machado Rebelo, born in Turiz on 29 March 1834, died in the parish of São Paio de Vila Verde. | [Abbot of Priscos](https://www.cm-vilaverde.pt/?p=22792), [Wikipedia](https://en.wikipedia.org/wiki/Manuel_Joaquim_Machado_Rebelo) |
+| 1855 | Decree of 24 October; first session of the council on 5 December. | Azevedo 1958, [Municipality](https://www.cm-vilaverde.pt/visitar/cultura/historia/?lang=en) |
+| 1871 | Álvaro da Costa Machado Vilela, born in Barbudo on 20 August 1871, judge at the Mixed Courts of Egypt from 1922 to 1938. | [Machado Vilela](https://www.cm-vilaverde.pt/living/biblioteca-municipal/sobre-o-patrono/?lang=en) |
+| 1876–1887 | The council approved the building of the town hall on 16 March 1876; the work stood still for a time; it was finished in 1887. | Azevedo 1958, [Library](https://www.cm-vilaverde.pt/living/biblioteca-municipal/historia/?lang=en) |
+| 1885 | On 12 February the council asked the government for a telephone or telegraph line. | Azevedo 1958 |
+| 1908 | Work on the new church began on 9 March 1908 on the fairground; worship was allowed from 7 December 1913. | Azevedo 1958 |
+| 1915 | The volunteer fire brigade was created on 15 August. | Azevedo 1958 |
+| 1931 | The war memorial, a project of Ernesto Korrodi, was inaugurated on 15 November. | Azevedo 1958 |
+| 1953 | Vilaverdense Futebol Clube, founded on 25 January. | [Wikipedia](https://en.wikipedia.org/wiki/Vilaverdense_F.C.), [Sofascore](https://www.sofascore.com/en-us/football/team/lank-fc-vilaverdense/81835) |
+| 1957 | Restoration of the old church, with the discovery of the frescoes. | Azevedo 1958 |
+| 1985–1986 | The council left the old town hall in 1985; the library opened there in April 1986. | [Library](https://www.cm-vilaverde.pt/living/biblioteca-municipal/historia/?lang=en) |
+| 2026 | *Lenços de Namorados do Minho*, protected geographical indication in the European Union from 26 May 2026. | [Government of Portugal](https://portugal.gov.pt/pt/gc25/comunicacao/noticias/lencos-de-namorados-do-minho-recebem-protecao-de-indicacao-geografica-na-ue) |
+
+Azevedo 1958 is Correia de Azevedo, *Monografia do Concelho de Vila Verde*, May 1958, in the
+[digital library of the Cávado](https://aqualibri.cimcavado.pt/bitstream/20.500.12940/7203/1/Monografia%20do%20Concelho%20de%20Vila%20Verde.pdf).
+Several facts rest on this book alone. The sources disagree on when the chapel of Santo António was built, so the start screen
+gives no year for it.
+
 ## How houses are estimated without the outlines
 
 This only runs when `data/buildings.geojson` is missing.

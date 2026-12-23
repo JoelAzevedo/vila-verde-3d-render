@@ -2,6 +2,7 @@
 #include <set>
 
 #include "facade.h"
+#include "words.h"
 
 namespace vv {
 
@@ -900,7 +901,7 @@ void World::buildDetail(int c, Mesh& out) const {
 
 std::vector<World::Step> World::steps() {
     return {
-        {"Reading the map",
+        {tr("Reading the map", "A ler o mapa"), .45f,
          [this] {
              chunks.resize(NCH * NCH);
              cSurf.resize(NCH * NCH);
@@ -918,43 +919,43 @@ std::vector<World::Step> World::steps() {
              parseBuildings();
              parseRoads();
          }},
-        {"Shaping the ground",
+        {tr("Shaping the ground", "A moldar o terreno"), .25f,
          [this] {
              dem.smooth(1.05f);
              ter.fromDem(dem, proj);
              parseStreams();
              shapeTerrain();
          }},
-        {"Paving streets", [this] { surfaces(); }},
-        {"Painting markings",
+        {tr("Paving streets", "A pavimentar as ruas"), 2.9f, [this] { surfaces(); }},
+        {tr("Painting markings", "A pintar as marcas rodoviárias"), .15f,
          [this] {
              markings();
              bridges();
              waterMesh();
          }},
-        {"Placing buildings",
+        {tr("Placing buildings", "A colocar os edifícios"), 1.f,
          [this] {
              occupancy();
              infill();
          }},
-        {"Colouring fields", [this] { landCover(); }},
-        {"Planting trees", [this] { vegetation(); }},
-        {"Street furniture",
+        {tr("Colouring fields", "A colorir os campos"), 1.2f, [this] { landCover(); }},
+        {tr("Planting trees", "A plantar as árvores"), .1f, [this] { vegetation(); }},
+        {tr("Setting up lamps and benches", "A instalar o mobiliário urbano"), 1.05f,
          [this] {
              props();
              power();
              sports();
              cemeteries();
          }},
-        {"Raising walls", [this] { buildFar(); }},
-        {"Naming places",
+        {tr("Raising walls", "A levantar as paredes"), .4f, [this] { buildFar(); }},
+        {tr("Naming places", "A dar nome aos lugares"), 1.2f,
          [this] {
              labelsPass();
              shopSigns();
              minimap();
              finishGround();
          }},
-        {"Packing geometry", [this] { pack(); }},
+        {tr("Putting it all together", "A juntar as peças"), 1.f, [this] { pack(); }},
     };
 }
 

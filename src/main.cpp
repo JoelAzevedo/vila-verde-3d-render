@@ -1,9 +1,14 @@
 // Vila Verde at 1:1 - window, input, camera, on-screen information and offscreen screenshots.
 #include "renderer.h"
+#include "start.h"
+#include "words.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
+#include <mutex>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
@@ -12,6 +17,7 @@
 #else
 #define GLAD_GL_IMPLEMENTATION
 #include "glad/gl.h"
+#include <thread>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -20,29 +26,34 @@
 
 using namespace vv;
 
+#ifdef __EMSCRIPTEN__
+EM_JS(void, pageStage, (const char* name, float from, float to, double seconds),
+      { Module.stage(UTF8ToString(name), from, to, seconds); });
+#endif
+
 #ifndef VV_VERSION
 #define VV_VERSION "development"
 #endif
 static const char* const VERSION = "Version " VV_VERSION;
 
 struct Place {
-    const char* name;
+    const char *en, *pt;
     vec2 at;
     float h;
     vec2 target;
     float th;
 };  // heights above local ground
 static const Place PLACES[] = {
-    {"Overview", {-300, -2350}, 1180, {40, -330}, 0},
-    {"Library", {15, 55}, 7.5f, {-1, 6}, 5.2f},
-    {"Town square", {-6, -100}, 9, {-19, -48}, 1},
-    {"New parish church", {-30, -131.5f}, 5.2f, {-1, -148.6f}, 11},
-    {"Chapel of Santo António", {23, -10.5f}, 2.8f, {41.5f, -1}, 4.2f},
-    {"Praça da República", {96, 78}, 34, {52, 190}, 0},
-    {"Old church of São Paio", {385, -697}, 7, {405, -681}, 6.5f},
-    {"Vilaverdense stadium", {968, -92}, 40, {1070, 20}, 0},
-    {"Barbudo church", {-1314, -107}, 9, {-1281, -128}, 6.5f},
-    {"Rio Homem", {1452, -1190}, 24, {1330, -1400}, 0},
+    {"Overview", "Vista geral", {-300, -2350}, 1180, {40, -330}, 0},
+    {"Library", "Biblioteca", {15, 55}, 7.5f, {-1, 6}, 5.2f},
+    {"Town square", "Praça do Município", {-6, -100}, 9, {-19, -48}, 1},
+    {"New parish church", "Igreja nova", {-30, -131.5f}, 5.2f, {-1, -148.6f}, 11},
+    {"Chapel of Santo António", "Capela de Santo António", {23, -10.5f}, 2.8f, {41.5f, -1}, 4.2f},
+    {"Praça da República", "Praça da República", {96, 78}, 34, {52, 190}, 0},
+    {"Old church of São Paio", "Igreja velha de São Paio", {385, -697}, 7, {405, -681}, 6.5f},
+    {"Vilaverdense stadium", "Estádio do Vilaverdense", {968, -92}, 40, {1070, 20}, 0},
+    {"Barbudo church", "Igreja de Barbudo", {-1314, -107}, 9, {-1281, -128}, 6.5f},
+    {"Rio Homem", "Rio Homem", {1452, -1190}, 24, {1330, -1400}, 0},
 };
 static const int NPLACES = int(sizeof PLACES / sizeof *PLACES);
 
@@ -62,11 +73,7 @@ struct App {
     Renderer r;
     Camera cam;
     Env env;
-    std::vector<World::Step> steps;
-    size_t step = 0;
-    bool texDone = false, ready = false, failed = false;
-    std::string error, stage = "Opening";
-    bool stats = false;
+    bool ready = false, stats = false;
     bool walk = false, help = false, mini = true, uiOn = true, drag = false, touch = false;
     int labelMode = 0, measure = 0;
     vec3 mA, mB;
@@ -111,7 +118,7 @@ struct App {
         walk = false;
         while (to.yaw - from.yaw > PI) to.yaw -= 2 * PI;
         while (to.yaw - from.yaw < -PI) to.yaw += 2 * PI;
-        say(PLACES[k].name);
+        say(tr(PLACES[k].en, PLACES[k].pt));
     }
     void setWalk(bool on) {
         walk = on;
@@ -131,7 +138,7 @@ struct App {
             cam.pitch = clampv(cam.pitch, -.4f, .5f);
             cam.fov = 66;
         }
-        say(on ? "Walking, eyes at 1.70 m" : "Flying");
+        say(on ? tr("Walking, eyes at 1.70 m", "A pé, com os olhos a 1,70 m") : tr("Flying", "A voar"));
     }
     bool pick(vec2 px, vec3& hit) const {
         mat4 inv = inverse(r.viewProj);
@@ -158,6 +165,21 @@ struct App {
     }
 
     void key(int k, int mods) {
+#ifndef __EMSCRIPTEN__
+        if (k == GLFW_KEY_F11) return fullScreen();
+        if (k == GLFW_KEY_ESCAPE) {
+            if (glfwGetWindowMonitor(win)) fullScreen();
+            else glfwSetWindowShouldClose(win, 1);
+            return;
+        }
+        if (start.choosing) {
+            if (k == GLFW_KEY_ENTER || k == GLFW_KEY_KP_ENTER || k == GLFW_KEY_SPACE) choose(start.marked);
+            else if (k == GLFW_KEY_E || k == GLFW_KEY_P) choose(k == GLFW_KEY_P);
+            else if (k == GLFW_KEY_TAB) start.marked ^= 1;
+            else if (k == GLFW_KEY_LEFT || k == GLFW_KEY_RIGHT) start.marked = k == GLFW_KEY_RIGHT;
+            return;
+        }
+#endif
         if (!ready) return;
         bool sh = mods & GLFW_MOD_SHIFT;
         if (k >= GLFW_KEY_0 && k <= GLFW_KEY_9) go(k - GLFW_KEY_0);
@@ -171,22 +193,25 @@ struct App {
             case GLFW_KEY_L:
                 labelMode = (labelMode + 1) % 3;
                 env.streetNames = labelMode < 2;
-                say(labelMode == 0   ? "Names: landmarks and streets"
-                    : labelMode == 1 ? "Names: shops and cafés too"
-                                     : "Names off");
+                say(labelMode == 0   ? tr("Names: landmarks and streets", "Nomes: locais e ruas")
+                    : labelMode == 1 ? tr("Names: shops and cafés too", "Nomes: também lojas e cafés")
+                                     : tr("Names off", "Sem nomes"));
                 break;
             case GLFW_KEY_V:
                 env.source = !env.source;
-                say(env.source ? "Buildings by origin" : "Normal view");
+                say(env.source ? tr("Buildings by origin", "Edifícios por origem") : tr("Normal view", "Vista normal"));
                 break;
             case GLFW_KEY_R:
                 measure = measure ? 0 : 1;
-                say(measure ? "Click two points to measure" : "Measuring off");
+                say(measure ? tr("Click two points to measure", "Clique em dois pontos para medir")
+                            : tr("Measuring off", "Medição desligada"));
                 break;
             case GLFW_KEY_N: env.hours = env.hours > 7 && env.hours < 21 ? 22.6f : 10.6f; break;
             case GLFW_KEY_K:
                 clockRun = !clockRun;
-                say(clockRun ? "Clock running: one hour per 4 seconds" : "Clock stopped");
+                say(clockRun
+                        ? tr("Clock running: one hour per 4 seconds", "Relógio a andar: uma hora em cada 4 segundos")
+                        : tr("Clock stopped", "Relógio parado"));
                 break;
             case GLFW_KEY_T:
                 env.hours += sh ? -.25f : .25f;
@@ -210,14 +235,12 @@ struct App {
             case GLFW_KEY_P: {
                 char n[64];
                 std::snprintf(n, sizeof n, "vila-verde-%05d.png", int(timeS * 10) % 100000);
-                say(std::string(save(n, fbW, fbH, uiOn) ? "Saved " : "This folder is read-only, could not save ") + n);
+                say(std::string(save(n, fbW, fbH, uiOn) ? tr("Saved ", "Imagem guardada: ")
+                                                        : tr("This folder is read-only, could not save ",
+                                                             "Esta pasta é só de leitura, não foi possível guardar ")) +
+                    n);
                 break;
             }
-            case GLFW_KEY_F11: fullScreen(); break;
-            case GLFW_KEY_ESCAPE:
-                if (glfwGetWindowMonitor(win)) fullScreen();
-                else glfwSetWindowShouldClose(win, 1);
-                break;
 #endif
             default: break;
         }
@@ -306,7 +329,12 @@ struct App {
         va_start(a, f);
         std::vsnprintf(b, sizeof b, f, a);
         va_end(a);
-        return b;
+        std::string s = b;
+        if (lang == Lang::Portuguese)  // 1,5 and not 1.5
+            for (size_t i = 1; i + 1 < s.size(); i++)
+                if (s[i] == '.' && std::isdigit((unsigned char)s[i - 1]) && std::isdigit((unsigned char)s[i + 1]))
+                    s[i] = ',';
+        return s;
     }
     void hud(float dt) {
         Ui& u = r.ui;
@@ -334,7 +362,8 @@ struct App {
                 float d = length(e - mA);
                 vec2 m = toMap(e) - toMap(mA);
                 std::string s = d < 1000 ? fmt("%.1f m", d) : fmt("%.3f km", d / 1000),
-                            s2 = fmt("level %.1f m, rise %+.1f m", length(m), e.y - mA.y);
+                            s2 = fmt(tr("level %.1f m, rise %+.1f m", "na horizontal %.1f m, desnível %+.1f m"),
+                                     length(m), e.y - mA.y);
                 vec2 c = mix(a, b, .5f);
                 float w = std::max(r.text.width(s, 19 * S), r.text.width(s2, 12 * S, 1)) + 22 * S;
                 u.box(c.x - w / 2, c.y - 58 * S, w, 48 * S, 9 * S, Color(16, 24, 26, 220));
@@ -352,14 +381,16 @@ struct App {
             street = length(m) < 2000 ? world.streetAt(m) : "";
         }
         float g = length(m) < 2000 ? world.ter.at(m) : 0;
-        std::string t = street.empty() ? (length(m) > 2000  ? "Outside the model"
+        std::string t = street.empty() ? (length(m) > 2000  ? tr("Outside the model", "Fora do modelo")
                                           : length(m) < 700 ? "Vila Verde"
-                                                            : "Vila Verde, outskirts")
+                                                            : tr("Vila Verde, outskirts", "Vila Verde, arredores"))
                                        : street,
-                    s = fmt("%.5f° N  %.5f° W", la, -lo),
-                    s3 = length(m) > 2000 ? fmt("%.0f m from the library", length(m))
-                         : walk           ? fmt("%.0f m above sea level", g)
-                                          : fmt("%.0f m above ground, %.0f m above sea", cam.eye.y - g, cam.eye.y);
+                    s = fmt(tr("%.5f° N  %.5f° W", "%.5f° N  %.5f° O"), la, -lo),
+                    s3 = length(m) > 2000 ? fmt(tr("%.0f m from the library", "a %.0f m da biblioteca"), length(m))
+                         : walk           ? fmt(tr("%.0f m above sea level", "%.0f m acima do nível do mar"), g)
+                                          : fmt(tr("%.0f m above ground, %.0f m above sea",
+                                                   "%.0f m acima do solo, %.0f m de altitude"),
+                                                cam.eye.y - g, cam.eye.y);
         float pw =
             std::max({r.text.width(t, 19 * S), r.text.width(s, 12.5f * S, 1), r.text.width(s3, 12.5f * S, 1)}) + 28 * S;
         u.box(14 * S, 14 * S, pw, 74 * S, 10 * S, panel);
@@ -367,16 +398,19 @@ struct App {
         u.text(28 * S, 59 * S, 12.5f * S, s, dim, 0, 1);
         u.text(28 * S, 76 * S, 12.5f * S, s3, dim, 0, 1);
         // clock
-        static const char* mon[] = {"January", "February", "March",     "April",   "May",      "June",
-                                    "July",    "August",   "September", "October", "November", "December"};
+        static const char* mon[2][12] = {{"January", "February", "March", "April", "May", "June", "July", "August",
+                                          "September", "October", "November", "December"},
+                                         {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+                                          "setembro", "outubro", "novembro", "dezembro"}};
         float rise, set;
         riseSet(env.month, env.day, 41.65, -8.436, rise, set);
         auto clk = [&](float h) {
             int q = int(std::lround(h * 60)) % 1440;
             return fmt("%02d:%02d", q / 60, q % 60);
         };
-        std::string a = clk(env.hours), b = fmt("%d %s", env.day, mon[env.month - 1]),
-                    c = "Sun " + clk(rise) + " to " + clk(set);
+        std::string a = clk(env.hours),
+                    b = fmt(tr("%d %s", "%d de %s"), env.day, mon[lang == Lang::Portuguese][env.month - 1]),
+                    c = fmt(tr("Sun %s to %s", "Sol das %s às %s"), clk(rise).c_str(), clk(set).c_str());
         if (!narrow) {
             float cw = std::max(r.text.width(c, 12.5f * S, 1),
                                 r.text.width(a, 19 * S) + 10 * S + r.text.width(b, 13 * S, 1)) +
@@ -389,7 +423,8 @@ struct App {
         }
         // what the colours mean while the mapped / estimated view is on
         if (env.source) {
-            static const char* K[] = {"Mapped outline", "Placed by eye or estimated"};
+            const char* K[] = {tr("Mapped outline", "Contorno do mapa"),
+                               tr("Placed by eye or estimated", "Colocado à vista ou estimado")};
             const Color sw[] = {Color(38, 150, 196), Color(236, 138, 44)};
             float w = 24 * S, x, y = narrow ? 98 * S : 14 * S;
             for (auto k : K) w += r.text.width(k, 14 * S) + 34 * S;
@@ -424,39 +459,51 @@ struct App {
             u.text(x + n.x - r.text.width("N", 11 * S) / 2, y + n.y + 4 * S, 11 * S, "N", ink);
         }
         {  // the credit the map's licence asks for, wherever there is room
+            const std::string credit =
+                tr("Map © OpenStreetMap contributors, Overture Maps, Microsoft; land use © DGT",
+                   "Mapa © colaboradores do OpenStreetMap, Overture Maps, Microsoft; uso do solo © DGT");
+            const float size = 11.5f * S;
+            const size_t cut = r.text.width(credit, size, 1) > W - 30 * S ? credit.find("; ") : credit.size();
             float y = !page ? H - 38 * S : W / S >= 1480 ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
-            u.text(18 * S, y, 11.5f * S, "Map © OpenStreetMap contributors, Overture Maps, Microsoft; land use © DGT",
-                   Color(255, 255, 255, 200), .3f, 1);
+            u.text(18 * S, y, size, credit.substr(0, cut), Color(255, 255, 255, 200), .3f, 1);
+            if (cut < credit.size())
+                u.text(18 * S, y + (page > 0 ? 15 : -15) * S, size, credit.substr(cut + 2), Color(255, 255, 255, 200),
+                       .3f, 1);
         }
         if (!page && !help) {
-            std::string k = walk ? "WASD walk, Shift run, F fly" : "WASD fly, Q E down and up, F walk";
-            k += ", drag to look, 1 to 9 places, H help";
+            std::string k =
+                walk ? tr("WASD walk, Shift run, F fly", "WASD andar, Shift correr, F voar")
+                     : tr("WASD fly, Q E down and up, F walk", "WASD voar, Q E descer e subir, F andar a pé");
+            k += tr(", drag to look, 1 to 9 places, H help", ", arrastar para olhar, 1 a 9 locais, H ajuda");
             u.text(18 * S, H - 18 * S, 12.5f * S, k, Color(255, 255, 255, 215), .3f, 1);
         }
         if (help) {
-            static const char* L[][2] = {{"W A S D", "Move (arrow keys too)"},
-                                         {"Drag", "Look around"},
-                                         {"Q  E", "Down and up"},
-                                         {"Shift, wheel", "Faster, change speed"},
-                                         {"F", "Walk or fly"},
-                                         {"1 to 9, 0", "Go to a landmark, 0 for the overview"},
-                                         {"T, Shift T", "Later or earlier"},
-                                         {"Y, Shift Y", "A week later or earlier"},
-                                         {"N", "Night or day"},
-                                         {"K", "Let the clock run"},
-                                         {"L", "Names: streets, shops, off"},
-                                         {"R", "Measure a distance"},
-                                         {"V", "Show which outlines are mapped"},
-                                         {"M, U", "Minimap, hide all panels"},
-                                         {"G", "Drawing speed"},
-                                         {"P", "Save a picture"},
-                                         {"F11", "Full screen"},
-                                         {"Esc", "Quit"}};
+            const char* L[][2] = {{"W A S D", tr("Move (arrow keys too)", "Mover (também com as setas)")},
+                                  {tr("Drag", "Arrastar"), tr("Look around", "Olhar em volta")},
+                                  {"Q  E", tr("Down and up", "Descer e subir")},
+                                  {tr("Shift, wheel", "Shift, roda"),
+                                   tr("Faster, move closer or away", "Mais depressa, aproximar ou afastar")},
+                                  {"F", tr("Walk or fly", "Andar a pé ou voar")},
+                                  {tr("1 to 9, 0", "1 a 9, 0"), tr("Go to a landmark, 0 for the overview",
+                                                                   "Ir para um local, 0 para a vista geral")},
+                                  {"T, Shift T", tr("Later or earlier", "Mais tarde ou mais cedo")},
+                                  {"Y, Shift Y", tr("A week later or earlier", "Uma semana depois ou antes")},
+                                  {"N", tr("Night or day", "Noite ou dia")},
+                                  {"K", tr("Let the clock run", "Pôr o relógio a andar")},
+                                  {"L", tr("Names: streets, shops, off", "Nomes: ruas, lojas, desligados")},
+                                  {"R", tr("Measure a distance", "Medir uma distância")},
+                                  {"V", tr("Show which outlines are mapped", "Mostrar que contornos vêm do mapa")},
+                                  {"M, U", tr("Minimap, hide all panels", "Minimapa, esconder todos os painéis")},
+                                  {"G", tr("Drawing speed", "Velocidade de desenho")},
+                                  {"P", tr("Save a picture", "Guardar uma imagem")},
+                                  {"F11", tr("Full screen", "Ecrã inteiro")},
+                                  {"Esc", tr("Quit", "Sair")}};
             int n = int(sizeof L / sizeof *L) - (page > 0 ? 3 : 0);
             float w = 420 * S, h = (n * 23 + 58) * S, x = (W - w) / 2, y = (H - h) / 2;
             u.box(x, y, w, h, 14 * S, Color(16, 24, 26, 236));
-            u.text(x + 22 * S, y + 34 * S, 18 * S, "Controls", ink);
-            u.text(x + w - 22 * S - r.text.width(VERSION, 12 * S), y + 34 * S, 12 * S, VERSION, dim, 0, 1);
+            const std::string v = std::string(tr("Version ", "Versão ")) + VV_VERSION;
+            u.text(x + 22 * S, y + 34 * S, 18 * S, tr("Controls", "Controlos"), ink);
+            u.text(x + w - 22 * S - r.text.width(v, 12 * S, 1), y + 34 * S, 12 * S, v, dim, 0, 1);
             for (int i = 0; i < n; i++) {
                 u.text(x + 22 * S, y + (62 + i * 23) * S, 13 * S, L[i][0], ink);
                 u.text(x + 142 * S, y + (62 + i * 23) * S, 13 * S, L[i][1], dim, 0, 1);
@@ -523,67 +570,107 @@ struct App {
         }
     }
 
-    void loading() {
-        size_t total = steps.size() + size_t(TEX_LAYERS + LEAF_LAYERS + 2), done = step + size_t(texCount);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, fbW, fbH);
-        glClearColor(.075f, .1f, .105f, 1);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        Ui& u = r.ui;
-        float S = ui, W = float(fbW), H = float(fbH), bw = std::min(360 * S, W * .7f), x = (W - bw) / 2, y = H / 2;
-        if (failed) {
-            u.text(x, y, 15 * S, error, Color(255, 180, 170));
-            r.flushUi(fbW, fbH);
-            return;
-        }
-        u.text(x, y - 20 * S, 30 * S, "Vila Verde", Color(255, 255, 255));
-        u.text(x, y + 6 * S, 13.5f * S, stage, Color(255, 255, 255, 170), 0, 1);
-        u.box(x, y + 20 * S, bw, 5 * S, 2.5f * S, Color(255, 255, 255, 40));
-        u.box(x, y + 20 * S, std::max(5 * S, bw * float(done) / float(total)), 5 * S, 2.5f * S, Color(226, 74, 58));
-        r.flushUi(fbW, fbH);
-    }
+    // ---- Before the town is there.
+    // Two kinds of work have to be done. Any core of the processor can build the town itself. What the graphics card
+    // needs, its materials and programs, has to come from the thread that draws. A program with a window does both at
+    // the same time, so the window stays alive; a web page has one thread only and does them in turn.
+    StartScreen start;
+    std::vector<World::Step> steps;
+    std::atomic<size_t> step{0};      // of the town, that are done
+    std::atomic<double> stepFrom{0};  // when the present one began
+    std::atomic<bool> badMap{false};
+    std::string mapError, cardError;
+    bool cardFailed = false, mixed = false;
     int texCount = 0;
-    double readyAt = 0;
+    double begunAt = 0, readyAt = 0;
     float drawnHours = 0;
-    std::vector<std::pair<std::string, double>> spent;  // seconds that each stage of the start took
-    bool loadStep() {
-        const std::string was = stage;
-        const double from = glfwGetTime();
-        const bool done = loadPart();
-        auto at = std::find_if(spent.begin(), spent.end(), [&](auto& s) { return s.first == was; });
-        if (at == spent.end()) spent.push_back({was, 0}), at = spent.end() - 1;
-        at->second += glfwGetTime() - from;
-        return done;
+    std::mutex spentLock;
+    std::vector<std::pair<std::string, double>> spent;  // seconds that each part of the start took
+    static constexpr int MIXES = TEX_LAYERS + LEAF_LAYERS;
+    static constexpr float MIX = 2.2f, COMPILE = .6f, LIGHT = .9f;  // seconds of these on an ordinary computer
+
+    void choose(int language) {
+        lang = language ? Lang::Portuguese : Lang::English;
+        start.choosing = false;
     }
-    bool loadPart() {  // one unit of work; true when everything is ready
-        if (ready || failed) return true;
-        if (r.startPrograms()) return false;
-        if (step == 0 && steps.empty()) {
-            if (!world.load(error)) {
-                failed = true;
-                return true;
-            }
-            steps = world.steps();
-            stage = steps[0].name;
-            return false;
-        }
-        if (step < steps.size()) {
-            steps[step].run();
-            step++;
-            stage = step < steps.size() ? steps[step].name : "Preparing the graphics card";
-            return false;
-        }
-        if (int k = r.finishPrograms(error)) {
-            failed = k < 0;
-            return failed;
-        }
-        if (stage != "Lighting the town") {
-            stage = "Mixing materials";
+    void took(const char* what, double began) {
+        const std::lock_guard<std::mutex> hold(spentLock);
+        auto at = std::find_if(spent.begin(), spent.end(), [&](auto& s) { return s.first == what; });
+        if (at == spent.end()) at = spent.insert(at, {what, 0});
+        at->second += glfwGetTime() - began;
+    }
+    void begin() {
+        steps = world.steps();
+        steps.insert(steps.begin(), {tr("Opening the files", "A abrir os ficheiros"), .3f,
+                                     [this] { badMap = !world.load(mapError); }});
+        begunAt = stepFrom = glfwGetTime();
+    }
+    bool buildStep() {  // a part of the town; false when nothing is left
+        const size_t k = step;
+        if (k >= steps.size() || badMap) return false;
+        const double began = glfwGetTime();
+        steps[k].run();
+        took(steps[k].name, began);
+        stepFrom = glfwGetTime();
+        step = k + 1;
+        return true;
+    }
+    static const char* mixing() { return tr("Mixing materials", "A misturar os materiais"); }
+    static const char* compiling() { return tr("Preparing the graphics card", "A preparar a placa gráfica"); }
+    static const char* lighting() { return tr("Lighting the town", "A iluminar a vila"); }
+    bool cardStep() {  // a part for the graphics card; false when nothing is left, or while its driver is busy
+        if (mixed || cardFailed) return false;
+        const double began = glfwGetTime();
+        const char* what = compiling();
+        bool some = true;
+        if (r.startPrograms()) {
+        } else if (texCount < MIXES) {
+            what = mixing();
+            r.textureStep();
+            texCount++;
+        } else if (const size_t waiting = r.programsLeft()) {
+            cardFailed = r.finishPrograms(cardError) < 0;
+            some = r.programsLeft() < waiting;
+        } else {
+            what = mixing();
             if (r.textureStep()) texCount++;
-            else stage = "Lighting the town";  // shown first, because this one takes a moment
-            return false;
+            else mixed = true;
         }
+        took(what, began);
+        return some;
+    }
+    bool failed() const { return badMap || cardFailed; }
+    bool built() const { return step >= steps.size(); }
+    const char* stage() const {
+        const size_t k = step;  // read once: it may go on meanwhile
+        if (k < steps.size()) return steps[k].name;
+        if (mixed) return lighting();
+        return texCount >= MIXES && r.programsLeft() ? compiling() : mixing();
+    }
+    // How much is done, in seconds of an ordinary computer. `next` receives what the present stage adds to it.
+    float done(float& all, float* next = nullptr) const {
+        const size_t k = step;
+        float town = 0, before = 0;
+        for (size_t i = 0; i < steps.size(); i++) {
+            town += steps[i].seconds;
+            if (i < k) before += steps[i].seconds;
+        }
+        const float mix = MIX * std::min(1.f, float(texCount) / float(MIXES + 2)), card = COMPILE * r.programsDone();
+        all = town + MIX + COMPILE + LIGHT;
+        if (next)
+            *next = k < steps.size()                        ? steps[k].seconds
+                    : mixed                                 ? LIGHT
+                    : texCount >= MIXES && r.programsLeft() ? COMPILE - card
+                                                            : MIX - mix;
+        return before + (mixed ? MIX : mix) + card;
+    }
+    static double pace(double taken, float work) {  // seconds that this computer takes for one of those
+        return work < .5f ? .7 : clampv(taken / double(work), .02, 20.);
+    }
+    void show() {  // hands the finished town to the graphics card
+        const double began = glfwGetTime();
         r.upload(world);
+        took(lighting(), began);
         ready = true;
         readyAt = glfwGetTime();
         cam = placeCam(1);
@@ -591,8 +678,79 @@ struct App {
             "%d buildings with a mapped outline, %d placed by eye or estimated, %.0f km of streets, %d trees, %zu triangles before close-up detail\n",
             world.stats.realBuildings, world.stats.estBuildings, world.stats.roadKm, world.stats.trees,
             world.stats.tris);
+    }
+#ifdef __EMSCRIPTEN__
+    // The page draws the start screen (web/index.html). While a step runs, the page cannot do anything else, so it
+    // hears one picture ahead what comes, how far that will move the bar and how long it may take.
+    const char* told = nullptr;
+    void tell() {
+        float all, next;
+        const float d = done(all, &next);
+        told = stage();
+        pageStage(told, d / all, (d + next) / all, next * pace(glfwGetTime() - begunAt, d));
+    }
+    void load() {
+        if (steps.empty()) begin();
+        if (failed()) return;
+        if (told != stage()) return tell();
+        const double began = glfwGetTime();
+        if (built() && mixed) return show();
+        while (r.startPrograms() || buildStep() || cardStep())
+            if (told != stage() || glfwGetTime() - began > .03) break;
+        if (told == stage() && !mixed && built()) tell();  // many small steps: a better guess from time to time
+    }
+#else
+    std::thread builder;
+    bool lightingShown = false;
+    void drawStart() {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, fbW, fbH);
+        glClearColor(.075f, .1f, .105f, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        const float W = float(fbW), H = float(fbH);
+        if (start.choosing) start.choice(r.ui, W, H, ui);
+        else if (failed()) {
+            const std::string& e = badMap ? mapError : cardError;
+            r.ui.text((W - r.text.width(e, 15 * ui)) / 2, H / 2, 15 * ui, e, Color(255, 180, 170));
+        } else {
+            if (steps.empty()) {
+                begin();
+                builder = std::thread([this] {
+                    while (buildStep()) {}
+                });
+            }
+            const double now = glfwGetTime(), since = stepFrom;
+            const size_t k = step;
+            float all, town = 0, d = done(all);
+            for (size_t i = 0; i < k; i++) town += steps[i].seconds;
+            if (k < steps.size())  // the step at work counts by the time it usually takes
+                d += steps[k].seconds *
+                     float(clampv((now - since) / (steps[k].seconds * pace(since - begunAt, town)), 0., .95));
+            const float share = clampv(d / all, .001f, 1.f);
+            start.loading(r.ui, W, H, ui, stage(), share, float(now - begunAt) * (1 - share) / share, now);
+            lightingShown = built() && mixed;
+        }
+        r.flushUi(fbW, fbH);
+    }
+    void load() {  // after a picture has been shown
+        if (steps.empty() || failed()) return;
+        const double began = glfwGetTime();
+        while (glfwGetTime() - began < .03 && cardStep()) {}
+        if (!lightingShown) return;  // this one takes a moment, so it is announced first
+        builder.join();
+        show();
+    }
+    bool loadAll() {  // without a window to look at
+        begin();
+        while (r.startPrograms()) {}
+        while (buildStep()) {}
+        while (!mixed && !failed())
+            if (!cardStep()) std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        if (failed()) return false;
+        show();
         return true;
     }
+#endif
     void frame() {
         float now = float(glfwGetTime()), dt = std::min(.1f, now - last);
         last = now;
@@ -614,11 +772,11 @@ struct App {
             ui = clampv(std::max({sx, dots, float(fbH) / 1000}), 1.f, 3.f);
         }
         if (!ready) {
-            loading();
-            double t = glfwGetTime();
-            do {
-                if (loadStep()) break;
-            } while (glfwGetTime() - t < .03);
+#ifdef __EMSCRIPTEN__
+            load();
+#else
+            drawStart();
+#endif
             return;
         }
         timeS += dt;
@@ -635,25 +793,29 @@ struct App {
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
         if (stats) {
-            char t[160];
-            std::snprintf(t, sizeof t, "%.0f pictures a second, %d x %d, %.1f million triangles", double(fps),
-                          int(std::lround(float(fbW) * r.sharp)), int(std::lround(float(fbH) * r.sharp)),
-                          double(r.trisDrawn) * 1e-6);
-            r.ui.text((float(fbW) - r.text.width(t, 13 * ui)) / 2, 26 * ui, 13 * ui, t, Color(255, 255, 255), .35f);
-            std::string l = "Start:";
+            const std::string now = fmt(tr("%.0f pictures a second, %d x %d, %.1f million triangles",
+                                           "%.0f imagens por segundo, %d x %d, %.1f milhões de triângulos"),
+                                        double(fps), int(std::lround(float(fbW) * r.sharp)),
+                                        int(std::lround(float(fbH) * r.sharp)), double(r.trisDrawn) * 1e-6);
+            r.ui.text((float(fbW) - r.text.width(now, 13 * ui)) / 2, 26 * ui, 13 * ui, now, Color(255, 255, 255), .35f);
+            const std::string head = tr("Start:", "Arranque:");
+            std::string l = head;
             const float room = float(fbW) - 640 * ui;  // between the panels in the corners
             double sum = 0;
             for (auto& [n, s] : spent) {
                 sum += s;
-                if (s < .4) continue;
-                std::snprintf(t, sizeof t, " %s %.1f s,", n.c_str(), s);
-                l += t;
+                if (s >= .4) l += fmt(" %s %.1f s,", n.c_str(), s);
             }
-            std::snprintf(t, sizeof t, " in all %.1f s, shown after %.1f s", sum, readyAt);
-            if (r.text.width(l + t, 11 * ui) > room) l = "Start:";
-            l += t;
+            const std::string end =
+                fmt(tr(" in all %.1f s of work, ready after %.1f s", " ao todo %.1f s de trabalho, pronto em %.1f s"),
+                    sum, readyAt - begunAt);
+            l = (r.text.width(l + end, 11 * ui) > room ? head : l) + end;
             r.ui.text((float(fbW) - r.text.width(l, 11 * ui)) / 2, 44 * ui, 11 * ui, l, Color(255, 255, 255), .35f);
         }
+#ifndef __EMSCRIPTEN__
+        if (const double since = glfwGetTime() - readyAt; since < .7)  // the start screen fades away
+            r.ui.box(0, 0, float(fbW), float(fbH), 0, Color(19, 26, 27, int(255 * (1 - since / .7))));
+#endif
         r.flushUi(fbW, fbH);
     }
 #ifndef __EMSCRIPTEN__
@@ -801,6 +963,11 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
     if (b > 1) return;
     double x, y;
     glfwGetCursorPos(w, &x, &y);
+    if (app.start.choosing) {
+        const int on = app.start.under(app.mouse);
+        if (a == GLFW_RELEASE && on >= 0) app.choose(on);
+        return;
+    }
     if (a == GLFW_PRESS) {
         app.drag = true;
         app.mx = x;
@@ -819,6 +986,13 @@ static void onMove(GLFWwindow* w, double x, double y) {
     int ww, wh;
     windowSize(w, ww, wh);
     app.mouse = {float(x * app.fbW / std::max(1, ww)), float(y * app.fbH / std::max(1, wh))};
+#ifndef __EMSCRIPTEN__
+    static GLFWcursor* const hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
+    const int on = app.start.choosing ? app.start.under(app.mouse) : -1;
+    if (on >= 0) app.start.marked = on;
+    static bool pointing = false;
+    if (pointing != (on >= 0)) glfwSetCursor(w, (pointing = on >= 0) ? hand : nullptr);
+#endif
     if (app.drag && app.ready) {
         app.look(float(x - app.mx), float(y - app.my));
         app.still += float(std::fabs(x - app.mx) + std::fabs(y - app.my));
@@ -855,8 +1029,9 @@ EMSCRIPTEN_KEEPALIVE void vv_look(float x, float y) {
 }
 EMSCRIPTEN_KEEPALIVE void vv_dolly(float s) { onWheel(nullptr, 0, s); }
 EMSCRIPTEN_KEEPALIVE void vv_touch(int on) { app.touch = on; }
+EMSCRIPTEN_KEEPALIVE void vv_language(int portuguese) { app.choose(portuguese); }
 EMSCRIPTEN_KEEPALIVE int vv_state() {
-    return app.failed ? -1
+    return app.failed() ? -1
            : app.ready
                ? 1 | (app.walk ? 2 : 0) | (app.env.source ? 4 : 0) | (app.measure ? 8 : 0) | (app.labelMode << 4)
                : 0;
@@ -889,7 +1064,10 @@ int main(int argc, char** argv) {
 #endif
     std::string shot, view, camArg;
     int W = 1440, H = 860;
-    bool doCheck = false, noUi = false, full = false, sized = false, picked = false;
+    bool doCheck = false, noUi = false, full = false, sized = false, picked = false, spoken = false;
+#ifndef __EMSCRIPTEN__
+    lang = systemLang();
+#endif
     useConsole();
     std::vector<std::string> batch;
     for (int i = 1; i < argc; i++) {
@@ -909,6 +1087,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-ui") noUi = true;
         else if (a == "--fullscreen") full = true;
         else if (a == "--quality") app.r.q = Quality::of(std::atoi(next().c_str())), picked = true;
+        else if (a == "--lang") spoken = readLang(next(), lang);
         else if (a == "--batch") batch.push_back(next());
         else if (a == "--samples") app.samples = clampv(std::atoi(next().c_str()), 1, 1024);
         else if (a == "--version") {
@@ -916,14 +1095,14 @@ int main(int argc, char** argv) {
             return 0;
         } else {
             logf(
-                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
+                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
     if (doCheck) return check();
     glfwSetErrorCallback([](int, const char* m) { std::fprintf(stderr, "window system: %s\n", m); });
     if (!glfwInit()) {
-        complain("Could not start the window system.");
+        complain(tr("Could not start the window system.", "Não foi possível abrir uma janela."));
         return 1;
     }
 #ifdef __EMSCRIPTEN__
@@ -960,7 +1139,9 @@ int main(int argc, char** argv) {
 #endif
     app.win = glfwCreateWindow(offscreen ? 64 : W, offscreen ? 64 : H, "Vila Verde 1:1", mon, nullptr);
     if (!app.win) {
-        complain("This program needs a graphics card with OpenGL 3.3 or newer. Updating its driver may help.");
+        complain(tr(
+            "This program needs a graphics card with OpenGL 3.3 or newer. Updating its driver may help.",
+            "Este programa precisa de uma placa gráfica com OpenGL 3.3 ou mais recente. Atualizar o controlador da placa pode ajudar."));
         return 1;
     }
     glfwMakeContextCurrent(app.win);
@@ -969,7 +1150,8 @@ int main(int argc, char** argv) {
 #endif
 #ifndef __EMSCRIPTEN__
     if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress)) {
-        complain("Could not load OpenGL. Updating the driver of the graphics card may help.");
+        complain(tr("Could not load OpenGL. Updating the driver of the graphics card may help.",
+                    "Não foi possível usar o OpenGL. Atualizar o controlador da placa gráfica pode ajudar."));
         return 1;
     }
     glfwSwapInterval(1);
@@ -990,9 +1172,8 @@ int main(int argc, char** argv) {
     emscripten_set_main_loop(tick, 0, 1);
 #else
     if (offscreen) {
-        while (!app.loadStep()) {}
-        if (app.failed) {
-            logf("%s\n", app.error.c_str());
+        if (!app.loadAll()) {
+            logf("%s\n", (app.badMap ? app.mapError : app.cardError).c_str());
             return 1;
         }
         auto one = [&](const std::string& file, const std::string& v, const std::string& c) {
@@ -1024,11 +1205,19 @@ int main(int argc, char** argv) {
         glfwTerminate();
         return 0;
     }
+    app.start.choosing = !spoken;
+    app.start.marked = lang == Lang::Portuguese;
+    app.start.open(app.r.text, uint64_t(std::time(nullptr)));
     while (!glfwWindowShouldClose(app.win)) {
         app.frame();
         glfwSwapBuffers(app.win);
-        app.keepPace(glfwGetTime());
+        if (app.ready) app.keepPace(glfwGetTime());
+        else app.load();
         glfwPollEvents();
+    }
+    if (app.builder.joinable()) {  // closed while the town was still being built: nothing to keep
+        std::fflush(nullptr);
+        std::_Exit(0);
     }
     glfwTerminate();
 #endif

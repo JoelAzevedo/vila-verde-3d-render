@@ -350,6 +350,7 @@ class World {
 public:
     struct Step {
         const char* name;
+        float seconds;  // that it takes on an ordinary computer
         std::function<void()> run;
     };
     bool load(std::string& err);                   // read data files

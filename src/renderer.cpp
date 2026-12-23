@@ -87,7 +87,10 @@ bool Renderer::startPrograms() {
     if (progStart > 7) return false;
     const std::string C = COMMON, S = q.soft ? "#define SOFT\n" : "", F = S + (q.relief ? "#define RELIEF\n" : ""),
                       M = q.probe ? "#define PROBE\n" : "";
-    auto go = [&](Program& p) { waiting.push_back(&p); };
+    auto go = [&](Program& p) {
+        waiting.push_back(&p);
+        started++;
+    };
     switch (progStart++) {
         case 0:
             pObj.start(OBJ_VS, C + OBJ_FS, F + M);
@@ -142,8 +145,12 @@ bool Renderer::startPrograms() {
 }
 int Renderer::finishPrograms(std::string& err) {
     if (waiting.empty()) return 0;
-    if (!waiting.front()->done()) return 1;
     Program* p = waiting.front();
+    const auto now = std::chrono::steady_clock::now();
+    if (asked != p) askedFrom = now;
+    asked = p;
+    if (!p->done() && now - askedFrom < std::chrono::seconds(20))
+        return 1;  // a driver that never answers must not stop us
     waiting.erase(waiting.begin());
     return p->finish(err) ? 1 : -1;
 }

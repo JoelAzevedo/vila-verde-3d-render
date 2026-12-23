@@ -44,6 +44,17 @@ Paths ribbon(const std::vector<Ring>& lines, float halfWidth, bool roundEnds = t
 Paths clipRect(const Paths& a, vec2 lo, vec2 hi);
 Paths circlePath(double radius, int segments = 1440);
 
+// For many small questions about a large set of areas: gives the part of it round one place, and keeps the pieces.
+class Nearby {
+public:
+    explicit Nearby(const Paths& all) : whole(all) {}
+    const Paths& at(vec2 p);  // everything within 8 m of p, and some more
+
+private:
+    const Paths& whole;
+    std::map<std::pair<int, int>, Paths> large, small;
+};
+
 void triangulate(const Poly& p, Ring& verts, std::vector<uint32_t>& idx);
 
 // Squares up an outline traced from aerial images: edges that run nearly along or across the main direction are made

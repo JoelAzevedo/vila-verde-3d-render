@@ -772,10 +772,11 @@ void World::surfaces() {
     pPark = unite(pPark, unite(unite(stony, bays), sandy));
     // Flat granite slabs part the carriageway from the bays; rows of pale stones part bay from bay.
     const Paths bed = unite(unite(sett, asphalt), bays);
+    Nearby bedAt(bed), baysAt(bays), stonyAt(stony), walkAt(walk);
     auto put = [&](const Ring& q, std::vector<Mesh>& out, Mat m, Color c, float lift, vec2 dir, float scale) {
         const vec2 mid = centroid(q);
         if (length(mid) > 1990) return;
-        for (auto& w : toPolys(intersect({toPath(q)}, bed))) {
+        for (auto& w : toPolys(intersect({toPath(q)}, bedAt.at(mid)))) {
             Mesh& o = out[size_t(chunkOf(mid))];
             const size_t from = o.v.size();
             ter.drape(w, o, m, c, lift);
@@ -812,8 +813,8 @@ void World::surfaces() {
     for (auto& d : drawn) {
         if (d.kind != "tree" || length(d.c) > 900) continue;
         const Paths at{toPath(rectRing(d.c, {1, 0}, .3f, .3f))};
-        const bool inBay = !intersect(at, bays).empty() || !intersect(at, stony).empty();
-        if (!inBay && intersect(at, walk).empty()) continue;
+        const bool inBay = !intersect(at, baysAt.at(d.c)).empty() || !intersect(at, stonyAt.at(d.c)).empty();
+        if (!inBay && intersect(at, walkAt.at(d.c)).empty()) continue;
         vec2 u(1, 0);
         float s;
         if (const int i = nearestRoad(d.c, 24, &s); i >= 0) roadPoint(roads[size_t(i)], s, &u);

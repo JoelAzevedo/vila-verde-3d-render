@@ -17,4 +17,9 @@ foreach(NAME buildings landuse traced)
   endif()
 endforeach()
 set_target_properties(vila_verde PROPERTIES SUFFIX ".js" OUTPUT_NAME "vila_verde")
-add_custom_command(TARGET vila_verde POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/web/index.html $<TARGET_FILE_DIR:vila_verde>/index.html)
+set(WEB ${CMAKE_SOURCE_DIR}/web)
+set(FONTS ${DATA}/fonts/Inter-Medium-latin.ttf ${DATA}/fonts/Inter-SemiBold-latin.ttf)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/index.html
+  COMMAND ${CMAKE_COMMAND} -DWEB=${WEB} -DDATA=${DATA} -DOUT=${CMAKE_BINARY_DIR} -P ${WEB}/page.cmake
+  DEPENDS vila_verde ${WEB}/index.html ${WEB}/page.cmake ${DATA}/history.json ${FONTS})
+add_custom_target(page ALL DEPENDS ${CMAKE_BINARY_DIR}/index.html)

@@ -27,6 +27,11 @@ biblioteca municipal e termina exatamente a 2000 m dela.
 
 Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mudar a hora e a data e medir distâncias.
 
+Ao abrir, o programa pergunta se quer continuar em português ou em inglês. Enquanto carrega, mostra factos da história da
+vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+
+![O programa a carregar, com um facto da história da vila](docs/images/start-pt.jpg)
+
 ### Descarregar
 
 | | Ficheiro | Como se abre |
@@ -174,7 +179,8 @@ python3 -m http.server -d build-web
 ```
 
 Depois abra http://localhost:8000. A página escolhe a qualidade sozinha; para a escolher, acrescente `?quality=0`, `1` ou
-`2` ao endereço.
+`2` ao endereço. Com `?lang=pt` ou `?lang=en`, a página começa logo nessa língua, sem perguntar. No programa, o mesmo
+faz-se com `--lang pt` ou `--lang en`.
 
 ### Fazer uma versão nova
 
@@ -204,8 +210,9 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | `src/surround.cpp` | Quanto céu se vê de cada sítio e quanta luz lhe devolve o que está à volta |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Desenho: sombras, reflexos, neblina, fusão de fotogramas, curva de tons |
 | `src/textures.cpp`, `data/textures/` | Materiais e folhas |
+| `src/start.cpp`, `src/words.h`, `data/history.json` | Escolha da língua, ecrã de carregamento e factos da história da vila, em português e em inglês |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Janela, câmara, controlos e painéis; dados e ícone dentro do `.exe` de Windows |
-| `web/` | Página à volta da versão para o navegador |
+| `web/` | Página à volta da versão para o navegador, com o seu próprio ecrã de carregamento |
 | `tools/release.sh`, `tools/standalone.py` | Criam e publicam uma versão; juntam a versão para o navegador num só ficheiro |
 | `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; desenham o ícone |
 
@@ -239,6 +246,11 @@ on the municipal library and ends at exactly 2,000 m from it.
 
 Written in C++17 with OpenGL. You can fly over the town or walk through its streets, change the time and date, and measure
 distances.
+
+When it opens, the program asks whether to go on in English or in Portuguese. While it loads, it shows facts from the history
+of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+
+![The program while it loads, with a fact from the history of the town](docs/images/start-en.jpg)
 
 ### Download
 
@@ -382,6 +394,8 @@ python3 -m http.server -d build-web
 ```
 
 Then open http://localhost:8000. The page picks a quality by itself; to choose one, add `?quality=0`, `1` or `2` to the address.
+With `?lang=en` or `?lang=pt` the page starts in that language without asking. In the program, `--lang en` or `--lang pt` does
+the same.
 
 ### Making a new version
 
@@ -411,8 +425,9 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | `src/surround.cpp` | How much sky each place sees and how much light its surroundings throw back |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Drawing: shadows, mirror images, haze, frame blending, tone curve |
 | `src/textures.cpp`, `data/textures/` | Materials and leaves |
+| `src/start.cpp`, `src/words.h`, `data/history.json` | Choice of the language, loading screen and facts from the history of the town, in English and Portuguese |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Window, camera, controls and panels; data and icon inside the Windows `.exe` |
-| `web/` | The page around the browser version |
+| `web/` | The page around the browser version, with a loading screen of its own |
 | `tools/release.sh`, `tools/standalone.py` | Make and publish a version; pack the browser version into one file |
 | `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; draw the icon |
 

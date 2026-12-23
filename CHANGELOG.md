@@ -11,6 +11,32 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 1.2.0
+
+2026-12-23 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.2.0/vila-verde-1.2.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.2.0/vila-verde-1.2.0-windows.exe)
+
+**Português**
+
+- **Língua.** Antes de carregar, o programa pergunta se quer continuar em português ou em inglês. Todos os textos do ecrã
+  seguem a escolha.
+- **Ecrã de carregamento.** Barra verde que avança de forma regular e 17 factos da história de Vila Verde, de 1089 a 2026,
+  com as fontes em [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+- **Arranque mais rápido.** A versão 1.1.0 ficava muito tempo parada a pavimentar as ruas. Esse passo demora agora cerca de
+  um décimo do tempo.
+- **No programa para Windows.** A janela continua a responder enquanto a vila carrega.
+
+**English**
+
+- **Language.** Before loading, the program asks whether to go on in English or in Portuguese. All texts on the screen follow
+  the choice.
+- **Loading screen.** A green bar that moves evenly and 17 facts from the history of Vila Verde, from 1089 to 2026, with
+  their sources in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+- **Faster start.** Version 1.1.0 stood still for a long time while it paved the streets. That step now takes about a tenth
+  of the time.
+- **In the program for Windows.** The window keeps responding while the town loads.
+
 ## 1.1.0
 
 2026-12-23 ·

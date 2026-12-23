@@ -199,6 +199,21 @@ Paths ribbon(const std::vector<Ring>& lines, float hw, bool roundEnds) {
 Paths clipRect(const Paths& a, vec2 lo, vec2 hi) {
     return RectClip(Rect64(int64_t(lo.x * MM), int64_t(lo.y * MM), int64_t(hi.x * MM), int64_t(hi.y * MM)), a);
 }
+const Paths& Nearby::at(vec2 p) {
+    const int N = 8;  // small squares along the side of a large one
+    const float S = 24, MARGIN = 8;
+    auto cut = [&](const Paths& from, float size, int i, int j) {
+        return clipRect(from, {i * size - MARGIN, j * size - MARGIN},
+                        {(i + 1) * size + MARGIN, (j + 1) * size + MARGIN});
+    };
+    const int i = int(std::floor(p.x / S)), j = int(std::floor(p.y / S));
+    const auto found = small.find({i, j});
+    if (found != small.end()) return found->second;
+    const int a = int(std::floor(float(i) / N)), b = int(std::floor(float(j) / N));
+    auto big = large.find({a, b});
+    if (big == large.end()) big = large.emplace(std::make_pair(a, b), cut(whole, S * N, a, b)).first;
+    return small.emplace(std::make_pair(i, j), cut(big->second, S, i, j)).first->second;
+}
 Paths circlePath(double radius, int n) {
     Path64 p;
     for (int i = 0; i < n; i++) {

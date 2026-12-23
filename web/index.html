@@ -6,13 +6,15 @@
 <meta name="description" content="Interactive 3D model of the town of Vila Verde, Braga, Portugal at real scale, centred on the municipal library with a 2 km radius. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.72);--panel:rgba(16,24,26,.78);--line:rgba(255,255,255,.14);--accent:#e24a3a}
+@font-face{font-family:Inter;font-weight:500;src:url(Inter-Medium-latin.ttf)}
+@font-face{font-family:Inter;font-weight:600;src:url(Inter-SemiBold-latin.ttf)}
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.68);--panel:rgba(16,24,26,.78);--line:rgba(255,255,255,.14);--green:#5cc46c}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#131a1b;color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#131a1b;color:var(--ink);font:500 15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
 button,select,input{font:inherit;color:inherit}
-.bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px);opacity:0;pointer-events:none;transition:opacity .4s}
-.on .bar{opacity:1;pointer-events:auto}
+.bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px);opacity:0;visibility:hidden;transition:opacity .4s}
+.on .bar{opacity:1;visibility:visible}
 .bar button,.bar select{height:44px;border:0;border-radius:9px;background:none;padding:0 13px;cursor:pointer;white-space:nowrap}
 .bar select{appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:rgba(255,255,255,.09);padding-right:13px}
 .bar select option{color:#111;background:#fff}
@@ -31,34 +33,80 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .lift{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px}
 .lift button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:rgba(16,24,26,.5);font-size:20px;touch-action:none}
 .touch.on .stick{display:block}.touch.on .lift{display:flex}
-#msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#131a1b;transition:opacity .5s}
-#msg h1{font-size:34px;line-height:1.05;margin:0 0 8px;font-weight:650}#msg p{margin:0;color:var(--dim);max-width:34em}
-.run #msg{opacity:0;pointer-events:none}
+#start{position:fixed;inset:0;background:#131a1b;transition:opacity .7s}
+.on #start{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+#column{position:absolute;left:50%;top:max(20px,calc(50% - 122px));width:min(560px,calc(100vw - 48px));transform:translateX(-50%)}
+#start h1{font-size:33px;line-height:40px;font-weight:600;letter-spacing:-.01em;margin:0}
+#note{margin:6px 0 0;font-size:14px;line-height:20px;color:var(--dim)}
+#languages{display:flex;gap:12px;margin-top:18px}
+#languages button{flex:1;height:54px;border:0;border-radius:10px;background:rgba(255,255,255,.1);font-size:16.5px;font-weight:600;cursor:pointer}
+#languages button:focus{background:var(--green);color:#131a1b;outline:0}
+#progress{height:8px;margin-top:12px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
+#progress i{display:block;height:100%;border-radius:4px;background:var(--green);transform:translateX(-98.5%);will-change:transform}
+#facts{display:grid;margin-top:27px;font-size:22px;line-height:35px}
+#facts article{grid-area:1/1;animation:come .4s .22s both}
+#facts article.gone{animation:go .22s both}
+#facts h2{font:inherit;font-weight:600;color:var(--green);margin:0}
+#facts p{margin:0;opacity:.93}
+@keyframes come{from{opacity:0}}
+@keyframes go{to{opacity:0}}
+html:not(.load) :is(#progress,#facts),.load #languages{display:none}
 @media(max-width:760px){.bar{gap:2px;overflow-x:auto;justify-content:flex-start}.bar button,.bar select{padding:0 11px;flex:none}.time{flex:none;padding:0 6px}input[type=range]{width:112px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.gone{display:none}}
 </style>
 </head>
 <body>
-<canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. Drag to look, W A S D to move."></canvas>
-<div id="msg"><h1>Vila Verde</h1><p id="note">Loading the town</p></div>
+<canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. Drag to look, W A S D to move." data-pt-label="Vista 3D de Vila Verde. Arraste para olhar, W A S D para andar."></canvas>
+<div id="start"><div id="column">
+  <h1>Vila Verde</h1>
+  <p id="note">Choose a language&ensp;·&ensp;<span lang="pt-PT">Escolha o idioma</span></p>
+  <div id="languages"><button id="en">English</button><button id="pt" lang="pt-PT">Português</button></div>
+  <div id="progress" role="progressbar" aria-labelledby="note" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <div id="facts" aria-live="polite"></div>
+</div></div>
 <div class="stick" id="stick" aria-hidden="true"><i></i></div>
-<div class="lift"><button id="up" aria-label="Go up">↑</button><button id="down" aria-label="Go down">↓</button></div>
-<div class="bar" role="toolbar" aria-label="Controls">
-  <select id="place" aria-label="Go to a place">
-    <option value="">Go to</option><option value="1">Library</option><option value="2">Town square</option><option value="3">New parish church</option><option value="4">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6">Old church of São Paio</option><option value="7">Vilaverdense stadium</option><option value="8">Barbudo church</option><option value="9">Rio Homem</option><option value="0">Overview</option>
+<div class="lift"><button id="up" aria-label="Go up" data-pt-label="Subir">↑</button><button id="down" aria-label="Go down" data-pt-label="Descer">↓</button></div>
+<div class="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
+  <select id="place" aria-label="Go to a place" data-pt-label="Ir para um local">
+    <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Igreja velha de São Paio">Old church of São Paio</option><option value="7" data-pt="Estádio do Vilaverdense">Vilaverdense stadium</option><option value="8" data-pt="Igreja de Barbudo">Barbudo church</option><option value="9">Rio Homem</option><option value="0" data-pt="Vista geral">Overview</option>
   </select>
-  <button id="walk" aria-pressed="false">Walk</button>
-  <label class="time"><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day"><output id="clock">10:36</output></label>
-  <button id="names" aria-pressed="true">Names</button>
-  <button id="real" aria-pressed="false" title="Blue: the outline comes from a map. Orange: placed by eye or estimated.">What is real</button>
-  <button id="tape" aria-pressed="false">Measure</button>
+  <button id="walk" aria-pressed="false" data-pt="A pé">Walk</button>
+  <label class="time"><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
+  <button id="names" aria-pressed="true" data-pt="Nomes">Names</button>
+  <button id="real" aria-pressed="false" title="Blue: the outline comes from a map. Orange: placed by eye or estimated." data-pt="O que é real" data-pt-title="Azul: o contorno vem do mapa. Laranja: colocado à vista ou estimado.">What is real</button>
+  <button id="tape" aria-pressed="false" data-pt="Medir">Measure</button>
 </div>
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,cv=$('canvas'),K={F:70,L:76,V:86,R:82};
 const touch=matchMedia('(pointer:coarse)').matches;
+const facts=[/*history*/];                    // data/history.json, put here by web/page.cmake
+const WASM=+'@WASM_BYTES@'||22e6;           // of the program that has to be fetched
 let up=false;                                 // true once the program can be called
-const fail=t=>{$('note').textContent=t;root.classList.remove('run','on')};
+let portuguese=/^pt/i.test(navigator.language);
+const tr=(en,pt)=>portuguese?pt:en;
+const fail=(en,pt)=>{$('note').textContent=tr(en,pt);root.classList.remove('load','on');$('languages')?.remove()};
+
+// The start screen. The bar and the facts are moved by the browser's own animations, which go on while the program works and
+// the page cannot do anything else. OPEN is the share of the bar for getting the program itself.
+const FIRST=.015,OPEN=.14,bar=$('progress').firstElementChild,go={at:0,from:0,to:0,s:1};
+let begun=0,toldAt=0,fact=0;
+const slide=(from,to,s)=>{Object.assign(go,{at:performance.now(),from,to,s});bar.style.transition=`transform ${s}s linear`;bar.style.transform=`translateX(${(to-1)*100}%)`;$('progress').setAttribute('aria-valuenow',Math.round(from*100))};
+const left=()=>{const t=performance.now(),p=go.from+(go.to-go.from)*Math.min(1,(t-go.at)/1000/go.s);return p>.02?(t-begun)/1000*(1-p)/p:60};
+const tell=()=>{const f=facts[fact%facts.length],a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p'),l=tr('en','pt');
+  h.textContent=f.when[l]||f.when;p.textContent=f[l];a.append(h,p);const old=$('facts').lastElementChild;$('facts').append(a);if(old){old.className='gone';setTimeout(()=>old.remove(),600)}
+  toldAt=performance.now();a.time=1600+f[l].length*50;try{localStorage.fact=++fact%facts.length}catch(e){}};
+const turn=()=>{if(facts.length&&root.classList.contains('load')&&performance.now()-toldAt>$('facts').lastElementChild.time&&left()>4)tell()};
+const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));
+const begin=async l=>{
+  portuguese=l==='pt';root.lang=portuguese?'pt-PT':'en';
+  if(portuguese)for(const e of document.querySelectorAll('[data-pt],[data-pt-label],[data-pt-title]')){const d=e.dataset;if(d.pt)e.textContent=d.pt;if(d.ptLabel)e.setAttribute('aria-label',d.ptLabel);if(d.ptTitle)e.title=d.ptTitle}
+  try{fact=+localStorage.fact||0}catch(e){}
+  begun=performance.now();$('note').textContent=tr('Opening the model','A abrir o modelo');root.classList.add('load');
+  if(facts.length)tell();
+  await painted();packed('js')?slide(FIRST,OPEN,2.5):slide(FIRST,FIRST+.005,1);await painted();
+  fetchProgram();setInterval(turn,250);
+};
 const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'});
 // 0 for phones and small machines, 2 for graphics cards made for games
 const level=(()=>{const q=/[?&]quality=([012])/.exec(location.search);if(q)return+q[1];if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
@@ -66,24 +114,42 @@ const level=(()=>{const q=/[?&]quality=([012])/.exec(location.search);if(q)retur
 let sharp=1,most=1,fine=0;                    // sharp is lowered when the device cannot keep up, and raised again when it can
 const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2)*sharp;return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
-  onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.'),
+  onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.','O modelo parou. Este dispositivo pode não ter memória livre suficiente. Recarregue a página para tentar de novo.'),
+  stage(name,from,to,s){$('note').textContent=name;slide(OPEN+(1-OPEN)*from,OPEN+(1-OPEN)*to,s);turn()},   // the program says what comes next
   onRuntimeInitialized(){
     if(touch){root.classList.add('touch');Module._vv_touch(1)}
-    requestAnimationFrame(()=>setTimeout(()=>{        // the message is on screen before the program takes over
+    Module._vv_language(portuguese);
+    painted().then(()=>{
       up=true;
-      try{Module._vv_start(level,...size())}catch(e){if(e!=='unwind')return fail('The 3D view could not start: '+e)}
-      requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add('run')));
-    },20));
+      try{Module._vv_start(level,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e,'Não foi possível iniciar a vista 3D: '+e)}
+    });
   }};
 window.Module=Module;
-if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.');
-else{
-  const run=x=>{const s=document.createElement('script');Object.assign(s,x);document.body.append(s)},packed=i=>$('packed-'+i);
+const packed=i=>$('packed-'+i);
+const fetchProgram=async()=>{
+  const run=x=>{const e=document.createElement('script');Object.assign(e,x);document.body.append(e)},lost=()=>fail('Part of the page did not load. Check the connection and reload.','Uma parte da página não carregou. Verifique a ligação e recarregue.');
+  if(!packed('js')){                          // on a web server: the bar follows what has arrived
+    Module.instantiateWasm=(imports,done)=>{
+      let got=0;const count=new TransformStream({transform(c,to){got+=c.length;const at=FIRST+(OPEN-FIRST)*Math.min(1,got/WASM);slide(at,Math.min(OPEN,at+.005),.4);to.enqueue(c)}});
+      fetch('vila_verde.wasm').then(r=>{if(!r.ok)throw r.status;return WebAssembly.instantiateStreaming(new Response(r.body.pipeThrough(count),{headers:{'content-type':'application/wasm'}}),imports)}).then(o=>done(o.instance,o.module)).catch(lost);
+      return{};
+    };
+    return run({src:'vila_verde.js',onerror:lost});
+  }
   // the one-file version (tools/standalone.py) carries the program and the map inside the page, compressed
-  const unpack=async i=>{const e=packed(i),t=atob(e.textContent),b=new Uint8Array(t.length);for(let k=0;k<t.length;k++)b[k]=t.charCodeAt(k);e.remove();return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')))};
-  if(!packed('js'))run({src:'vila_verde.js',onerror:()=>fail('Part of the page did not load. Check the connection and reload.')});
-  else if(!window.DecompressionStream)fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.');
-  else(async()=>{Module.wasmBinary=await(await unpack('wasm')).arrayBuffer();run({textContent:await(await unpack('js')).text()})})().catch(e=>fail('The file is damaged. Download it again. ('+e+')'));
+  if(!window.DecompressionStream)return fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.','Este navegador é demasiado antigo para a vista 3D. Um Chrome, Edge, Firefox ou Safari atual consegue abri-la.');
+  const unpack=i=>{const e=packed(i),t=atob(e.textContent),b=new Uint8Array(t.length);for(let k=0;k<t.length;k++)b[k]=t.charCodeAt(k);e.remove();return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')))};
+  try{Module.wasmBinary=await unpack('wasm').arrayBuffer();run({textContent:await unpack('js').text()})}catch(e){fail('The file is damaged. Download it again. ('+e+')','O ficheiro está danificado. Descarregue-o outra vez. ('+e+')')}
+};
+if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.','Este navegador não tem WebGL 2, de que a vista 3D precisa.');
+else{
+  const asked=/[?&]lang=(en|pt)/.exec(location.search),two=[$('en'),$('pt')];
+  if(asked)begin(asked[1]);                   // the address can choose as well: ?lang=pt
+  else{
+    for(const b of two){b.onclick=()=>begin(b.id);b.onpointerenter=()=>b.focus()}
+    addEventListener('keydown',function key(e){if(root.classList.contains('load'))return removeEventListener('keydown',key);const k=e.key.toLowerCase();if(k==='e'||k==='p')begin(k==='p'?'pt':'en');else if(k==='arrowleft'||k==='arrowright')two[+(k==='arrowright')].focus()});
+    two[+portuguese].focus();
+  }
 }
 addEventListener('resize',()=>{if(up)Module._vv_resize(...size())});
 let frames=0,since=0,slow=0,shown=0;
@@ -92,11 +158,11 @@ requestAnimationFrame(function watch(t){
   if(up&&root.classList.contains('on')&&t-(shown=shown||t)>5000){since=since||t;frames++;if(t-since>3000){const v=frames/(t-since)*1000;slow=v<(low?22:36)?slow+1:0;fine=v>(low?40:80)&&sharp<most?fine+1:0;
     if(slow>1&&sharp>.45){slow=0;if(sharp<1)most=sharp*.82;sharp=Math.max(.45,sharp*.82);Module._vv_resize(...size())}else if(fine>2){fine=0;sharp=Math.min(most,sharp/.82);Module._vv_resize(...size())}frames=0;since=t}}
   requestAnimationFrame(watch)});
-cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.'));
+cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.','A placa gráfica deixou de desenhar. Recarregue a página para começar de novo.'));
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
 const clock=h=>{const m=Math.round(h*60)%1440;$('clock').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map data could not be read.')}if(s&1){root.classList.add('on');press($('walk'),!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4)<2);if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){if(!root.classList.contains('on'))painted().then(painted).then(()=>{root.classList.add('on');cv.focus()});press($('walk'),!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4)<2);if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
 const key=k=>up&&Module._vv_key(k,0);
 $('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
 $('place').onchange=e=>{if(up&&e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};
