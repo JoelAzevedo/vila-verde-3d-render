@@ -44,11 +44,48 @@ The program changes the outlines in two ways when it loads them; the file keeps 
 
 Without the file, the program places estimated houses along the streets instead.
 
-## Elevation
+Outlines that the aerial photo of 2025 shows differently were replaced. `data/traced.geojson` marks the area in which only
+traced and OpenStreetMap buildings count.
+
+## Land use
+
+`data/landuse.geojson` holds 565 areas of the Carta de Uso e Ocupação do Solo 2025 (COS2025) of the Direção-Geral do
+Território, the Portuguese mapping office, read from its public web service in December 2026 and simplified to about 2 m.
+Licence: CC BY 4.0. It says where woods are and of which trees, and where fields, vineyards, orchards, scrub and built-up
+land lie. The program divides large areas into single fields; their crops and borders are invented unless they were traced.
+
+## Traced by eye on the aerial photo of 2025
+
+`data/traced.geojson` has 3,323 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,053 building outlines with their roofs, 1,081 single trees, car
+parks, lawns, fields, vineyards, pools, solar panels, and the beds, walls and paving strips of Praça do Município. The
+photo itself was not copied into the repository.
+
+It is plain GeoJSON. [QGIS](https://qgis.org) and [geojson.io](https://geojson.io) open and edit it, and the program uses
+the changes at the next start. Useful properties of a building:
+
+| Property | Values |
+|---|---|
+| `floors`, `floor_height` | Number; metres |
+| `roof`, `roof_colour` | `hip`, `gable`, `sheet` (metal gable) or `flat`; a colour such as `#965c50` |
+| `front`, `ground` | `plaster`, `granite`, `azulejo`, `gtile`, `mosaic`, `brick`, `bands`, `panels`, `concrete`, `metal`, `wood` |
+| `wall_colour`, `accent`, `ground_colour` | Colours of walls, balconies and the ground floor |
+| `balcony` | `iron`, `slab`, `box`, `round`, `glass`, `none` |
+| `shops` | `1` for shops on the ground floor |
+
+Two kinds correct the map: `street` sets the width of an OpenStreetMap way, `node` moves one of its points. Both are used
+for the plane avenue only, whose middle no photo shows because the crowns close over it. It was found from the distance of
+both kerbs in three street pictures and from two gaps in the canopy.
+
+## Ground
 
 `data/terrain_srtm1.asc` is a 227 by 170 clip of NASA SRTM 1 arc-second tile N41W009, from the public repository
 `U-Shift/Declives-RedeViaria`. It is a plain ESRI grid that any GIS program opens. The program smooths it, then levels it
 under streets, streams and pitches so that they are not bumpy.
+
+Three places in the centre are corrected by eye, because street pictures show other differences in height: the square and
+the street below it (+1.15 m), the car park below the parish church (+0.8 m) and the plot south of the church (+0.9 m).
+They are at the top of `World::shapeTerrain` in `src/roads.cpp`.
 
 The heights were compared with known places in the same tile: the library is at 81.5 m, Bom Jesus do Monte at 413 m, Sameiro
 at 564 m and Braga cathedral at 192 m.
@@ -58,14 +95,28 @@ at 564 m and Braga cathedral at 192 m.
 Google Maps was used for looking, with the satellite view and Street View pictures taken between May 2024 and June 2026,
 together with photographs found on the web. They decided:
 
-- the façades and roofs of the landmarks, listed below;
-- the paving, hedges, flower beds, benches, trees and car parks of the squares;
-- the position of 27 buildings in the centre that neither OpenStreetMap nor Overture has, of the chapel and of the granite
-  manor beside it, read by eye from the satellite view (`src/centre.cpp`, `src/town.cpp`);
-- the number of floors and the roof of about 20 blocks around the library (`src/centre.cpp`).
+- the shape, heights and materials of the landmarks, listed below;
+- the fronts of about 100 buildings around Praça da República, along the avenue and in the streets next to the library:
+  floors, colours, tiles, balconies, shops;
+- walls, stairs, lamps, benches, hedges and the kinds of trees in the squares and along the avenue;
+- the position of the chapel and of the granite manor beside it, read by eye.
+
+For the landmarks, the same view was drawn with the program and compared with the street picture side by side. Names on
+shops come from OpenStreetMap, never from pictures.
 
 Google Maps also gave the positions of five places to check that the model lines up: the library, the town hall, the new
 and the old parish church, and Quinta da Praia Verde. No Google image, map tile or 3D model is in the repository.
+
+## Materials
+
+Everything in `data/textures` was made with `tools/make_textures.py` from photo scans:
+
+- [ambientCG](https://ambientcg.com), CC0: Asphalt010, Asphalt026C, Bricks008, Bricks029, Bricks076C, Concrete032,
+  Concrete034, Grass004, Gravel004, Ground003, Ground026, Ground037, Ground042, Marble001, Metal002, PavingStones033,
+  Plaster002, Plaster003, Rock034, RoofingTiles013A, Shells001, Tiles101, Wood049;
+- [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT licence: bark and twigs.
+
+Portuguese pavings, rubble walls and most leaves are arranged by the script out of pieces of these scans.
 
 ## Centre and scale
 
@@ -74,17 +125,20 @@ north and up are the axes, in metres. The projection is a flat plane that touche
 
 ## Landmarks
 
-Outlines are mapped unless the table says otherwise. Heights were judged from doors, windows and floors in the pictures,
-so expect them to be within a metre or so for the library and the court and within a few metres for the towers.
+Outlines are mapped unless the table says otherwise. Heights were worked out from street pictures: with the position and
+height of the camera, an angle gives a height. Expect them to be within half a metre near the ground and within one or two
+metres on the towers.
 
 | Landmark | Follows the pictures | Guessed |
 |---|---|---|
 | Municipal library, in the former town hall | North front with its granite centre, three arches, long iron balcony and the arms in a round gable; eight windows a floor on the long sides; tile picture, lantern, dormer | Exact shape of the arms, sides seen only from afar |
 | Court | Two floors, iron balconies, granite portal, relief, north block with obelisks and arms, gallery beside it, dark roofs | South and west sides, content of the relief |
-| Town hall | Flat roofs, pale stone, three green glass bands, grey metal block, letters, flags, gardens | Entrance, west side, roof equipment, designs of the flags |
-| Granite manor on the avenue | Square tower with pinnacles, outside stair, long wing, green doors | Outline, placed by eye; the rear |
-| Chapel of Santo António | Bare granite, gabled front, sacristy with a bell gable. Door with a broken pediment and four-lobed openings from the description of the municipality | Outline, placed by eye, since the map has only a point |
-| New parish church | Cream granite, chequered tile panels with blue borders, green door, triple window, clock stage, belfry, octagonal spire, car parks, forecourt with a white lattice | Height of the tower, about 28 m with the cross; the rear |
+| Town hall | Pale stone with three bands of green glass, 10.7 m high; white north wing with ribbon windows, glass stairs and dark metal block; entrance with 11 steps, canopy and the name on the wall | West side, roof equipment |
+| Granite manor on the avenue | Rubble granite, square tower with pinnacles, niche, porch and outside stair, long wing, green doors, small panes | Outline, placed by eye; the rear |
+| Chapel of Santo António | White front between granite corners, rubble granite sides, broken pediment, four-lobed openings, terrace with a low wall and stone balls | Outline, placed by eye, since the map has only a point |
+| New parish church | Front with tiles in navy frames, stone portal and triple window; tower with clock stage, gabled belfry and octagonal spire, 31.8 m with the cross; nave with round windows, gabled chapels, lantern; terrace with both stairs, walls, ramp, lawns, lamps and saint | The rear; how far the front stands from the map outline, about 2 m |
+| Praça do Município | Platform, granite slabs, beds and clipped hedges, low walls, seats, ginkgos, lamps with geraniums, flagpoles, letters of the town's name, stacked-stone sculpture, steel palm, seated figures, car park stairs | Exact species of the plants |
+| Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 10 m wide, hedges, lamps | Shape of each single tree |
 | Old church of São Paio | Bare granite, gabled front with a green door, tower on the right | Height, sides |
 | Church of Barbudo | White with granite, tower towards the rear with a bulb-shaped top | Height, sides |
 

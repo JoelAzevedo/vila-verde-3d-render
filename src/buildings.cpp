@@ -181,9 +181,9 @@ void pediment(Mesh& m, const Wall& w, float u0, float u1, float z, float rise, f
               Color face) {
     float uc = (u0 + u1) / 2, t = .22f;
     vec3 N = w.N();
-    uint32_t k = m.vert(w.P(u0, z, out * .4f), N, M_PLASTER, u0, z, face);
-    m.vert(w.P(u1, z, out * .4f), N, M_PLASTER, u1, z, face);
-    m.vert(w.P(uc, z + rise, out * .4f), N, M_PLASTER, uc, z + rise, face);
+    uint32_t k = m.vert(w.P(u0 - .2f, z - .02f, out * .4f), N, M_PLASTER, u0, z, face);
+    m.vert(w.P(u1 + .2f, z - .02f, out * .4f), N, M_PLASTER, u1, z, face);
+    m.vert(w.P(uc, z + rise + t * .5f + .04f, out * .4f), N, M_PLASTER, uc, z + rise, face);
     m.tri(k, k + 1, k + 2);
     w.slab(m, u0 - .15f, u1 + .15f, z - .2f, z, 0, out, mat, c);
     for (int s = -1; s <= 1; s += 2) {

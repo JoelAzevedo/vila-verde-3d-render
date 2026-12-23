@@ -31,8 +31,8 @@ static const Place PLACES[] = {
     {"Overview", {-300, -2350}, 1180, {40, -330}, 0},
     {"Library", {15, 55}, 7.5f, {-1, 6}, 5.2f},
     {"Town square", {-6, -100}, 9, {-19, -48}, 1},
-    {"New parish church", {-29, -140.5f}, 7, {-1, -149.4f}, 12.5f},
-    {"Chapel of Santo António", {23.5f, -15}, 3.6f, {42, -1}, 4.2f},
+    {"New parish church", {-30, -131.5f}, 5.2f, {-1, -148.6f}, 11},
+    {"Chapel of Santo António", {23, -10.5f}, 2.8f, {41.5f, -1}, 4.2f},
     {"Praça da República", {96, 78}, 34, {52, 190}, 0},
     {"Old church of São Paio", {385, -697}, 7, {405, -681}, 6.5f},
     {"Vilaverdense stadium", {968, -92}, 40, {1070, 20}, 0},
@@ -417,7 +417,7 @@ struct App {
         }
         {  // the credit the map's licence asks for, wherever there is room
             float y = !page ? H - 38 * S : W / S >= 1480 ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
-            u.text(18 * S, y, 11.5f * S, "Map © OpenStreetMap contributors, Overture Maps, Microsoft",
+            u.text(18 * S, y, 11.5f * S, "Map © OpenStreetMap contributors, Overture Maps, Microsoft; land use © DGT",
                    Color(255, 255, 255, 200), .3f, 1);
         }
         if (!page && !help) {

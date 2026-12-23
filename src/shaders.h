@@ -602,7 +602,7 @@ inline const char* const OBJ_FS = R"GLSL(
         vec2 k = (n1 + n2 + n3 * .5) * (pool ? .1 : .17) * ss(400., 20., eye);
         N = normalize(vec3(k.x, 1., k.y));
         alb = pool ? vec3(.08, .42, .5) * (1. + .35 * (textureLod(uNoise, q * .4 + n1 * .4 + t * .03, 0.).a))
-                   : col * mix(.55, 1.1, textureLod(uNoise, u * .05, 0.).r);
+                   : col * vec3(.62, .5, .42) * mix(.55, 1.1, textureLod(uNoise, u * .05, 0.).r);
         gloss = 1.1;
         f0 = .02;
         if (pool) emi = vec3(.02, .4, .5) * uNight * .1;
