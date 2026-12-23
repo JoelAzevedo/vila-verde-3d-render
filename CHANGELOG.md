@@ -1,19 +1,21 @@
 # Versões / Versions
 
-Cada versão tem dois ficheiros, que se abrem com um duplo clique e não precisam de instalação. O repositório é privado, por
-isso os links só funcionam com sessão iniciada no GitHub, numa conta com acesso a ele.<br>
-Each version has two files that open with a double click and need no installation. The repository is private, so the links
-only work while signed in to GitHub with an account that has access to it.
+Cada versão tem dois ficheiros: um programa para Windows (`.exe`) e uma página para abrir no navegador, guardada num `.zip`.
+Nenhum precisa de instalação. O repositório é privado, por isso os links só funcionam com sessão iniciada no GitHub, numa
+conta com acesso a ele.<br>
+Each version has two files: a program for Windows (`.exe`) and a page to open in the browser, kept in a `.zip`. Neither needs
+to be installed. The repository is private, so the links only work while signed in to GitHub with an account that has access
+to it.
 
 Sempre a mais recente / Always the newest:
-[browser](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-browser.html) ·
-[Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-windows.exe)
+[browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
+[Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
 ## 1.0.0
 
 2026-12-23 ·
-[browser (.html)](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/download/v1.0.0/vila-verde-browser.html) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/download/v1.0.0/vila-verde-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.0/vila-verde-1.0.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.0/vila-verde-1.0.0-windows.exe)
 
 **Português**
 
