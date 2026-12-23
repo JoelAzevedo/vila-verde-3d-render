@@ -63,6 +63,15 @@ void meshLibrary(const World& w, const Building& b, Mesh& m);
 void meshCourt(const World& w, const Building& b, Mesh& m);
 void meshTownHall(const World& w, const Building& b, Mesh& m);
 void meshManor(const World& w, const Building& b, Mesh& m);
-void meshSquares(const World& w, Mesh& m);
+void meshSquares(const World& w, Mesh& m);  // square.cpp
+// A loose round bush; tint picks the colour of its leaves (see the leaf shader).
+void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count, float size);  // square.cpp
+
+// parish.cpp
+void meshParishChurch(const World& w, const Building& b, Mesh& m);
+void meshTerrace(const World& w, Mesh& m);  // the raised ground round the church: walls, stairs, lawns, ramp
+Ring churchForecourt();
+Ring churchRamp();
+std::vector<Ring> churchLawns();
 
 }  // namespace vv

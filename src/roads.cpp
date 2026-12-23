@@ -150,7 +150,10 @@ void World::parseRoads() {
         }
         if (r.v.size() < 2) continue;
         for (auto& d : drawn)  // measured on the aerial photo
-            if (d.kind == "street" && int64_t(d.f->num("way", 0)) == w.id) r.hw = d.f->num("width", 2 * r.hw) / 2;
+            if (d.kind == "street" && std::atoll(d.f->get("way").c_str()) == w.id) {
+                r.hw = d.f->num("width", 2 * r.hw) / 2;
+                r.walk = d.f->num("walk", r.walk);
+            }
         narrow(r);
         roads.push_back(std::move(r));
     }
@@ -230,6 +233,14 @@ void World::shapeTerrain() {
             const vec2 p = ter.pos(i, j) - vec2(-50, -50);
             const float q = p.x * p.x / (38 * 38) + p.y * p.y / (62 * 62);
             if (q < 9) ter.H(i, j) += 1.15f * std::exp(-q);
+            // and the car park below the parish church lies less than a metre under the avenue
+            const vec2 c = ter.pos(i, j) - vec2(40, -122);
+            const float e = c.x * c.x / (45 * 45) + c.y * c.y / (22 * 22);
+            if (e < 9) ter.H(i, j) += .8f * std::exp(-e);
+            const vec2 s =
+                ter.pos(i, j) - vec2(-3, -181);  // the plot south of the church, level with the foot of its ramp
+            const float r = s.x * s.x / (13 * 13) + s.y * s.y / (10 * 10);
+            if (r < 9) ter.H(i, j) += .9f * std::exp(-r);
         }
     // 1. level sports pitches, car parks and large roofs
     for (auto& a : areas)
@@ -311,6 +322,7 @@ void World::shapeTerrain() {
     for (size_t q = 0; q < NN; q++)
         if (ws[q] > 0) ter.h[q] = lerp(ter.h[q], hs[q] / ws[q], wm[q]);
     raisePlaza();
+    raiseTerrace();
     // 4. stream beds, except where a street crosses on an embankment
     for (auto& s : streams) {
         if (s.culvert) continue;
@@ -504,9 +516,15 @@ void World::surfaces() {
     Paths walk = collect(WALK);
     walk = inflate(inflate(walk, 1.2f), -1.2f);
     walk = subtract(subtract(subtract(walk, hard), ringsInside), pBuild);
-    walk = inflate(inflate(walk, -.3f), .3f);  // drop slivers
+    walk = inflate(inflate(walk, -.3f), .3f);                               // drop slivers
     const Paths own = intersect(intersect(walk, {toPath(plaza)}), circle);  // paved like the square behind it
     walk = subtract(walk, own);
+    Paths verge;
+    for (auto& d : drawn)
+        if (d.kind == "verge") verge.push_back(toPath(d.r));
+    verge = intersect(subtract(unite(verge), hard), circle);
+    walk = subtract(walk, verge);
+    const Paths ride = intersect(subtract(cycle, hard), walk);  // cycle paths that cross a pavement lie as high as it
     cycle = subtract(subtract(cycle, hard), walk);
     foot = subtract(subtract(subtract(foot, hard), walk), cycle);
     dirt = subtract(subtract(dirt, hard), walk);
@@ -553,9 +571,13 @@ void World::surfaces() {
         }
     });
     layDeck(deck(), own, cSurf, M_GRANITE, SLABS, KERB);
+    drapeAll(intersect(ride, circle), cOver, M_ASPHALT, Color(206, 208, 214), KERB + .008f);
+    pRide = ride;
     // kerbstones: a strip of pale granite where the pavement meets the carriageway
-    drapeAll(intersect(intersect(inflate(intersect(hard, circlePath(1050, 60)), .17f), unite(walk, own)), circle), cSurf,
-             M_GRANITE, Color(214, 211, 203), KERB + .008f);
+    drapeAll(intersect(intersect(inflate(intersect(hard, circlePath(1050, 60)), .17f), unite(walk, own)), circle),
+             cSurf, M_GRANITE, Color(214, 211, 203), KERB + .008f);
+    const Paths rim = intersect(inflate(hard, .24f), verge);
+    drapeAll(rim, cSurf, M_GRANITE, Color(214, 211, 203), KERB);
     drapeAll(pIsland, cSurf, M_GRASS, Color(142, 160, 104), .22f);
     auto edges = [&](const Paths& p, float h, Color c) {
         for (auto& q : toPolys(p)) {
@@ -582,6 +604,7 @@ void World::surfaces() {
     };
     edges(walk, KERB, kerb);
     edges(own, KERB, kerb);
+    edges(rim, KERB, kerb);
     edges(pIsland, .22f, kerb);
     pCarriage = asphalt;
     pSett = sett;
@@ -656,6 +679,15 @@ void World::markings() {
             float o = (i - (k - 1) / 2.f) * (2 * hw - .3f) / k;
             paint(rectRing(c + n * o, d, 1.9f, .24f));
         }
+        // three raised crossings by the town hall have ramps in a chequered pattern
+        for (vec2 p : {vec2(-11.7f, -116.9f), vec2(8, -106.5f), vec2(5.6f, -113.8f)})
+            if (length(p - c) < 2.5f)
+                for (int s = -1; s <= 1; s += 2)
+                    for (int j = 0; j < 3; j++)
+                        for (int i = (j + (s > 0 ? 1 : 0)) & 1; i < int(2 * hw / .5f); i += 2)
+                            paint(rectRing(
+                                c + n * (-hw + .3f + .5f * float(i)) + d * (float(s) * (2.35f + .5f * float(j))), d,
+                                .25f, .25f));
     }
     stats.crossings = int(zebra.size());
     for (auto& r : roads) {
@@ -702,10 +734,9 @@ void World::markings() {
                 }
             }
         }
-        lines = intersect(unite(lines), pCycle);
-        perChunk(lines, [&](int k, const Polys& v) {
-            for (auto& q : v) ter.drape(q, cOver[size_t(k)], M_PLAIN, white, .012f);
-        });
+        lines = unite(lines);
+        drapeAll(intersect(lines, pCycle), cOver, M_PLAIN, white, .012f);
+        drapeAll(intersect(lines, pRide), cOver, M_PLAIN, white, .13f + .018f);
     }
     // iron covers in the carriageway, drains along the kerbs
     for (auto& r : roads) {
@@ -734,7 +765,8 @@ void World::markings() {
             for (int side = -1; side <= 1; side += 2) {
                 vec2 d;
                 float half;
-                const vec2 m = roadPoint(r, s, &d, nullptr, &half), n = perpL(d) * float(side), c = m + n * (half - .2f);
+                const vec2 m = roadPoint(r, s, &d, nullptr, &half), n = perpL(d) * float(side),
+                           c = m + n * (half - .2f);
                 if (length(c) > 1980 || !(occ.get(m + n * (half + .6f)) & OC_WALK)) continue;
                 put(rectRing(c, d, .3f, .16f), rim, .006f);
                 for (int k = -3; k <= 3; k++)

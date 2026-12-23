@@ -316,7 +316,8 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
             clad(q, u1, q.L, g.x, g.y, panels);
             recess(m, q, u0, u1, z0 + g.x, z0 + g.y, .13f, M_CURTAIN, glass, panels ? stone : white);
             const float bar = z0 + (g.x + g.y) / 2;  // a thin bar half way up the taller panes
-            if (g.y - g.x > 1.2f) q.slab(m, u0, u1, bar - .025f, bar + .025f, -.13f, -.08f, M_PLAIN, Color(172, 178, 174));
+            if (g.y - g.x > 1.2f)
+                q.slab(m, u0, u1, bar - .025f, bar + .025f, -.13f, -.08f, M_PLAIN, Color(172, 178, 174));
             z = g.y;
         }
         clad(q, 0, q.L, z, H, panels);
@@ -332,7 +333,8 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
     // horizontal sheets of dark metal
     auto sheets = [&](const Wall& q, float z, float t) {
         q.rect(m, 0, q.L, z, t, 0, M_METAL, metal);
-        for (float v = z + .45f; v < t - .1f; v += .45f) q.rect(m, 0, q.L, v, v + .025f, .004f, M_PLAIN, Color(44, 46, 48));
+        for (float v = z + .45f; v < t - .1f; v += .45f)
+            q.rect(m, 0, q.L, v, v + .025f, .004f, M_PLAIN, Color(44, 46, 48));
     };
     const Ring& r = b.fp;
     const float top = z0 + H + 1.15f;
@@ -392,13 +394,15 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
         m.box(p + EAST * .85f, EAST, .16f, .11f, z0 + H + .36f, z0 + H + .46f, M_PLAIN, Color(60, 62, 62), true, true);
     }
 
-    // ---- the entrance hall: steps, a wide opening, a white wall with three small windows, all under one thin white slab
+    // ---- the entrance hall: steps, a wide opening, a white wall with three small windows, all under one thin white
+    // slab
     const vec2 A(-49.6f, -92.1f), B(-40.4f, -65.4f), C(-47.7f, -64.8f), D(-53.7f, -84.7f), E(-50.1f, -92);
     const Wall q(A, B);
     const float floor = z0 + 1.7f, under = z0 + 4.55f, slab = .33f, in0 = .5f, in1 = 11.4f, deep = 2.4f;
     // the opening
     q.rect(m, in0, in1, floor, under, -deep, M_CURTAIN, Color(64, 74, 74, 110));
-    for (float u = in0 + 1.9f; u < in1 - .5f; u += 2.2f) q.slab(m, u - .05f, u + .05f, floor, under, -deep, -deep + .12f, M_METAL, metal);
+    for (float u = in0 + 1.9f; u < in1 - .5f; u += 2.2f)
+        q.slab(m, u - .05f, u + .05f, floor, under, -deep, -deep + .12f, M_METAL, metal);
     q.slab(m, in0, in1, floor + 2.3f, floor + 2.36f, -deep, -deep + .1f, M_METAL, metal);
     m.quad(q.P(in0, floor, 0), q.P(in1, floor, 0), q.P(in1, floor, -deep), q.P(in0, floor, -deep), {0, 1, 0}, M_GRANITE,
            stone, {0, 0}, {in1 - in0, deep});
@@ -413,7 +417,8 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
     railing(m, q.P(in0 - .1f, floor, .05f), q.P(in0 - .1f, z0 + .1f, 3.6f), .95f, Color(150, 154, 154));
     // the white wall and the glass above it
     std::vector<Open> holes;
-    for (float t : {.527f, .703f, .886f}) holes.push_back({t * q.L - .42f, t * q.L + .42f, z0 + 1.7f, z0 + 3.f, OK::Void, false, 0, 0});
+    for (float t : {.527f, .703f, .886f})
+        holes.push_back({t * q.L - .42f, t * q.L + .42f, z0 + 1.7f, z0 + 3.f, OK::Void, false, 0, 0});
     const Wall front = part(q, in1, q.L);
     for (auto& h : holes) h.u0 -= in1, h.u1 -= in1;
     front.rect(m, 0, front.L, lo - .8f, z0, 0, M_PLASTER, white.scale(.9f));
@@ -436,8 +441,8 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
                     triangulate(p, v, ix);
                     const uint32_t f = uint32_t(m.v.size());
                     for (vec2 a : v)
-                        m.vert(q.P(from + a.x * h + gap * float(k), z0 + 1.05f + a.y * h, .03f), q.N(), M_METAL, a.x, a.y,
-                               Color(92, 90, 86));
+                        m.vert(q.P(from + a.x * h + gap * float(k), z0 + 1.05f + a.y * h, .03f), q.N(), M_METAL, a.x,
+                               a.y, Color(92, 90, 86));
                     for (uint32_t i : ix) m.i.push_back(f + i);
                 }
         }
@@ -514,8 +519,8 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
                 for (float x : {.08f, .21f, .36f, .48f, .71f, .88f}) window(x * q.L, F + 1.f, 1.02f, 1.35f);
                 for (float x : {.075f, .49f, .73f}) window(x * q.L, .95f, x > .7f ? 1.35f : 1.05f, 1.3f);
                 for (float x : {.2f, .36f, .905f})
-                    at.push_back({x * q.L - (x > .8f ? .68f : .5f), x * q.L + (x > .8f ? .68f : .5f), z0 + .02f, z0 + 2.45f,
-                                  OK::Door, false, 0, 0});
+                    at.push_back({x * q.L - (x > .8f ? .68f : .5f), x * q.L + (x > .8f ? .68f : .5f), z0 + .02f,
+                                  z0 + 2.45f, OK::Door, false, 0, 0});
             } else if (west) {
                 window(3.5f, 4.15f, 1.f, 1.85f, true);
                 window(7.35f, 5.7f, .62f, .68f);
@@ -526,7 +531,8 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
             else
                 for (int f = 0; f < floors; f++) {
                     const int n = k ? std::max(1, int(q.L / 3.1f)) : 2;
-                    for (int j = 0; j < n; j++) window(q.L * (float(j) + .5f) / float(n), F * float(f) + 1.f, 1.f, 1.4f);
+                    for (int j = 0; j < n; j++)
+                        window(q.L * (float(j) + .5f) / float(n), F * float(f) + 1.f, 1.f, 1.4f);
                 }
             const bool niche = west && !k;
             std::vector<Open> cut = at;
@@ -547,8 +553,8 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
                 s.reveal = Color(206, 194, 176);
                 q.rect(m, 5.9f, 7.75f, z0 + 1.45f, z0 + 4.1f, -.62f, M_PLASTER, Color(198, 188, 172));
                 for (float x : {5.95f, 7.7f})
-                    m.quad(q.P(x, z0 + 1.5f, 0), q.P(x, z0 + 1.5f, -.62f), q.P(x, z0 + 3.9f, -.62f), q.P(x, z0 + 3.9f, 0),
-                           x < 6 ? q.D() : -q.D(), M_GRANITE, frame, {0, 0}, {.62f, 2.4f});
+                    m.quad(q.P(x, z0 + 1.5f, 0), q.P(x, z0 + 1.5f, -.62f), q.P(x, z0 + 3.9f, -.62f),
+                           q.P(x, z0 + 3.9f, 0), x < 6 ? q.D() : -q.D(), M_GRANITE, frame, {0, 0}, {.62f, 2.4f});
                 lunette(m, q, 6.825f, z0 + 3.18f, 1.08f, 1.08f, 0, .03f, M_GRANITE, frame, .875f);
                 q.slab(m, 5.75f, 7.9f, z0 + 1.32f, z0 + 1.5f, -.6f, .12f, M_GRANITE, frame);
                 q.slab(m, 6.05f, 7.6f, z0 + .62f, z0 + 1.24f, 0, .05f, M_GRANITE, frame);
@@ -565,7 +571,8 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
         for (size_t i = 0; i < 4; i++) {
             const Wall q(r[i], r[(i + 1) % 4]);
             if (k && dot(q.n, u) > .9f) continue;
-            m.tube(q.P(-over, top + .05f, over + .05f), q.P(q.L + over, top + .05f, over + .05f), .045f, .045f, 7, M_PLAIN, gutter);
+            m.tube(q.P(-over, top + .05f, over + .05f), q.P(q.L + over, top + .05f, over + .05f), .045f, .045f, 7,
+                   M_PLAIN, gutter);
             q.slab(m, 0, q.L, top - .02f, top + .12f, 0, .16f, M_GRANITE, frame);
             if (dot(q.n, v) > .9f)
                 for (float x : k ? std::vector<float>{q.L * .135f, q.L * .95f} : std::vector<float>{q.L - .5f})
@@ -593,10 +600,13 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
         if (s) m.quad(g, f, e, a, q.N(), M_RUBBLE, rough, {0, 0}, {3.5f, 2.6f});
         else m.quad(f, g, a, e, -q.N(), M_RUBBLE, rough, {0, 0}, {3.5f, 2.6f});
     }
-    m.quad(q.P(3.62f, ground + .53f, reach + .25f), q.P(3.62f, ground + .53f, reach - .03f), q.P(0, z0 + 2.77f, reach - .03f),
-           q.P(0, z0 + 2.77f, reach + .25f), {0, 1, 0}, M_GRANITE, frame, {0, 0}, {.28f, 4});
-    m.tube(q.P(3.72f, ground + .38f, reach - .06f), q.P(3.72f, ground + .38f, reach + .28f), .3f, .3f, 18, M_GRANITE, frame, true);
-    m.tube(q.P(3.95f, ground + .13f, reach - .04f), q.P(3.95f, ground + .13f, reach + .26f), .16f, .16f, 14, M_GRANITE, frame, true);
+    m.quad(q.P(3.62f, ground + .53f, reach + .25f), q.P(3.62f, ground + .53f, reach - .03f),
+           q.P(0, z0 + 2.77f, reach - .03f), q.P(0, z0 + 2.77f, reach + .25f), {0, 1, 0}, M_GRANITE, frame, {0, 0},
+           {.28f, 4});
+    m.tube(q.P(3.72f, ground + .38f, reach - .06f), q.P(3.72f, ground + .38f, reach + .28f), .3f, .3f, 18, M_GRANITE,
+           frame, true);
+    m.tube(q.P(3.95f, ground + .13f, reach - .04f), q.P(3.95f, ground + .13f, reach + .26f), .16f, .16f, 14, M_GRANITE,
+           frame, true);
 }
 
 }  // namespace vv

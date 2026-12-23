@@ -136,7 +136,8 @@ inline const char* const COMMON = R"GLSL(
         vec3 along = vec3(-gFace.z, 0., gFace.x) * 1.4;  // three spots along a wall: the cells of the map stay unseen
         float z = (k + .5) / 8.;
         vec4 v = (textureLod(uSeen, vec3(mapUV(q), z), 0.) + textureLod(uSeen, vec3(mapUV(q + along), z), 0.) +
-                  textureLod(uSeen, vec3(mapUV(q - along), z), 0.)) / 3.;
+                  textureLod(uSeen, vec3(mapUV(q - along), z), 0.)) /
+                 3.;
         v += vec4(.45, .5, .5, 1.) * .06 * sat(1. - v.a * 8.);  // next to nothing known: assume a street
         v.rgb /= max(v.a, .004);
         float side = sat(v.r + 1.5708 * dot((v.gb - .5) / 1.5, vec2(N.x, -N.z))), up = pow(sat(v.r), .38), u = sat(N.y);
@@ -187,6 +188,8 @@ inline const char* const COMMON = R"GLSL(
             if (trans > 0.) {  // leaves and grass glow when the sun is behind them
                 float back = pow(sat(dot(-V, uSun)), 3.);
                 S += alb * vec3(1.25, 1.3, .5) * L * trans * (max(-nl, 0.) * .6 + .3 * max(nl, 0.) + back * .9);
+                // and some of it wanders on from leaf to leaf into the shade of the crown
+                S += alb * vec3(1.1, 1.25, .4) * uSunCol * cloudShade(P) * step(1.05, trans) * ao * .085;
             }
             if (nl > 0.) {
                 vec3 H = normalize(V + uSun);
@@ -379,17 +382,27 @@ inline const char* const OBJ_FS = R"GLSL(
             gloss = b.a;
             ao = b.b;
             float hollow = 1. - t.a;
-            if (vM >= 4 && vM <= 7 || is(14, 21) || vM == 17) alb *= .7 + .6 * (n1 * .6 + n2 * .4);
+            if (vM >= 4 && vM <= 7 || is(14, 21) || vM == 17)
+                alb *= mix(1., .7 + .6 * (n1 * .6 + n2 * .4), vM == 4 ? .45 : 1.);
             if (vM == 5 || vM == 6) {  // dust, moss and grass live in the joints
                 float w = ss(.45, .75, hollow) * ss(.42, .66, n2 * .6 + n3 * .4);
                 alb = mix(alb, vec3(.085, .085, .04), w * .42);
                 alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
             }
+            if (vM == 12 && a8 < 200.) {  // plane trees shed their bark in flakes: cream under grey and brown
+                vec2 q = vec2(vUV.x * .55, vUV.y * .26) + vec2(P.x, P.z) * .11;
+                float a = textureLod(uNoise, q, 0.).r, c = textureLod(uNoise, q * 2.3 + .37, 0.).g;
+                vec3 k = mix(vec3(.5, .455, .345), vec3(.3, .265, .195), ss(.46, .49, a + (c - .5) * .3));
+                k = mix(k, vec3(.2, .172, .13), ss(.6, .63, c + (a - .5) * .4));
+                k = mix(k, vec3(.27, .27, .17), ss(.5, .7, n1) * .35);
+                alb = k * (.72 + 1.2 * lum(t.rgb));
+                gloss = .18;
+            }
             if (vM == 4) {  // asphalt: fine cracks, tones that change over some metres, bleached by the sun
                 vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
                 float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
                 alb *= 1. - .4 * ss(.010 + w * .1, .004, c) * ss(.52, .64, n1) * ss(45., 15., eye);
-                alb *= (1.72 - .34 * ss(.72, .9, n3)) * (.9 + .2 * n1) * vec3(1.03, 1., .95);
+                alb *= (1.68 - .16 * ss(.72, .9, n3)) * (.95 + .1 * n1) * vec3(1.03, 1., .95);
             }
             if (vM == 2 && a8 < 250.) {  // granite slabs of the square, laid along the town's grid with fine joints
                 vec2 q = vec2(dot(vUV, vec2(.957, -.29)), dot(vUV, vec2(-.29, -.957)));
@@ -613,7 +626,7 @@ inline const char* const OBJ_FS = R"GLSL(
         f0 = .05;
     }
     else if (vM == 43) {
-        vec2 q0 = vUV * vec2(2.6, 2.2) + .3 * sin(vUV.yx * 4.);
+        vec2 q0 = vUV * vec2(5.2, 3.4);
         vec2 g = floor(q0), e = abs(fract(q0) - .5);
         float q = h21(g + floor(rb * 37.)), far = sat(max(fw.x, fw.y) * 3. - .25), l = ss(.43, .47, max(e.x, e.y));
         vec3 k = q < .34   ? vec3(.05, .09, .24)
@@ -621,7 +634,7 @@ inline const char* const OBJ_FS = R"GLSL(
                  : q < .72 ? vec3(.26, .19, .06)
                            : vec3(.06, .16, .11);
         k = mix(k, vec3(.1, .11, .14), far);
-        alb = mix(k * .8, vec3(.03), l * (1. - far));
+        alb = mix(mix(k, vec3(.05, .055, .065), .72) * .8, vec3(.02), l * (1. - far));  // dark from outside by day
         gloss = .6;
         f0 = .05;
         emi = k * uNight * .3 * (1. - l);
@@ -634,7 +647,7 @@ inline const char* const OBJ_FS = R"GLSL(
         alpha = sat((alpha - .42) / max(fwidth(alpha), 1e-3) + .5);
         if (alpha < .1) discard;
         int tone = int(vC.b * 255. / 16. + .5);
-        if (tone < 9)  // clipped hedges in other colours, flowers
+        if (tone < 10)  // clipped hedges in other colours, flowers
             t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(.3, .6, .1))), .8) * (tone == 0   ? vec3(1.9, .42, .36)
                                                                           : tone == 1 ? vec3(1.75, 1.55, .32)
                                                                           : tone == 2 ? vec3(2.1, .95, .38)
@@ -643,17 +656,22 @@ inline const char* const OBJ_FS = R"GLSL(
                                                                           : tone == 5 ? vec3(5.2, .75, .18)
                                                                           : tone == 6 ? vec3(.7, .95, .42)
                                                                           : tone == 7 ? vec3(5.6, .22, .2)
-                                                                                      : vec3(2.3, .38, .34));
+                                                                          : tone == 8 ? vec3(2.3, .38, .34)
+                                                                                      : vec3(.86, .3, .36));
         alb = t.rgb * mix(vec3(1.16, 1.03, .8), vec3(.88, .98, .95), vC.g) * (.72 + .28 * vC.r);
         trans = 1.15;
-        vec3 q = textureLod(uNoise, vUV * .31 + vC.g * 7.3, 0.).rgb - .5;  // the leaves of a twig do not lie flat
-        N = normalize(N + q * vec3(2.4, 1.6, 2.4) * ss(90., 12., eye));
+        // the leaves of a twig do not lie flat: each patch the size of a leaf faces its own way
+        vec2 lq = vUV * 11. + vC.g * 31.;
+        float seen = ss(1.1, .35, max(fwidth(lq.x), fwidth(lq.y)));
+        lq += textureLod(uNoise, vUV * .9 + vC.g * 5., 0.).rg * 2.6;
+        vec3 q = vec3(h21(floor(lq)), h21(floor(lq) + 17.3), h21(floor(lq) + 41.9)) - .5;
+        N = normalize(N + q * vec3(1.5, 1.1, 1.5) * mix(.25, 1., seen) * ss(140., 20., eye));
         gloss = .3;
         f0 = .035;
 #ifdef INST
         alb *= mix(vec3(1.16, 1.02, .78), vec3(.86, .98, .92), vI.x) * (.86 + .28 * fract(vI.x * 13.7));
 #endif
-        ao = vC.r;
+        ao = .28 + .72 * vC.r;
     }
     else if (vM == 45) {
         vec2 g = abs(fract(vec2(vUV.x + vUV.y, vUV.x - vUV.y) / .09) - .5) * .09;

@@ -1,5 +1,7 @@
 #include "models.h"
 
+#include <functional>
+
 namespace vv {
 
 // ---- trees ----------------------------------------------------------------------------------------------------------
@@ -150,8 +152,8 @@ static const Plan& planOf(IT t) {
         lime{2.1f, .2f,  3.2f, 1.8f, 9.6f, 14, 7, 9, 960, .78f, -.2f, LF_LIME, Color(140, 128, 112),
              21,   .25f, -.1f, .35f},
         orange{1.35f, .08f, 1.45f, 1.3f, 3.8f, 9, 5, 6, 520, .44f, 0, LF_SHRUB, Color(128, 118, 104), 31, 0, 0, .2f},
-        ginkgo{2.f, .13f, 2.f, 1.9f, 9.8f, 24, 6, 11, 70, .46f, .35f, LF_GINKGO, Color(150, 140, 124),
-               41,  .62f, 0,   .8f},
+        avenue{4.2f, .38f, 5.4f, 4.2f, 12.6f, 0, 0, 0, 0, .86f, -.1f, LF_PLANE, Color(206, 200, 178, 90), 8, 0, 0, 0},
+        ginkgo{2.f, .13f, 2.f, 1.9f, 9.8f, 24, 6, 6, 40, .86f, .3f, LF_GINKGO, Color(150, 140, 124), 41, .62f, 0, .8f},
         olive{1.2f, .17f, 2.25f, 1.f, 4.6f, 12, 6, 7, 620, .62f, .1f, LF_OLIVE, Color(150, 136, 116), 13, 0, .1f, .9f},
         pine{8.4f, .27f, 3.2f, 8.2f, 16.6f, 18, 6, 6, 300, .95f, .35f, LF_PINE, Color(150, 104, 80),
              77,   .3f,  .1f,  1.2f},
@@ -165,6 +167,7 @@ static const Plan& planOf(IT t) {
         case I_LIME: return lime;
         case I_ORANGE: return orange;
         case I_GINKGO: return ginkgo;
+        case I_AVENUE: return avenue;
         case I_OLIVE: return olive;
         case I_PINE: return pine;
         case I_EUCALYPT: return gum;
@@ -172,6 +175,113 @@ static const Plan& planOf(IT t) {
         case I_SHRUB: return bush;
         default: return oak;
     }
+}
+// One smooth skin along a bent line.
+static void sweep(Mesh& m, const std::vector<vec3>& p, const std::vector<float>& r, int sides, Color c) {
+    vec3 s(1, 0, 0);
+    float run = 0;
+    uint32_t last = 0;
+    for (size_t i = 0; i < p.size(); i++) {
+        const vec3 t = normalize(p[std::min(i + 1, p.size() - 1)] - p[i ? i - 1 : 0]);
+        s = s - t * dot(s, t);
+        s = normalize(length(s) < .05f ? cross(t, {.3f, .1f, 1}) : s);
+        const vec3 o = cross(s, t);
+        if (i) run += length(p[i] - p[i - 1]);
+        const uint32_t k = uint32_t(m.v.size());
+        for (int j = 0; j <= sides; j++) {
+            const float w = 2 * PI * float(j) / float(sides);
+            const vec3 n = s * std::cos(w) + o * std::sin(w);
+            m.vert(p[i] + n * r[i], n, M_BARK, w * r[0], run, c);
+        }
+        if (i)
+            for (uint32_t j = 0; j < uint32_t(sides); j++) {
+                m.tri(last + j, last + j + 1, k + j + 1);
+                m.tri(last + j, k + j + 1, k + j);
+            }
+        last = k;
+    }
+}
+// The planes of the avenue: a mottled trunk, a few heavy limbs that wind outwards, leaves in clumps at their ends.
+static Mesh avenueTree(int lod) {
+    Mesh m;
+    const Plan& p = planOf(I_AVENUE);
+    Rng g(808);
+    const int S = lod == 0 ? 11 : lod == 1 ? 8 : 5;
+    const float leaf = p.leaf * (lod == 0 ? .74f : lod == 1 ? 1.f : 1.65f);
+    const int per = lod == 0 ? 44 : lod == 1 ? 24 : 7;
+    auto clump = [&](vec3 c, float R) {
+        for (int k = 0; k < per; k++) {
+            const float y = 1 - 2 * (float(k) + .5f) / float(per), a = float(k) * 2.39996f + g.range(-.3f, .3f),
+                        q = std::sqrt(1 - y * y), r = g.range(.4f, 1.f);
+            const vec3 d(q * std::cos(a), y, q * std::sin(a)), at = c + vec3(d.x * R, d.y * R * .74f, d.z * R) * r;
+            const vec3 axis = normalize(d * .7f + onSphere(g) * .7f + vec3(0, -.1f, 0));
+            vec3 side = normalize(cross(axis, onSphere(g))), face = normalize(cross(side, axis));
+            const vec3 away = normalize(d + vec3(0, .45f, 0));
+            if (dot(face, away) < 0) face = -face, side = -side;
+            const float open = clampv(.58f + .24f * r + .16f * y + .06f * (at.y - 8) / 4, .3f, 1.f),
+                        w = leaf * g.range(.4f, .56f), h = 2 * w;
+            const Color col(int(255 * open), int(g.range(80, 150)), 255, p.layer);
+            const vec3 n = normalize(away * .8f + face * .45f), o = at - axis * (h * .4f);
+            if (lod > 1) {
+                const uint32_t i = m.vert(o - side * w, n, M_LEAF, 0, 0, col);
+                m.vert(o + side * w, n, M_LEAF, 1, 0, col);
+                m.vert(o + axis * h + side * w, n, M_LEAF, 1, 1, col);
+                m.vert(o + axis * h - side * w, n, M_LEAF, 0, 1, col);
+                m.tri(i, i + 1, i + 2);
+                m.tri(i, i + 2, i + 3);
+                continue;
+            }
+            const vec3 mid = o + axis * h * .52f + face * h * .06f, end = o + axis * h * .95f - vec3(0, h * .1f, 0);
+            const uint32_t i = m.vert(o - side * w, n, M_LEAF, 0, 0, col);
+            m.vert(o + side * w, n, M_LEAF, 1, 0, col);
+            m.vert(mid - side * w, n, M_LEAF, 0, .52f, col);
+            m.vert(mid + side * w, n, M_LEAF, 1, .52f, col);
+            m.vert(end - side * w, normalize(n + axis * .4f), M_LEAF, 0, 1, col);
+            m.vert(end + side * w, normalize(n + axis * .4f), M_LEAF, 1, 1, col);
+            for (uint32_t q2 : {0u, 1u, 3u, 0u, 3u, 2u, 2u, 3u, 5u, 2u, 5u, 4u}) m.i.push_back(i + q2);
+        }
+    };
+    std::function<void(vec3, vec3, float, float, int)> limb = [&](vec3 s, vec3 d, float r, float len, int depth) {
+        const int n = depth == 0 ? (lod > 1 ? 4 : 8) : (lod > 1 ? 2 : 5), sides = std::max(3, S - 2 * depth);
+        std::vector<vec3> line{s - d * (r * .6f)};
+        std::vector<float> girth{r * 1.12f};
+        for (int i = 0; i < n; i++) {
+            const float t = float(i + 1) / float(n);
+            d = normalize(d + onSphere(g) * (depth ? .3f : .27f) + vec3(0, depth ? .1f : t > .6f ? .22f : -.02f, 0));
+            const vec3 e = s + d * (len / float(n));
+            const float r1 = r * (depth ? .78f : .875f);
+            line.push_back(e);
+            girth.push_back(r1);
+            if (depth < 2 && i + 1 < n && (depth ? i == n / 2 : (i >= 3 || lod > 1))) {
+                const vec3 side = normalize(cross(d, onSphere(g)));
+                limb(e, normalize(d * .5f + side * .85f + vec3(0, .35f, 0)), r1 * (depth ? .6f : .56f),
+                     len * g.range(.36f, .5f), depth + 1);
+            }
+            if (depth && i + 1 == n / 2 + 1 && lod < 2) clump(e, .85f);
+            s = e;
+            r = r1;
+        }
+        sweep(m, line, girth, sides, p.bark);
+        clump(s, depth ? 1.1f : 1.35f);
+    };
+    // trunk, wide at the foot and swollen where it forks
+    sweep(m,
+          {{0, -.5f, 0},
+           {.01f, 0, 0},
+           {.02f, .3f, 0},
+           {.03f, .8f, .02f},
+           {.08f, 1.9f, .04f},
+           {.04f, 3.1f, .09f},
+           {.09f, 4.1f, .06f},
+           {.12f, 4.75f, .04f}},
+          {.64f, .57f, .47f, .41f, .375f, .355f, .385f, .27f}, S + 3, p.bark);
+    for (int k = 0; k < 5; k++) {
+        const float a = float(k) * 2 * PI / 5 + g.range(-.3f, .3f), up = g.range(.55f, 1.05f);
+        limb(vec3(.1f, k < 2 ? 4.05f : 4.55f, .05f) + vec3(std::cos(a), 0, std::sin(a)) * .14f,
+             normalize(vec3(std::cos(a), up, std::sin(a))), g.range(.17f, .23f), g.range(5.2f, 6.6f), 0);
+    }
+    limb({.12f, 4.6f, .04f}, normalize(vec3(.1f, 1, -.1f)), .23f, 5.2f, 0);
+    return m;
 }
 float crownWidth(IT t) { return 2 * planOf(t).wide + planOf(t).leaf * .7f; }
 
@@ -257,6 +367,7 @@ static float spline(const std::vector<Rib>& r, float x, float Rib::* f) {
 }
 static Mesh car(const CarPlan& p, int lod) {
     Mesh m;
+    const bool grille = !lod && p.ribs.front().x < 4;  // not on a coach
     const Color body(255, 255, 255), glass(12, 15, 17), dark(22, 22, 24), black(14, 14, 15);
     const std::vector<Rib>& R = p.ribs;
     const int S = lod ? 15 : 46, V = 10;
@@ -370,7 +481,8 @@ static Mesh car(const CarPlan& p, int lod) {
     const float fx = x0, bx = x1;
     for (int s = -1; s <= 1; s += 2) {
         const float z = float(s), wf = half(fx - .14f);
-        patch(fx, p.lampY, p.lampY + .13f, z * wf * .56f, z * wf * .97f, M_SOLAR, Color(206, 212, 218));
+        patch(fx, p.lampY - .015f, p.lampY + .1f, z * wf * .5f, z * wf * .985f, M_PLAIN, Color(24, 24, 26));
+        patch(fx + .006f, p.lampY, p.lampY + .085f, z * wf * .55f, z * wf * .96f, M_SOLAR, Color(214, 219, 224));
         const float wb = half(bx + .1f);
         patch(bx, p.tailY, p.tailY + .2f, z * wb * .72f, z * wb * .99f, M_SOLAR, Color(120, 12, 12));
         if (lod) continue;
@@ -392,6 +504,11 @@ static Mesh car(const CarPlan& p, int lod) {
         patch(fx, .3f, .4f, z * wf * .55f, z * wf * .86f, M_PLAIN, black);
     }
     patch(fx, .33f, .5f, -.5f, .5f, M_PLAIN, black);
+    if (grille) {  // grille with a bright bar and a badge
+        patch(fx + .004f, p.lampY - .03f, p.lampY + .06f, -.4f, .4f, M_PLAIN, Color(18, 18, 20));
+        patch(fx + .009f, p.lampY + .01f, p.lampY + .022f, -.4f, .4f, M_SOLAR, Color(196, 200, 204));
+        patch(fx + .013f, p.lampY - .02f, p.lampY + .05f, -.045f, .045f, M_SOLAR, Color(206, 210, 214));
+    }
     patch(fx + .012f, .44f, .55f, -.26f, .26f, M_PLAIN, Color(236, 236, 232));
     patch(bx - .012f, .43f, .54f, -.26f, .26f, M_PLAIN, Color(236, 236, 232));
     return m;
@@ -521,6 +638,7 @@ Mesh propMesh(IT t, int lod) {
         case I_CYPRESS:
         case I_OLIVE:
         case I_SHRUB: return grow(planOf(t), lod);
+        case I_AVENUE: return avenueTree(lod);
         case I_VINE: {  // one 5 m length of trellis
             Rng g(21);
             for (float x : {-2.5f, 0.f}) bar(m, {x, -.3f, 0}, {x, 1.95f, 0}, .045f, Color(150, 140, 122), M_PLAIN, 4);

@@ -14,12 +14,6 @@ static float apron(const Building& b) {
     return b.landmark == LM_LIBRARY ? 5.5f : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL ? 1.6f : 4.f;
 }
 
-// Dark setts with a white lattice in front of the parish church, along the avenue.
-static Ring forecourt() {
-    return {{-3.3f, -123.4f}, {-10.6f, -154.2f}, {-13.9f, -166.5f}, {-6.5f, -169},
-            {-2.4f, -154.5f}, {.4f, -144},       {4.9f, -128.2f}};
-}
-
 void World::landCover() {
     const int N = GROUND_N;
     Raster<uint8_t> cls(N, 2.f, uint8_t(G_MEADOW));
@@ -208,7 +202,9 @@ void World::landCover() {
     addHard(pApron);
     mark(plaza, OC_PATH);
     mark(square, OC_PATH);
-    mark(forecourt(), OC_PATH);
+    mark(churchForecourt(), OC_PATH);
+    mark(churchRamp(), OC_PATH);
+    for (auto& r : churchLawns()) mark(r, OC_PATH | OC_BUILD);
     for (auto& b : buildings)
         if (b.landmark) mark(b.fp, OC_PATH, apron(b));
     for (int j = 0; j < N; j++)
@@ -469,12 +465,16 @@ void World::vegetation() {
     // trees seen on the aerial photo, one by one and as closed canopies
     for (auto& d : drawn) {
         const bool planes = d.f->is("species", "plane");
-        if (d.kind == "tree" && !d.f->is("species", "maple")) {
+        if (d.kind == "tree" && !d.f->is("species", "maple") && !d.f->is("species", "plum")) {
             const float w = d.f->num("crown", 6);
             if (occ.get(d.c) & OC_BUILD) continue;
             const float r = hash2(int(d.c.x * 10), int(d.c.y * 10), 8);
             IT t = I_OAK;
             if (d.f->is("species", "ginkgo")) t = I_GINKGO;
+            else if (d.f->is("species", "avenue")) t = I_AVENUE;
+            else if (d.f->is("species", "orange")) t = I_ORANGE;
+            else if (d.f->is("species", "olive")) t = I_OLIVE;
+            else if (d.f->is("species", "lime")) t = I_LIME;
             else if (planes) t = w < 4.6f ? I_ORANGE : w < 7 ? I_LIME : I_PLANE;  // small round ones line the avenue
             else if (w < 2.6f) t = I_SHRUB;
             else if (w < 4.4f) t = r < .5f ? I_ORANGE : r < .8f ? I_OLIVE : I_LIME;
@@ -500,6 +500,10 @@ void World::vegetation() {
                     if (inside(d.r, p) && clear(p, 1.5f, HARD) && g.chance(.86f))
                         plant(g.chance(.7f) ? I_ORANGE : I_OLIVE, p, g.range(.7f, 1.15f));
                 }
+        } else if (d.kind == "kerb") {  // granite edge of a verge
+            for (size_t i = 0; i + 1 < d.r.size(); i++)
+                stripWall(*this, cAlways[size_t(chunkOf(d.r[i]))], d.r[i], d.r[i + 1], .15f, .24f, M_GRANITE,
+                          Color(214, 211, 203), .3f, true);
         } else if (d.kind == "hedge") {
             const float h = d.f->num("height", 1.4f) / 1.4f;
             for (size_t i = 0; i + 1 < d.r.size(); i++) {
@@ -585,9 +589,9 @@ void World::props() {
                 }
         }
     // the square: lamp posts with two discs of light along the avenue; the one north of it: round the plane trees
-    static const vec2 posts[] = {{13.3f, -21.8f}, {6.7f, -43.6f}, {.9f, -62.4f}, {-4.4f, -79.4f}, {-9.9f, -97.5f},
-                                 {-13.2f, 27},    {-8.2f, 44},    {-3.2f, 60},   {12.5f, 20},     {16, 38},
-                                 {20, 57}};
+    static const vec2 posts[] = {{13.3f, -21.8f}, {6.7f, -43.6f}, {.9f, -62.4f}, {-4.4f, -79.4f},
+                                 {-9.9f, -97.5f}, {-13.2f, 27},   {-8.2f, 44},   {-3.2f, 60},
+                                 {12.5f, 20},     {16, 38},       {20, 57}};
     for (vec2 p : posts) lamp(p, normalize(vec2(.29f, .957f)), I_LAMP2);
     for (int k : {0, 2, 3, 5, 7, 8}) add(I_LITTER, posts[k] + vec2(-.5f, 1.3f), 1, .4f * float(k), 0, 0, 0, .02f);
     for (int k = 0; k < 6; k++) {
@@ -700,7 +704,9 @@ void World::props() {
             const vec2 f = roadPoint(roads[size_t(k)], s, &d, nullptr, &half);
             float side = cross(d, n.p - f) > 0 ? 1.f : -1.f;
             vec2 q = f + perpL(d) * (side * (half + 1.5f));
-            if (!(occ.get(q) & OC_BUILD)) add(I_BUSSTOP, q, 1, std::atan2(-perpL(d).y * side, -perpL(d).x * side));
+            bool clear = true;
+            for (float a : {-2.f, 0.f, 2.f}) clear &= !(occ.get(q + d * a + perpL(d) * (side * .9f)) & OC_BUILD);
+            if (clear) add(I_BUSSTOP, q, 1, std::atan2(-perpL(d).y * side, -perpL(d).x * side));
         } else if (n.tags.is("highway", "crossing") || n.tags.is("highway", "give_way") ||
                    n.tags.is("highway", "stop")) {
             float s;
@@ -1050,8 +1056,12 @@ void World::sports() {
         drapeAll(intersect(lines, circle), cSurf, lm, lc, .02f);
     };
     const Paths p1 = subtract({toPath(plaza)}, road), p2 = subtract({toPath(square)}, unite(road, p1)),
-                p3 = subtract({toPath(forecourt())}, road);
+                p3 = subtract({toPath(churchForecourt())}, road);
     pavePlaza(p1);
+    for (auto& d : ter.decks)  // whatever nothing else covers near the edge of a terrace
+        drapeAll(subtract(intersect({toPath(d.r)}, {toPath(rectRing({-4, -147}, {.2311f, .9729f}, 40, 9))}),
+                          unite(unite(p3, road), aprons)),
+                 cSurf, M_CALCADA, Color(214, 208, 196));
     lattice(p2, {-8, 24}, 6.2f, .17f, true, true, M_CALCADA, Color(216, 212, 204), M_PAVER, Color(158, 150, 139));
     lattice(p3, {-6, -150}, 2.6f, .13f, true, false, M_SETT, Color(142, 140, 138), M_PAVER, Color(240, 238, 232));
     drapeAll(intersect(subtract(subtract(unite(aprons), road), unite(unite(p1, p2), p3)), circle), cSurf, M_CALCADA,
@@ -1207,7 +1217,8 @@ void World::finishGround() {
         for (int i = 0; i < M; i++) {
             bool any = false;
             for (int a = std::max(0, j - 1); a <= std::min(M - 1, j + 1); a++)
-                for (int b = std::max(0, i - 1); b <= std::min(M - 1, i + 1); b++) any |= has[size_t(a) * M + size_t(b)];
+                for (int b = std::max(0, i - 1); b <= std::min(M - 1, i + 1); b++)
+                    any |= has[size_t(a) * M + size_t(b)];
             if (any) work.push_back({i * B, j * B});
         }
     auto each = [&](auto f) {

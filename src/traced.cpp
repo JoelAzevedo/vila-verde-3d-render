@@ -27,6 +27,14 @@ void World::drawnAreas() {
             d.c = centroid(d.r);
         } else d.c = d.r[d.r.size() / 2];
         if (d.kind == "traced") tracedZone.push_back(toPath(d.r));
+        if (d.kind == "node") {  // a map point hidden under trees, put where street pictures show it
+            auto n = osm.nodes.find(std::atoll(f.get("id").c_str()));
+            if (n != osm.nodes.end()) {
+                n->second.p = d.r[0];
+                n->second.lon = f.rings[0][0].first;
+                n->second.lat = f.rings[0][0].second;
+            }
+        }
         drawn.push_back(std::move(d));
     }
     // mapped things that are drawn better here
@@ -132,11 +140,11 @@ void World::drawnBuildings() {
             b.wallSet = true;
         }
         if (const std::string& front = f.get("front"); !front.empty()) {  // seen from the street
-            static const std::map<std::string, Skin> SKIN = {{"plaster", Skin::Plaster},   {"granite", Skin::Granite},
-                                                             {"azulejo", Skin::Azulejo},   {"gtile", Skin::Tiles},
-                                                             {"brick", Skin::Brick},       {"bands", Skin::Bands},
-                                                             {"mosaic", Skin::Mosaic},     {"panels", Skin::Panels},
-                                                             {"concrete", Skin::Concrete}, {"metal", Skin::Metal}};
+            static const std::map<std::string, Skin> SKIN = {
+                {"plaster", Skin::Plaster}, {"granite", Skin::Granite}, {"azulejo", Skin::Azulejo},
+                {"gtile", Skin::Tiles},     {"brick", Skin::Brick},     {"bands", Skin::Bands},
+                {"mosaic", Skin::Mosaic},   {"panels", Skin::Panels},   {"concrete", Skin::Concrete},
+                {"metal", Skin::Metal},     {"wood", Skin::Wood}};
             static const std::map<std::string, Balcony> BALCONY = {{"iron", Balcony::Iron},
                                                                    {"slab", Balcony::Slab},
                                                                    {"box", Balcony::Box},

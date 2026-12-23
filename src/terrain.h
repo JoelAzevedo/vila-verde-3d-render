@@ -24,6 +24,12 @@ struct Terrain {
     std::vector<float> h;
     std::vector<vec3> nrm;
     float lo = 0, hi = 0;
+    struct Deck {  // level ground held by walls, higher than the grid below it
+        Ring r;
+        vec2 c;
+        float rad, z;
+    };
+    std::vector<Deck> decks;
     float& H(int i, int j) { return h[size_t(j) * N + size_t(i)]; }
     float H(int i, int j) const { return h[size_t(j) * N + size_t(i)]; }
     vec2 pos(int i, int j) const { return {i * CELL - HALF, j * CELL - HALF}; }
@@ -37,6 +43,7 @@ struct Terrain {
     void split(vec2 a, vec2 b, vec2 c, const Emit& emit) const;   // cut a triangle along the grid facets
     void splitLine(vec2 a, vec2 b, std::vector<float>& t) const;  // parameters where a segment crosses facets
     void drape(const Poly& p, Mesh& m, Mat mat, Color c, float lift = 0) const;          // lay a polygon on the ground
+    void drapeGrid(const Poly& p, Mesh& m, Mat mat, Color c, float lift) const;          // the same without the decks
     void drapeEdge(const Ring& r, Mesh& m, Mat mat, Color c, float z0, float z1) const;  // vertical faces around it
 };
 

@@ -655,6 +655,7 @@ static Facing facing(Skin s, Color c) {
                     mix(Color(int(c.r * 1.16f), int(c.g * 1.2f), int(c.b * 1.24f)), Color(178, 160, 148), .3f)};
         case Skin::Concrete: return {M_CONCRETE, c};
         case Skin::Metal: return {M_METAL, c};
+        case Skin::Wood: return {M_WOOD, c};
         default: return {M_PLASTER, c};
     }
 }

@@ -125,7 +125,7 @@ enum : uint16_t {
     BF_GLASS = 4096   // glazed fronts
 };
 // What a wall is faced with, and the kinds of balcony.
-enum class Skin : uint8_t { Plaster, Granite, Azulejo, Tiles, Brick, Bands, Mosaic, Panels, Concrete, Metal };
+enum class Skin : uint8_t { Plaster, Granite, Azulejo, Tiles, Brick, Bands, Mosaic, Panels, Concrete, Metal, Wood };
 enum class Balcony : uint8_t { None, Iron, Slab, Box, Round, Glass };
 struct Building {
     Ring fp;
@@ -201,6 +201,7 @@ enum IT : int {
     I_LIME,    // limes, maples: dense, egg-shaped
     I_ORANGE,  // small round street trees
     I_GINKGO,
+    I_AVENUE,  // old plane tree of the avenue
     I_SHRUB,
     I_TREES,
     I_VINE = I_TREES,
@@ -374,6 +375,7 @@ public:
     Poly town;
     Ring plaza, square;
     std::vector<float> avenue;  // heights of the avenue beside the plaza, every 5 m
+    float terrace = 0;          // height of the ground round the parish church
     std::vector<Chunk> chunks;
     std::vector<TerrainVertex> tv;
     std::vector<uint32_t> ti;
@@ -408,7 +410,8 @@ public:
 
     std::vector<Mesh> cSurf, cOver, cAlways, cFar, cWater;
     std::array<std::vector<Inst>, I_COUNT> cInst;
-    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard, pApron, pLawn;
+    Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBuild, pDrive, pYard, pApron, pLawn,
+        pRide;
 
 private:
     void parseAreas();
@@ -418,6 +421,7 @@ private:
     void parseStreams();
     void shapeTerrain();
     void raisePlaza();                    // square.cpp
+    void raiseTerrace();                  // parish.cpp
     void pavePlaza(const Paths& ground);  // square.cpp
     Terrain deck() const;
     void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;

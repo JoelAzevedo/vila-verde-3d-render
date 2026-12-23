@@ -677,7 +677,7 @@ def spray(kind):
             "pine": (10, 0.36, 0.85, 2, 0.26, 1.0, 0.0), "eucalypt": (9, 0.46, 0.95, 7, 0.19, 0.34, 0.65),
             "olive": (13, 0.44, 0.95, 12, 0.095, 0.3, 0.0), "cypress": (16, 0.36, 0.6, 3, 0.26, 0.7, 0.0),
             "vine": (7, 0.4, 1.1, 3, 0.21, 1.0, 0.2), "shrub": (11, 0.44, 0.95, 3, 0.19, 1.0, 0.0),
-            "lime": (9, 0.46, 1.1, 6, 0.105, 0.95, 0.3), "ginkgo": (11, 0.4, 1.15, 7, 0.085, 1.0, 0.1)}[kind]
+            "lime": (8, 0.5, 1.15, 5, 0.1, 0.95, 0.3), "ginkgo": (10, 0.44, 1.2, 6, 0.085, 1.0, 0.1)}[kind]
     shoots, length, off, leaves, size, wide, droop = plan
     if kind in ("oak", "pine", "cypress", "shrub"):
         name = {"cypress": "pine", "shrub": "ash"}.get(kind, kind)
@@ -700,14 +700,14 @@ def spray(kind):
         c, a, foot = cut[rng.integers(len(cut))]
         turn = (down - ang + np.pi) % (2 * np.pi) - np.pi  # hanging leaves turn towards the ground
         ang = ang + turn * droop * rng.uniform(0.6, 1.0)
-        tone = shade * rng.uniform(0.82, 1.18)
+        tone = shade * rng.choice([0.62, 0.8, 1.0, 1.0, 1.22, 1.42]) * rng.uniform(0.92, 1.08)  # leaves face every way
         hue = np.array([1.35, 1.1, 0.75], np.float32) if rng.random() < 0.08 else np.array([rng.uniform(0.92, 1.1), 1, 1], np.float32)
         s.put(c * hue, a, (p[0] * n, p[1] * n), size * n * k * rng.uniform(0.75, 1.15), ang, tone,
               wide * rng.uniform(0.6, 1.0), anchor=foot)
 
     stem_at = lambda t: (0.5 + 0.05 * np.sin(t * 3.1), 0.99 - 0.76 * t)
     for depth in (0, 1):  # shoots pointing away from the viewer first, darker
-        shade = 0.62 if depth == 0 else 1.0
+        shade = 0.45 if depth == 0 else 1.0
         for k in range(shoots):
             t = (k + (0.5 if depth else 0.0)) / shoots * 0.92 + 0.05
             sd = 1 if (k + depth) % 2 else -1

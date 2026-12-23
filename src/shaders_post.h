@@ -41,7 +41,7 @@ inline const char* const CORNERS_FS = R"GLSL(
     uniform sampler2D uAuxG;
     uniform sampler2DArrayShadow uShadow;
     uniform mat4 uShM[4];
-    uniform vec4 uAo;  // radius in metres, slices, steps, sunbeam steps
+    uniform vec4 uAo;      // radius in metres, slices, steps, sunbeam steps
     uniform float uTexel;  // height of a pixel as a share of the picture
     layout(location = 0) out vec4 oC;
     float sunAt(vec3 P) {

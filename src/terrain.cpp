@@ -177,6 +177,27 @@ void Terrain::splitLine(vec2 a, vec2 b, std::vector<float>& t) const {
     t.push_back(1);
 }
 void Terrain::drape(const Poly& p, Mesh& m, Mat mat, Color c, float lift) const {
+    vec2 lo, hi;
+    if (!decks.empty()) bounds(p.outer, lo, hi);
+    for (auto& d : decks) {
+        if (lo.x > d.c.x + d.rad || hi.x < d.c.x - d.rad || lo.y > d.c.y + d.rad || hi.y < d.c.y - d.rad) continue;
+        const Paths all = toPaths(p), ring{toPath(d.r)};
+        const Polys on = toPolys(intersect(all, ring));
+        if (on.empty()) continue;
+        for (auto& q : on) {
+            Ring v;
+            std::vector<uint32_t> ix;
+            triangulate(q, v, ix);
+            const uint32_t f = uint32_t(m.v.size());
+            for (vec2 a : v) m.vert(toWorld(a, d.z + lift), {0, 1, 0}, mat, a.x, a.y, c);
+            for (uint32_t k : ix) m.i.push_back(f + k);
+        }
+        for (auto& q : toPolys(subtract(all, ring))) drapeGrid(q, m, mat, c, lift);
+        return;
+    }
+    drapeGrid(p, m, mat, c, lift);
+}
+void Terrain::drapeGrid(const Poly& p, Mesh& m, Mat mat, Color c, float lift) const {
     std::unordered_map<uint64_t, uint32_t> seen;
     std::vector<uint32_t> idx;
     Ring v;
