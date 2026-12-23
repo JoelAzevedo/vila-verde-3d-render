@@ -1060,7 +1060,8 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     const bool first = offline && post.blended == 0;  // a new offline picture: everything at once, then only blending
     if (!offline || first) {
         bindTex(0, GL_TEXTURE_2D, 0);
-        sky.update(sun.dir, e.clouds, night, time, offline);
+        sky.update(sun.dir, e.clouds, night, time, offline || anew);
+        anew = false;
     }
     light.dir = sun.dir;
     light.colour = sky.air.sun;

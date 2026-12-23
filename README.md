@@ -29,7 +29,7 @@ Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mu
 | | Ficheiro | Como se abre |
 |---|---|---|
 | **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 23 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 17 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge, no Firefox e no Safari, mesmo sem internet. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 17 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -92,9 +92,9 @@ cmake --build build -j
 No Ubuntu ou no Debian, instale primeiro as ferramentas com `sudo apt install build-essential cmake libglfw3-dev`. No
 macOS, use `xcode-select --install` e `brew install cmake`.
 
-Foi compilado e executado em Linux com o GCC e no navegador com o Clang, incluindo o Chrome em Windows. O `.exe` para
-descarregar é compilado em Linux com o MinGW e foi testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi
-experimentado.
+O programa foi compilado e executado em Linux com o GCC. A versão para o navegador, compilada com o Clang, foi testada no
+Chrome em Windows e no Chromium e no Firefox em Linux. O `.exe` para descarregar é compilado em Linux com o MinGW e foi
+testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi experimentado.
 
 ### Controlos
 
@@ -235,7 +235,7 @@ distances.
 | | File | How to open it |
 |---|---|---|
 | **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 23 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 17 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge, Firefox and Safari, even without an internet connection. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 17 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
@@ -296,8 +296,9 @@ cmake --build build -j
 On Ubuntu or Debian, install the tools first with `sudo apt install build-essential cmake libglfw3-dev`. On macOS, use
 `xcode-select --install` and `brew install cmake`.
 
-It has been built and run on Linux with GCC and in a browser with Clang, including Chrome on Windows. The `.exe` to download
-is built on Linux with MinGW and was tested with Wine, not on a Windows PC yet. It has not been tried on macOS.
+The program has been built and run on Linux with GCC. The browser version, built with Clang, was tested in Chrome on Windows
+and in Chromium and Firefox on Linux. The `.exe` to download is built on Linux with MinGW and was tested with Wine, not on a
+Windows PC yet. It has not been tried on macOS.
 
 ### Controls
 

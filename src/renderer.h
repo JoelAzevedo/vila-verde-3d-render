@@ -84,15 +84,19 @@ public:
     int finishPrograms(std::string& err);  // 1 while some still compile, 0 when all are ready, -1 on an error
     bool textureStep();                    // makes one texture per call, true while there is more to do
     void upload(World& w);                 // moves the generated town to the GPU and frees the CPU copies
+    float sharp = 1;                       // share of the resolution of the window that is drawn, less on slow machines
     // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
-    float sharp = 1;  // share of the resolution of the window that is drawn, less on slow machines
     void draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt, bool offline);
     void flushUi(int W, int H);
-    void restart() { post.forget(); }
+    void restart() {  // the next picture has nothing in common with the last one
+        post.forget();
+        anew = true;
+    }
     mat4 viewProj;
     SunInfo sun;
 
 private:
+    bool anew = false;  // the whole sky is due in one frame, instead of row by row
     Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
         pImpP;
     std::vector<Program*> waiting;

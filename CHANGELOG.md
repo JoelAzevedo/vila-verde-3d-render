@@ -11,6 +11,24 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 1.0.1
+
+2026-12-23 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.1/vila-verde-1.0.1-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.1/vila-verde-1.0.1-windows.exe)
+
+**Português**
+
+- Ao passar do dia para a noite com `N`, ou ao saltar na hora, as nuvens mudam logo com o resto. Antes ficavam claras
+  durante um momento.
+- No programa para Windows, os painéis e os textos crescem com a janela.
+
+**English**
+
+- When `N` switches between day and night, or the hour jumps, the clouds change at once with everything else. Before, they
+  stayed bright for a moment.
+- In the Windows program, panels and text grow with the window.
+
 ## 1.0.0
 
 2026-12-23 ·

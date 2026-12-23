@@ -1,11 +1,12 @@
 #!/bin/bash
 # Makes the two downloads of the version written in VERSION and puts them on GitHub under that number.
 #
-#   tools/release.sh           build, test, push both files to the branch "downloads" and tag the code of this version
+#   tools/release.sh           build, test and push both files to the branch "downloads"
 #   tools/release.sh --build   only build and test; the files stay in dist/
 #
 # The branch "downloads" has a history of its own, apart from the code. It holds one folder for each version and the folder
-# "latest" with the newest one, so the links to the newest version never change.
+# "latest" with the newest one, so the links to the newest version never change. Each commit there names the commit of main
+# that the files were built from.
 #
 # Before a new version: raise the number in VERSION, describe it in CHANGELOG.md with its two links, commit and push.
 # Runs on Ubuntu, also inside Windows (WSL), and needs:
@@ -92,7 +93,6 @@ END
 COMMIT=$(git commit-tree "$(git write-tree)" ${EARLIER:+-p "$EARLIER"} -m "Version $V, built from $(git rev-parse --short HEAD)")
 unset GIT_INDEX_FILE
 git push -q origin "$COMMIT:refs/heads/downloads"
-git tag "v$V" && git push -q origin "v$V" || echo "The tag v$V could not be put on GitHub. The downloads are there."
 echo "Version $V is on GitHub:"
 echo "  $LINKS/$V/$BROWSER"
 echo "  $LINKS/$V/$WINDOWS"

@@ -544,6 +544,7 @@ struct App {
     }
     int texCount = 0;
     double readyAt = 0;
+    float drawnHours = 0;
     std::vector<std::pair<std::string, double>> spent;  // seconds that each stage of the start took
     bool loadStep() {
         const std::string was = stage;
@@ -609,8 +610,8 @@ struct App {
 #ifndef __EMSCRIPTEN__
             glfwGetWindowContentScale(win, &sx, &sy);  // the size of text that was chosen in the system settings
 #endif
-            ui = clampv(std::max(sx, ww > 0 ? float(fbW) / float(ww) : 1.f), 1.f, 3.f);
-            if (ui < 1.01f && fbH > 1700) ui = 1.6f;
+            const float dots = ww > 0 ? float(fbW) / float(ww) : 1.f;
+            ui = clampv(std::max({sx, dots, float(fbH) / 1000}), 1.f, 3.f);
         }
         if (!ready) {
             loading();
@@ -628,6 +629,9 @@ struct App {
         }
         move(dt);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        const float jump = std::fabs(env.hours - drawnHours);
+        if (std::min(jump, 24 - jump) > .9f) r.restart();  // nothing of the old light may linger in the new picture
+        drawnHours = env.hours;
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
         if (stats) {
