@@ -81,6 +81,7 @@ void Post::light(const View& v, const PostSettings& s, const Sunlight& sun, GLui
     pCorners.set("uShadow", 3);
     glUniformMatrix4fv(pCorners.loc("uShM"), 4, GL_FALSE, shM[0].m);
     pCorners.set("uAo", vec4{1.7f, float(s.aoSlices), float(s.aoSteps), float(s.beams)});
+    pCorners.set("uTexel", 1.f / float(scene.h));
     pass(pCorners, corners);
     bindTex(0, GL_TEXTURE_2D, corners.tex[0]);
     pSoften.use();

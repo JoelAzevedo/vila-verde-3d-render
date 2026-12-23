@@ -1,5 +1,6 @@
 // Vila Verde at 1:1 - window, input, camera, on-screen information and offscreen screenshots.
 #include "renderer.h"
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -532,7 +533,18 @@ struct App {
         r.flushUi(fbW, fbH);
     }
     int texCount = 0;
-    bool loadStep() {  // one unit of work; true when everything is ready
+    double readyAt = 0;
+    std::vector<std::pair<std::string, double>> spent;  // seconds that each stage of the start took
+    bool loadStep() {
+        const std::string was = stage;
+        const double from = glfwGetTime();
+        const bool done = loadPart();
+        auto at = std::find_if(spent.begin(), spent.end(), [&](auto& s) { return s.first == was; });
+        if (at == spent.end()) spent.push_back({was, 0}), at = spent.end() - 1;
+        at->second += glfwGetTime() - from;
+        return done;
+    }
+    bool loadPart() {  // one unit of work; true when everything is ready
         if (ready || failed) return true;
         if (r.startPrograms()) return false;
         if (step == 0 && steps.empty()) {
@@ -562,6 +574,7 @@ struct App {
         }
         r.upload(world);
         ready = true;
+        readyAt = glfwGetTime();
         cam = placeCam(1);
         logf(
             "%d buildings with a mapped outline, %d placed by eye or estimated, %.0f km of streets, %d trees, %zu triangles before close-up detail\n",
@@ -608,6 +621,17 @@ struct App {
             std::snprintf(t, sizeof t, "%.0f pictures a second, %d x %d, %.1f million triangles", double(fps), fbW, fbH,
                           double(r.trisDrawn) * 1e-6);
             r.ui.text((float(fbW) - r.text.width(t, 13 * ui)) / 2, 26 * ui, 13 * ui, t, Color(255, 255, 255), .35f);
+            std::string l = "Start:";
+            double sum = 0;
+            for (auto& [n, s] : spent) {
+                sum += s;
+                if (s < .4) continue;
+                std::snprintf(t, sizeof t, " %s %.1f s,", n.c_str(), s);
+                l += t;
+            }
+            std::snprintf(t, sizeof t, " in all %.1f s, shown after %.1f s", sum, readyAt);
+            l += t;
+            r.ui.text((float(fbW) - r.text.width(l, 11 * ui)) / 2, 44 * ui, 11 * ui, l, Color(255, 255, 255), .35f);
         }
         r.flushUi(fbW, fbH);
     }

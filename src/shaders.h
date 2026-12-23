@@ -133,18 +133,24 @@ inline const char* const COMMON = R"GLSL(
     float openness(vec3 P, vec3 N) {  // share of the sky light that reaches a surface with this normal
         vec3 q = P + gFace * 3.;
         float h = max(overGround(q) - .5, 0.), k = 7. * pow(min(h / 33.5, 1.), .5263);
-        vec4 v = textureLod(uSeen, vec3(mapUV(q), (k + .5) / 8.), 0.);
+        vec3 along = vec3(-gFace.z, 0., gFace.x) * 1.4;  // three spots along a wall: the cells of the map stay unseen
+        float z = (k + .5) / 8.;
+        vec4 v = (textureLod(uSeen, vec3(mapUV(q), z), 0.) + textureLod(uSeen, vec3(mapUV(q + along), z), 0.) +
+                  textureLod(uSeen, vec3(mapUV(q - along), z), 0.)) / 3.;
         v += vec4(.45, .5, .5, 1.) * .06 * sat(1. - v.a * 8.);  // next to nothing known: assume a street
         v.rgb /= max(v.a, .004);
         float side = sat(v.r + 1.5708 * dot((v.gb - .5) / 1.5, vec2(N.x, -N.z))), up = pow(sat(v.r), .38), u = sat(N.y);
         return mix(mix(side, up, u * u), 1., ss(20., 60., h));
     }
     vec3 bounced(vec3 P, vec3 N) {
-        vec3 q = P + N * vec3(5., 0., 5.);
+        vec3 q = P + N * vec3(6., 0., 6.), along = vec3(-gFace.z, 0., gFace.x);
         float h = max(overGround(P), 0.);
-        float l = .6 + log2(1. + h * .35);
-        vec4 b = textureLod(uBounce, mapUV(q), l);
-        b += textureLod(uBounce, mapUV(q), l + 2.5) * sat(1. - b.a * 2.5);  // between houses: ask farther around
+        float l = 1.3 + log2(1. + h * .35);
+        // spread along the wall, so that the cells of the map do not show on it
+        vec4 b = (textureLod(uBounce, mapUV(q + along * 3.6), l) + textureLod(uBounce, mapUV(q + along * 1.2), l) +
+                  textureLod(uBounce, mapUV(q - along * 1.2), l) + textureLod(uBounce, mapUV(q - along * 3.6), l)) *
+                 .25;
+        b += textureLod(uBounce, mapUV(q), l + 2.) * sat(1. - b.a * 2.5);  // between houses: ask farther around
         return b.rgb / max(b.a, .004) * (.5 - .5 * N.y);
     }
     vec3 ambient(vec3 P, vec3 N, float open) {
@@ -376,15 +382,25 @@ inline const char* const OBJ_FS = R"GLSL(
             if (vM >= 4 && vM <= 7 || is(14, 21) || vM == 17) alb *= .7 + .6 * (n1 * .6 + n2 * .4);
             if (vM == 5 || vM == 6) {  // dust, moss and grass live in the joints
                 float w = ss(.45, .75, hollow) * ss(.42, .66, n2 * .6 + n3 * .4);
-                alb = mix(alb, vec3(.075, .1, .032), w * .75);
+                alb = mix(alb, vec3(.085, .085, .04), w * .42);
                 alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
             }
-            if (vM == 4) {  // asphalt: cracks, mended patches, oil
+            if (vM == 4) {  // asphalt: fine cracks, tones that change over some metres, bleached by the sun
                 vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
                 float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
-                alb *= 1. - .55 * ss(.012 + w * .1, .004, c) * ss(.5, .62, n1) * ss(60., 20., eye);
-                alb *= mix(1., .72, step(.76, h21(floor(vUV / 3.7) + 5.)) * step(.55, n1));
-                alb *= 1.42 - .42 * ss(.72, .86, n3);  // years of sun have bleached it
+                alb *= 1. - .4 * ss(.010 + w * .1, .004, c) * ss(.52, .64, n1) * ss(45., 15., eye);
+                alb *= (1.72 - .34 * ss(.72, .9, n3)) * (.9 + .2 * n1) * vec3(1.03, 1., .95);
+            }
+            if (vM == 2 && a8 < 250.) {  // granite slabs of the square, laid along the town's grid with fine joints
+                vec2 q = vec2(dot(vUV, vec2(.957, -.29)), dot(vUV, vec2(-.29, -.957)));
+                float row = floor(q.y / .62);
+                q.x += h21(vec2(row, 7.)) * 1.24;
+                vec2 id = vec2(floor(q.x / 1.24), row), f = vec2(fract(q.x / 1.24) * 1.24, q.y - row * .62),
+                     e = min(f, vec2(1.24, .62) - f);
+                float w = max(max(fw.x, fw.y), .002), j = 1. - ss(.002, .007 + w * .8, min(e.x, e.y));
+                alb *= (.94 + .11 * h21(id)) * (1. - .5 * j * min(1., .011 / w));
+                alb *= mix(vec3(1), vec3(.86, .84, .79), ss(.5, .78, n2 * .55 + n3 * .45) * .8);  // rain and feet
+                gloss = max(gloss, .28 + .1 * h21(id + 3.));
             }
             if (vM == 3) {  // clay tiles: no two alike, lichen on the old ones
                 vec2 cell = floor(uv * vec2(13., 8.));
@@ -392,13 +408,13 @@ inline const char* const OBJ_FS = R"GLSL(
                 alb *= mix(1., .72 + .56 * r, ss(90., 30., eye));
                 alb = mix(alb, vec3(.17, .155, .12) * (.6 + t.r * 1.5), old * (.28 + .3 * n2));
             }
-            if (upright && (vM < 4 || is(10, 13) || vM == 22)) {  // rain and splashes on walls
+            if (upright && (vM < 4 || is(10, 13) || is(22, 24))) {  // rain and splashes on walls
                 float h = overGround(P + gFace * .8), y = vUV.y;
                 float run = textureLod(uNoise, vec2(vUV.x * .31, y * .017), 0.).g * .6 +
                             textureLod(uNoise, vec2(vUV.x * .87 + .4, y * .031), 0.).r * .4;
                 float streak = ss(.5, .74, run) * (.45 + .55 * n1), foot = ss(1.15, .0, h + (n3 - .5) * 1.1);
-                alb *= mix(vec3(1), vec3(.8, .78, .73), streak * .6);
-                alb *= mix(vec3(1), vec3(.62, .6, .52), foot * .62);
+                alb *= mix(vec3(1), vec3(.8, .78, .73), streak * (vM == 0 ? .28 : .55));
+                alb *= mix(vec3(1), vec3(.62, .6, .52), foot * (vM == 0 ? .42 : .6));
                 alb *= .93 + .14 * n2;
             }
             if (vM == 21) {
@@ -617,6 +633,17 @@ inline const char* const OBJ_FS = R"GLSL(
         alpha = t.a * (1. + mip * .13);
         alpha = sat((alpha - .42) / max(fwidth(alpha), 1e-3) + .5);
         if (alpha < .1) discard;
+        int tone = int(vC.b * 255. / 16. + .5);
+        if (tone < 9)  // clipped hedges in other colours, flowers
+            t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(.3, .6, .1))), .8) * (tone == 0   ? vec3(1.9, .42, .36)
+                                                                          : tone == 1 ? vec3(1.75, 1.55, .32)
+                                                                          : tone == 2 ? vec3(2.1, .95, .38)
+                                                                          : tone == 3 ? vec3(1.2, 1.3, 1.05)
+                                                                          : tone == 4 ? vec3(4.2, 3.4, .35)
+                                                                          : tone == 5 ? vec3(5.2, .75, .18)
+                                                                          : tone == 6 ? vec3(.7, .95, .42)
+                                                                          : tone == 7 ? vec3(5.6, .22, .2)
+                                                                                      : vec3(2.3, .38, .34));
         alb = t.rgb * mix(vec3(1.16, 1.03, .8), vec3(.88, .98, .95), vC.g) * (.72 + .28 * vC.r);
         trans = 1.15;
         vec3 q = textureLod(uNoise, vUV * .31 + vC.g * 7.3, 0.).rgb - .5;  // the leaves of a twig do not lie flat
@@ -718,7 +745,7 @@ inline const char* const TER_FS = R"GLSL(
             (a.b + b.b * .5) * .03;
         float soft = max(fwidth(mask), .02), paved = ss(.47 - soft, .47 + soft, mask);
         bool hard = paved > .5;
-        base.rgb = mix(base.rgb, vec3(.377, .358, .312) * (.9 + .5 * a.r + .3 * b.g), paved);
+        base.rgb = mix(base.rgb, vec3(.325, .272, .212) * (.9 + .5 * a.r + .3 * b.g), paved);  // small setts
         for (int i = 0; i < 2; i++) {
             vec2 j = i == 0 ? a.rg * 5. + b.gr * 1.6 : a.gr * 4.2 - b.rg * 2.4;
             vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
@@ -729,10 +756,10 @@ inline const char* const TER_FS = R"GLSL(
                     : c == 4 || c == 12 ? 16
                     : c == 5 || c == 11 ? 18
                     : c == 6            ? 17
-                    : c == 7            ? 7
+                    : c == 7            ? 5
                                         : 14;
             bool rows = c == 4 || c == 5 || c == 8 || c == 11 || c == 12 || c == 13;
-            float an = rows ? cl.g * PI : (h21(vec2(float(c), 3.)) * 6.), s = 1. / uTexM[l];
+            float an = rows ? cl.g * PI : hard ? 0. : (h21(vec2(float(c), 3.)) * 6.), s = (hard ? 1.45 : 1.) / uTexM[l];
             mat2 R = mat2(cos(an), -sin(an), sin(an), cos(an));
             vec2 uv = R * g * s;
             vec4 t = textureGrad(uAlb, vec3(uv, float(l)), R * dx * s, R * dy * s),

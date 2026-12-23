@@ -429,6 +429,7 @@ struct ChurchSpec {
     bool bulb = false;       // bulb-shaped tower top
     bool bellGable = false;  // small bell gable on the chancel
     float base = 0;
+    bool whiteFront = false;  // plastered front on a church of bare stone
 };
 
 static void quatrefoil(Mesh& m, const Wall& q, float c, float z, float s) {  // four-lobed oculus in a granite surround
@@ -491,7 +492,8 @@ static void church(const World& w, const ChurchSpec& s, Mesh& m) {
                         o.push_back({e + 1.2f, e + 2.2f, z0, z0 + 2.2f, OK::Door, false, 0, 0});
                 }
             } else if (!front && d < 0) continue;
-            pierce(m, q, z0, ev, o, s.mat, s.wall);
+            const bool plaster = front && d < -.9f && s.whiteFront;
+            pierce(m, q, z0, ev, o, plaster ? M_PLASTER : s.mat, plaster ? WHITE : s.wall);
             for (auto& k : o) dress(m, q, k, t);
             q.slab(m, 0, q.L, z0, z0 + .55f, 0, .06f, M_GRANITE, GRANITE);
         }
@@ -504,7 +506,7 @@ static void church(const World& w, const ChurchSpec& s, Mesh& m) {
     block(naveL - .1f, s.len, ch, ce, false);
     Wall q(f.at(0, s.half), f.at(0, -s.half));
     float c = q.L / 2, rise = s.half * s.pitch + .35f;
-    pediment(m, q, 0, q.L, eave + .1f, rise, .3f, M_GRANITE, GRANITE, s.wall);
+    pediment(m, q, 0, q.L, eave + .1f, rise, .3f, M_GRANITE, GRANITE, s.whiteFront ? WHITE : s.wall);
     if (s.bellGable) {  // at the far end, with its own small pinnacles
         Wall g(f.at(s.len - .3f, -ch), f.at(s.len - .3f, ch));
         const float zg = ce + ch * s.pitch + .1f, k = g.L / 2;
@@ -595,14 +597,15 @@ void meshLandmark(const World& w, const Building& b, Mesh& m) {
             s.pitch = .62f;
             s.quatrefoil = s.brokenPediment = s.bellGable = true;
             s.chancel = .27f;
-            s.mat = M_ASHLAR;
-            s.wall = GRANITE_DK;
+            s.mat = M_RUBBLE;
+            s.wall = Color(250, 244, 232);
+            s.whiteFront = true;
             float lo, hi;
             const vec2 v = perpL(s.u);
             Ring yard = rectRing(o.c - s.u * .6f - v * 1.4f, s.u, o.hu + 3.2f, o.hv + 2.6f);
             w.ter.range(yard, lo, hi);
             s.base = hi + .35f;
-            walls(m, yard, lo - .7f, s.base - .12f, M_ASHLAR, GRANITE_DK);
+            walls(m, yard, lo - .7f, s.base - .12f, M_RUBBLE, Color(250, 244, 232));
             {
                 Poly p;
                 p.outer = yard;
@@ -618,16 +621,21 @@ void meshLandmark(const World& w, const Building& b, Mesh& m) {
             for (size_t i = 0; i < 4; i++) {  // parapet, open in front of the door
                 Wall q(yard[i], yard[(i + 1) % 4]);
                 if (dot(q.n, s.u) > -.9f) {
-                    q.slab(m, 0, q.L, s.base - .12f, s.base + .55f, -.32f, 0, M_ASHLAR, GRANITE);
+                    q.slab(m, 0, q.L, s.base - .12f, s.base + .55f, -.32f, 0, M_RUBBLE, Color(250, 244, 232));
                     continue;
                 }
                 const float c = dot(s.front - q.a, q.d);
-                q.slab(m, 0, c - 1.9f, s.base - .12f, s.base + .55f, -.32f, 0, M_ASHLAR, GRANITE);
-                q.slab(m, c + 1.9f, q.L, s.base - .12f, s.base + .55f, -.32f, 0, M_ASHLAR, GRANITE);
+                q.slab(m, 0, c - 1.9f, s.base - .12f, s.base + .55f, -.32f, 0, M_RUBBLE, Color(250, 244, 232));
+                q.slab(m, c + 1.9f, q.L, s.base - .12f, s.base + .55f, -.32f, 0, M_RUBBLE, Color(250, 244, 232));
                 for (float k : {-1.f, 1.f}) {
                     vec2 p = q.at(c + 2.1f * k, -.16f);
                     m.box(p, s.u, .26f, .26f, s.base - .12f, s.base + .75f, M_GRANITE, GRANITE);
-                    pinnacle(m, p, s.u, s.base + .75f, .8f);
+                    for (int j = 0; j < 7; j++) {  // a ball of granite
+                        const float a = -1 + 2.f * float(j) / 7, e = a + 2.f / 7;
+                        m.tube(toWorld(p, s.base + 1.02f + a * .27f), toWorld(p, s.base + 1.02f + e * .27f),
+                               .27f * std::sqrt(std::max(0.f, 1 - a * a)), .27f * std::sqrt(std::max(0.f, 1 - e * e)), 16,
+                               M_GRANITE, GRANITE);
+                    }
                 }
                 steps(m, q.at(c), q.d, q.n, 1.8f, s.base - .12f,
                       std::min(s.base - .3f, w.ter.at(q.at(c, 1.6f)) + .02f));
@@ -647,8 +655,8 @@ void meshLandmark(const World& w, const Building& b, Mesh& m) {
             s.towerH = 11.6f;
             s.spire = 3.2f;
             s.chancel = .36f;
-            s.mat = M_ASHLAR;
-            s.wall = GRANITE_DK;
+            s.mat = M_RUBBLE;
+            s.wall = Color(236, 230, 218);
             s.door = Color(44, 92, 62);
             s.square = true;
             church(w, s, m);

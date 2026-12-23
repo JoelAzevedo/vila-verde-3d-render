@@ -2,6 +2,7 @@
 #pragma once
 #include "core.h"
 #include "gl.h"
+#include "poly.h"
 namespace vv {
 struct Glyph {
     float u0 = 0, v0 = 0, u1 = 0, v1 = 0, x = 0, y = 0, w = 0, h = 0, adv = 0;
@@ -22,6 +23,14 @@ public:
 private:
     std::map<uint32_t, Glyph> g[2];
 };
+// The outlines of a line of text, one letter after the other, for signs made of steel or stone. Capitals are 1 high;
+// `from` and `to` tell where each letter begins and ends.
+struct Letter {
+    std::vector<Poly> shape;
+    float from = 0, to = 0;
+};
+std::vector<Letter> letterShapes(const std::string& s, const std::string& font);
+
 template <class F>
 void Text::glyphs(const std::string& s, int font, F f) const {
     float pen = 0;

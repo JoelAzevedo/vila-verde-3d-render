@@ -646,7 +646,7 @@ struct Facing {
 };
 static Facing facing(Skin s, Color c) {
     switch (s) {
-        case Skin::Granite: return {M_ASHLAR, Color(214, 206, 192)};
+        case Skin::Granite: return {M_RUBBLE, Color(238, 232, 220)};
         case Skin::Azulejo: return {M_AZULEJO, Color(238, 241, 246)};
         case Skin::Tiles:
         case Skin::Mosaic: return {M_GTILE, c};
@@ -1374,8 +1374,8 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
 void meshLot(const World& w, const Lot& l, Mesh& m, bool detail) {
     float k = h01(l.seed, 1);
     const Building& b = w.buildings[size_t(l.building)];
-    Mat mt = k < .3f ? M_ASHLAR : M_PLASTER;
-    Color c = k < .3f ? Color(196, 188, 175) : mix(b.wall, Color(236, 234, 228), .4f);
+    Mat mt = k < .16f ? M_SPLIT : k < .3f ? M_ASHLAR : M_PLASTER;
+    Color c = k < .16f ? Color(255, 250, 240) : k < .3f ? Color(196, 188, 175) : mix(b.wall, Color(236, 234, 228), .4f);
     float h = l.urban ? 1.f + .35f * h01(l.seed, 2) : .9f + .5f * h01(l.seed, 2);
     auto P = [&](float a, float d) { return l.o + l.t * a + l.n * d; };
     const float W = l.w / 2, e = .12f, g = 1.55f;

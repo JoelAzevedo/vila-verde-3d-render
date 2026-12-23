@@ -61,9 +61,9 @@ let up=false;                                 // true once the program can be ca
 const fail=t=>{$('note').textContent=t;root.classList.remove('run','on')};
 const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'});
 // 0 for phones and small machines, 2 for graphics cards made for games
-const level=(()=>{if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
+const level=(()=>{const q=/[?&]quality=([012])/.exec(location.search);if(q)return+q[1];if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
   return/RTX|RX\s?[5-9]\d{3}|GTX 1[06][6-9]0|Arc.*[AB]\d{3}|Apple M\d+ (Pro|Max|Ultra)/i.test(n)?2:/SwiftShader|llvmpipe|Basic Render/i.test(n)?0:1})(),low=level<1;
-let sharp=1;                                  // lowered when the device cannot keep up
+let sharp=1,most=1,fine=0;                    // sharp is lowered when the device cannot keep up, and raised again when it can
 const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2)*sharp;return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
   onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.'),
@@ -79,10 +79,11 @@ window.Module=Module;
 if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.');
 else{const s=document.createElement('script');s.src='vila_verde.js';s.onerror=()=>fail('Part of the page did not load. Check the connection and reload.');document.body.append(s)}
 addEventListener('resize',()=>{if(up)Module._vv_resize(...size())});
-let frames=0,since=0,slow=0;
+let frames=0,since=0,slow=0,shown=0;
 document.addEventListener('visibilitychange',()=>{frames=since=0});
 requestAnimationFrame(function watch(t){
-  if(up&&root.classList.contains('on')){since=since||t;frames++;if(t-since>3000){slow=frames/(t-since)*1000<(low?22:36)?slow+1:0;if(slow>1&&sharp>.45){slow=0;sharp=Math.max(.45,sharp*.82);Module._vv_resize(...size())}frames=0;since=t}}
+  if(up&&root.classList.contains('on')&&t-(shown=shown||t)>5000){since=since||t;frames++;if(t-since>3000){const v=frames/(t-since)*1000;slow=v<(low?22:36)?slow+1:0;fine=v>(low?40:80)&&sharp<most?fine+1:0;
+    if(slow>1&&sharp>.45){slow=0;if(sharp<1)most=sharp*.82;sharp=Math.max(.45,sharp*.82);Module._vv_resize(...size())}else if(fine>2){fine=0;sharp=Math.min(most,sharp/.82);Module._vv_resize(...size())}frames=0;since=t}}
   requestAnimationFrame(watch)});
 cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.'));
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys

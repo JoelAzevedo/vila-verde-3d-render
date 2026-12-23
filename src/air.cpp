@@ -5,7 +5,7 @@ namespace vv {
 static constexpr float RG = 6360, RT = 6460,
                        SOLAR = 15.5f;  // ground and top of the air; strength of the sun outside it
 static const vec3 RAY(5.802e-3f, 13.558e-3f, 33.1e-3f), OZONE(.65e-3f, 1.881e-3f, .085e-3f);
-static constexpr float MIE_S = 3.996e-3f * 1.7f, MIE_A = .444e-3f * 1.7f, MIE_G = .78f;  // light summer haze
+static constexpr float MIE_S = 3.996e-3f * 2.2f, MIE_A = .444e-3f * 2.2f, MIE_G = .78f;  // light summer haze
 
 static vec3 vexp(vec3 v) { return {std::exp(v.x), std::exp(v.y), std::exp(v.z)}; }
 struct Medium {
@@ -142,7 +142,7 @@ void Air::update(vec3 sd, float clouds, float night) {
             const float x = float(i) / (W - 1), az = x * x * PI;
             const vec3 d = (fwd * std::cos(az) + side * std::sin(az)) * std::cos(el) + vec3(0, std::sin(el), 0);
             vec3 L = march(.12f, d, sd, 26, false, nullptr) *
-                     (SOLAR * 1.4f);  // a little more than physics: eyes see into shade
+                     (SOLAR * 1.7f);  // more than physics: eyes and cameras lift the sky and the shade
             L += (dark + town * std::exp(-std::max(0.f, el) * 5.f)) * night;
             float* s = &sky[(size_t(j) * W + size_t(i)) * 4];
             s[0] = L.x;

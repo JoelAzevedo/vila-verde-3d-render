@@ -403,9 +403,7 @@ void World::occupancy() {
         if (b.landmark == LM_CHAPEL || b.landmark == LM_NEWCHURCH || b.landmark == LM_LIBRARY)
             mark(b.fp, OC_AREA, b.landmark == LM_NEWCHURCH ? 9.f : 8.f);
         else if (b.landmark) mark(b.fp, OC_AREA, 6.f);
-    // Praca do Municipio, between library, town hall and avenue, and the paved square north of the library
-    plaza = {{-45, 15},   {-26, 11},  {-23, 18},     {-10, 21},     {16, 13},   {26, 5},    {20, -12.5f}, {-7, -102},
-             {-21, -101}, {-49, -92}, {-41.5f, -68}, {-37, -48.6f}, {-41, -39}, {-33, -36}, {-31, -15},   {-46, -9}};
+    // the square in front of the town hall and the one north of the library
     mark(plaza, OC_AREA);
     square = {{-22, 19.5f}, {-7, 19}, {15, 12}, {20, 5}, {26, 5}, {44, 62}, {29.5f, 60}, {-9, 72.5f}, {-9.4f, 62}};
     mark(square, OC_AREA);
@@ -813,7 +811,7 @@ void World::infill() {
         for (auto& q : intersect(inflate(unite(fronts), 9), inflate(street, 7))) pApron.push_back(q);
     }
     Paths ap = subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark);
-    drapeAll(intersect(ap, circle), cSurf, M_PAVER, Color(196, 191, 184), .01f);
+    drapeAll(intersect(ap, circle), cSurf, M_CALCADA, Color(214, 200, 180), .01f);
     // driveways
     Paths dr = subtract(subtract(unite(pDrive), unite(unite(pCarriage, pSett), pWalk)), pPark);
     for (auto& b : buildings)

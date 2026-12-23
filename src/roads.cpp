@@ -10,6 +10,37 @@ static vec2 miter(const std::vector<vec2>& p, size_t i) {  // left normal at a p
     return n * (1 / std::max(.5f, dot(n, perpL(a))));
 }
 
+// Buildings hugging a street narrow it there, rather than being cut by it.
+void World::narrow(Road& r) const {
+    const size_t n = r.v.size();
+    std::vector<float> clear(n, 99.f);
+    auto at = [&](size_t i) { return rv[size_t(r.v[i])].p; };
+    vec2 lo = at(0), hi = lo;
+    for (size_t i = 0; i < n; i++) {
+        lo = {std::min(lo.x, at(i).x), std::min(lo.y, at(i).y)};
+        hi = {std::max(hi.x, at(i).x), std::max(hi.y, at(i).y)};
+    }
+    const float reach = r.hw + 1.5f;
+    for (auto& b : buildings) {
+        const float R = b.rad + reach;
+        if (b.c.x < lo.x - R || b.c.x > hi.x + R || b.c.y < lo.y - R || b.c.y > hi.y + R) continue;
+        for (size_t i = 0; i < n; i++)
+            for (int half = 0; half < (i + 1 < n ? 2 : 1); half++) {
+                const vec2 p = half ? mix(at(i), at(i + 1), .5f) : at(i);
+                if (length(p - b.c) > R) continue;
+                const float d = inside(b.fp, p) ? 0.f : distToRing(b.fp, p);
+                clear[i] = std::min(clear[i], d);
+                if (half) clear[i + 1] = std::min(clear[i + 1], d);
+            }
+    }
+    r.w.resize(n);
+    for (size_t i = 0; i < n; i++) r.w[i] = std::min(r.hw, std::max(std::min(r.hw, 1.4f), clear[i] - .4f));
+    if (r.closed) std::fill(r.w.begin(), r.w.end(), *std::min_element(r.w.begin(), r.w.end()));
+    for (size_t i = 1; i < n; i++) r.w[i] = std::min(r.w[i], r.w[i - 1] + .11f * length(at(i) - at(i - 1)));
+    for (size_t i = n - 1; i-- > 0;) r.w[i] = std::min(r.w[i], r.w[i + 1] + .11f * length(at(i) - at(i + 1)));
+    for (float& q : r.w) q = std::round(q * 20) / 20;
+}
+
 void World::parseRoads() {
     static const std::map<std::string, RC> cls = {{"primary", RC::Primary},
                                                   {"primary_link", RC::Primary},
@@ -88,7 +119,7 @@ void World::parseRoads() {
                      : r.cls == RC::Foot || r.cls == RC::Path              ? Surf::Paver
                      : r.cls == RC::Living                                 ? Surf::Sett
                                                                            : Surf::Asphalt;
-        for (int64_t id : {136141858, 1532331466, 135475072})  // untagged, seen in street pictures
+        for (int64_t id : {136141858, 1532331466, 135475072, 1545479973})  // untagged, seen in street pictures
             if (w.id == id) r.surf = Surf::Sett;
         bool noWalk = t.is("sidewalk", "no") || t.is("sidewalk", "none") || t.is("sidewalk:both", "no"),
              tagged = t.is("sidewalk", "both") || t.is("sidewalk", "right") || t.is("sidewalk", "left") ||
@@ -118,17 +149,9 @@ void World::parseRoads() {
             if (r.v.empty() || r.v.back() != id) r.v.push_back(id);
         }
         if (r.v.size() < 2) continue;
-        // real buildings hugging the street narrow it rather than being cut by it
-        float clear = 99;
-        for (auto& b : buildings) {
-            if (length(b.c - p[p.size() / 2]) > b.rad + r.len + 12) continue;
-            for (int q : r.v)
-                clear = std::min(clear, inside(b.fp, rv[size_t(q)].p) ? 1.f : distToRing(b.fp, rv[size_t(q)].p));
-        }
-        if (clear < r.hw + r.walk + .2f && r.cls != RC::Foot && r.cls != RC::Path) {
-            r.hw = std::min(r.hw, std::max(1.5f, clear - .9f));
-            if (r.walk > 0) r.walk = clampv(clear - r.hw - .1f, .8f, r.walk);
-        }
+        for (auto& d : drawn)  // measured on the aerial photo
+            if (d.kind == "street" && int64_t(d.f->num("way", 0)) == w.id) r.hw = d.f->num("width", 2 * r.hw) / 2;
+        narrow(r);
         roads.push_back(std::move(r));
     }
     for (auto& r : roads) {
@@ -136,7 +159,7 @@ void World::parseRoads() {
             auto& q = rv[size_t(r.v[i])];
             if (drivable(r.cls)) {
                 q.deg += (i ? 1 : 0) + (i + 1 < r.v.size() ? 1 : 0);
-                q.maxHw = std::max(q.maxHw, r.hw);
+                q.maxHw = std::max(q.maxHw, r.w[i]);
             }
             if (r.bridge) q.bridge = true;
         }
@@ -201,6 +224,13 @@ void World::parseStreams() {
 
 void World::shapeTerrain() {
     const size_t NN = ter.h.size();
+    // 0. Radar heights fall 2 m from the avenue to the street behind the town hall; street pictures show about 1 m.
+    for (int j = 0; j < Terrain::N; j++)
+        for (int i = 0; i < Terrain::N; i++) {
+            const vec2 p = ter.pos(i, j) - vec2(-50, -50);
+            const float q = p.x * p.x / (38 * 38) + p.y * p.y / (62 * 62);
+            if (q < 9) ter.H(i, j) += 1.15f * std::exp(-q);
+        }
     // 1. level sports pitches, car parks and large roofs
     for (auto& a : areas)
         if (a.kind == AK::Pitch || a.kind == AK::Parking || a.kind == AK::Pool || a.kind == AK::Platform ||
@@ -280,6 +310,7 @@ void World::shapeTerrain() {
     }
     for (size_t q = 0; q < NN; q++)
         if (ws[q] > 0) ter.h[q] = lerp(ter.h[q], hs[q] / ws[q], wm[q]);
+    raisePlaza();
     // 4. stream beds, except where a street crosses on an embankment
     for (auto& s : streams) {
         if (s.culvert) continue;
@@ -341,18 +372,44 @@ static int groupOf(const Road& r) {
 
 void World::surfaces() {
     std::map<std::pair<int, int>, std::vector<Ring>> groups;  // (surface, half width in cm) -> centre lines
+    std::map<int, Paths> wedges;                              // where the width changes
     auto line = [&](const Road& r) {
         Ring l;
         for (int k : r.v) l.push_back(rv[size_t(k)].p);
         return l;
     };
-    std::vector<std::pair<float, Ring>> walks;
+    const int WALK = 100;  // the surface number of pavements
+    auto lay = [&](const Road& r, int g, float extra) {
+        const Ring l = line(r);
+        Ring run = {l[0]};
+        for (size_t i = 0; i + 1 < l.size(); i++) {
+            const float a = r.w[i] + extra, b = r.w[i + 1] + extra;
+            if (std::fabs(a - b) < .01f) {
+                run.push_back(l[i + 1]);
+                continue;
+            }
+            if (run.size() > 1) groups[{g, int(std::lround(a * 100))}].push_back(run);
+            run = {l[i + 1]};
+            const vec2 na = miter(l, i), nb = miter(l, i + 1);
+            Ring q = {l[i] - na * a, l[i + 1] - nb * b, l[i + 1] + nb * b, l[i] + na * a};
+            makeCCW(q);
+            wedges[g].push_back(toPath(q));
+            for (int k = 0; k < 2; k++) {
+                Ring c;
+                for (int j = 0; j < 14; j++)
+                    c.push_back(l[i + size_t(k)] +
+                                vec2(std::cos(j * PI / 7), std::sin(j * PI / 7)) * ((k ? b : a) * .995f));
+                if (k ? i + 2 < l.size() : i > 0) wedges[g].push_back(toPath(c));
+            }
+        }
+        if (run.size() > 1) groups[{g, int(std::lround((r.w.back() + extra) * 100))}].push_back(run);
+    };
     Paths ringsInside;
     for (auto& r : roads) {
         if (r.bridge) continue;
         int g = groupOf(r);
-        groups[{g, int(std::lround(r.hw * 100))}].push_back(line(r));
-        if (r.walk > 0) walks.emplace_back(r.hw + r.walk, line(r));
+        lay(r, g, 0);
+        if (r.walk > 0) lay(r, WALK, r.walk);
         if (r.roundabout && r.closed) {
             Ring l = line(r);
             l.pop_back();
@@ -370,9 +427,10 @@ void World::surfaces() {
         ends;  // (surface, vertex) -> number of road ends there, narrowest half width
     for (auto& r : roads)
         if (!r.bridge && !r.closed)
-            for (int v : {r.v.front(), r.v.back()}) {
-                auto& e = ends[{groupOf(r), v}];
-                e.second = e.first++ ? std::min(e.second, r.hw) : r.hw;
+            for (int k = 0; k < 2; k++) {
+                auto& e = ends[{groupOf(r), k ? r.v.back() : r.v.front()}];
+                const float half = k ? r.w.back() : r.w.front();
+                e.second = e.first++ ? std::min(e.second, half) : half;
             }
     auto collect = [&](int g) {
         Paths o;
@@ -381,6 +439,7 @@ void World::surfaces() {
                 Paths q = ribbon(v, k.second / 100.f, false);
                 o.insert(o.end(), q.begin(), q.end());
             }
+        o.insert(o.end(), wedges[g].begin(), wedges[g].end());
         for (auto& [k, e] : ends)
             if (k.first == g && e.first > 1) {
                 Ring c;
@@ -442,18 +501,12 @@ void World::surfaces() {
     bands = intersect(unite(bands), subtract(pPark, asphalt));
     foot = unite(foot);
     trail = unite(trail);
-    Paths walk;
-    {
-        std::map<int, std::vector<Ring>> g;
-        for (auto& w : walks) g[int(std::lround(w.first * 100))].push_back(w.second);
-        for (auto& [k, v] : g) {
-            Paths q = ribbon(v, k / 100.f, false);
-            walk.insert(walk.end(), q.begin(), q.end());
-        }
-    }
-    walk = inflate(inflate(unite(walk), 1.2f), -1.2f);
+    Paths walk = collect(WALK);
+    walk = inflate(inflate(walk, 1.2f), -1.2f);
     walk = subtract(subtract(subtract(walk, hard), ringsInside), pBuild);
     walk = inflate(inflate(walk, -.3f), .3f);  // drop slivers
+    const Paths own = intersect(intersect(walk, {toPath(plaza)}), circle);  // paved like the square behind it
+    walk = subtract(walk, own);
     cycle = subtract(subtract(cycle, hard), walk);
     foot = subtract(subtract(subtract(foot, hard), walk), cycle);
     dirt = subtract(subtract(dirt, hard), walk);
@@ -490,15 +543,19 @@ void World::surfaces() {
     const Color kerb(205, 202, 196);
     perChunk(walk, [&](int k, const Polys& v) {
         vec2 c(CH0 + (k % NCH + .5f) * CH, CH0 + (k / NCH + .5f) * CH);
-        bool centre = length(c) < 330;
+        bool centre = length(c) < 900;  // granite cubes in the town, slabs outside it
         for (auto& q : v) {
             Mesh& m = cSurf[size_t(k)];
             const size_t from = m.v.size();
-            ter.drape(q, m, centre ? M_SETT : M_PAVER, centre ? Color(252, 246, 234) : Color(222, 219, 212), KERB);
+            ter.drape(q, m, centre ? M_SETT : M_PAVER, centre ? Color(255, 238, 218) : Color(222, 219, 212), KERB);
             if (centre)  // smaller stones than on the carriageway
                 for (size_t i = from; i < m.v.size(); i++) m.v[i].u *= 1.45f, m.v[i].v *= 1.45f;
         }
     });
+    layDeck(deck(), own, cSurf, M_GRANITE, SLABS, KERB);
+    // kerbstones: a strip of pale granite where the pavement meets the carriageway
+    drapeAll(intersect(intersect(inflate(intersect(hard, circlePath(1050, 60)), .17f), unite(walk, own)), circle), cSurf,
+             M_GRANITE, Color(214, 211, 203), KERB + .008f);
     drapeAll(pIsland, cSurf, M_GRASS, Color(142, 160, 104), .22f);
     auto edges = [&](const Paths& p, float h, Color c) {
         for (auto& q : toPolys(p)) {
@@ -524,10 +581,11 @@ void World::surfaces() {
         }
     };
     edges(walk, KERB, kerb);
+    edges(own, KERB, kerb);
     edges(pIsland, .22f, kerb);
     pCarriage = asphalt;
     pSett = sett;
-    pWalk = walk;
+    pWalk = unite(walk, own);
     pDirt = unite(dirt, trail);
     pFoot = unite(foot, unite(slabs, cinder));
     pCycle = cycle;
@@ -560,7 +618,11 @@ void World::markings() {
                     if (it == xing.end()) continue;
                     auto P = [&](size_t k) { return osm.nodes[w.refs[k]].p; };
                     vec2 d = normalize(P(std::min(i + 1, w.refs.size() - 1)) - P(i ? i - 1 : 0));
-                    zebra.emplace_back(it->second, d, r.hw);
+                    size_t near = 0;
+                    for (size_t q = 0; q < r.v.size(); q++)
+                        if (length(rv[size_t(r.v[q])].p - it->second) < length(rv[size_t(r.v[near])].p - it->second))
+                            near = q;
+                    zebra.emplace_back(it->second, d, r.w[near]);
                     stops.push_back(it->second);
                     stopR.push_back(4.f);
                     xing.erase(it);
@@ -610,11 +672,13 @@ void World::markings() {
             for (int side = -1; side <= 1; side += 2)
                 for (float s = 0; s < r.len - 4; s += 4) {
                     vec2 d0, d1;
-                    vec2 a = roadPoint(r, s, &d0), b = roadPoint(r, s + 4.02f, &d1);
+                    float wa, wb;
+                    vec2 a = roadPoint(r, s, &d0, nullptr, &wa), b = roadPoint(r, s + 4.02f, &d1, nullptr, &wb);
                     vec2 na = perpL(d0) * float(side), nb = perpL(d1) * float(side);
                     if (blockedAt(mix(a, b, .5f))) continue;
-                    float o = r.hw - .28f;
-                    paint({a + na * (o - .06f), b + nb * (o - .06f), b + nb * (o + .06f), a + na * (o + .06f)});
+                    wa -= .28f;
+                    wb -= .28f;
+                    paint({a + na * (wa - .06f), b + nb * (wb - .06f), b + nb * (wb + .06f), a + na * (wa + .06f)});
                 }
     }
     // cycle paths: white along both edges, a broken line in the middle
@@ -624,13 +688,15 @@ void World::markings() {
             if (r.cls != RC::Cycle || r.bridge) continue;
             for (float s = 0; s < r.len; s += 2) {
                 vec2 d0, d1;
-                const vec2 a = roadPoint(r, s, &d0), b = roadPoint(r, std::min(r.len, s + 2.03f), &d1);
+                float wa, wb;
+                const vec2 a = roadPoint(r, s, &d0, nullptr, &wa),
+                           b = roadPoint(r, std::min(r.len, s + 2.03f), &d1, nullptr, &wb);
                 if (length(a) > 1990) continue;
                 for (float side : {-1.f, 0.f, 1.f}) {
                     if (side == 0 && (r.hw < 1 || int(s / 2) % 3)) continue;
                     const vec2 na = perpL(d0), nb = perpL(d1);
-                    const float o = side * (r.hw - .09f), t = .045f;
-                    Ring q = {a + na * (o - t), b + nb * (o - t), b + nb * (o + t), a + na * (o + t)};
+                    const float o = side * (wa - .09f), e = side * (wb - .09f), t = .045f;
+                    Ring q = {a + na * (o - t), b + nb * (e - t), b + nb * (e + t), a + na * (o + t)};
                     makeCCW(q);
                     lines.push_back(toPath(q));
                 }
@@ -667,8 +733,9 @@ void World::markings() {
         for (float s = g.range(5, 14); s < r.len - 5; s += g.range(17, 27))
             for (int side = -1; side <= 1; side += 2) {
                 vec2 d;
-                const vec2 m = roadPoint(r, s, &d), n = perpL(d) * float(side), c = m + n * (r.hw - .2f);
-                if (length(c) > 1980 || !(occ.get(m + n * (r.hw + .6f)) & OC_WALK)) continue;
+                float half;
+                const vec2 m = roadPoint(r, s, &d, nullptr, &half), n = perpL(d) * float(side), c = m + n * (half - .2f);
+                if (length(c) > 1980 || !(occ.get(m + n * (half + .6f)) & OC_WALK)) continue;
                 put(rectRing(c, d, .3f, .16f), rim, .006f);
                 for (int k = -3; k <= 3; k++)
                     put(rectRing(c + d * (.075f * k), d, .018f, .14f), Color(112, 112, 114), .009f);
@@ -797,7 +864,7 @@ void World::waterMesh() {
         }
 }
 
-vec2 World::roadPoint(const Road& r, float s, vec2* dir, float* h) const {
+vec2 World::roadPoint(const Road& r, float s, vec2* dir, float* h, float* half) const {
     float a = 0;
     for (size_t i = 0; i + 1 < r.v.size(); i++) {
         const RoadVert &p = rv[size_t(r.v[i])], &q = rv[size_t(r.v[i + 1])];
@@ -806,6 +873,7 @@ vec2 World::roadPoint(const Road& r, float s, vec2* dir, float* h) const {
             float t = L > 0 ? clampv((s - a) / L, 0.f, 1.f) : 0;
             if (dir) *dir = normalize(q.p - p.p);
             if (h) *h = lerp(p.h, q.h, t);
+            if (half) *half = lerp(r.w[i], r.w[i + 1], t);
             return mix(p.p, q.p, t);
         }
         a += L;
@@ -838,7 +906,7 @@ std::string World::streetAt(vec2 p) const {
     return k < 0 ? std::string() : roads[size_t(k)].name;
 }
 float World::groundAt(vec2 p) const {
-    float g = ter.at(p);
+    float g = floorAt(p);
     for (auto& r : roads)
         if (r.bridge) {
             float a = 0;

@@ -19,9 +19,11 @@ inline const char* const VIEW_LIB = R"GLSL(
         return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame + k, vec2(.06711056, .00583715))));
     }
     float metres(float d) { return uLens.z * uLens.w / (uLens.w - d * (uLens.w - uLens.z)); }
-    vec3 fromEye(vec2 uv) {  // position in front of the eye, which looks along -z
-        float z = metres(textureLod(uDepth, uv, 0.).r);
-        return vec3((uv * 2. - 1.) * uLens.xy * z, -z);
+    vec3 fromEye(vec2 uv) {  // position in front of the eye, which looks along -z; exactly in the middle of a pixel,
+                             // or slanting walls would seem to have steps
+        ivec2 n = textureSize(uDepth, 0), i = clamp(ivec2(uv * vec2(n)), ivec2(0), n - 1);
+        float z = metres(texelFetch(uDepth, i, 0).r);
+        return vec3(((vec2(i) + .5) / vec2(n) * 2. - 1.) * uLens.xy * z, -z);
     }
     vec3 facing(vec2 e) {
         vec2 f = e * 2. - 1.;
@@ -40,6 +42,7 @@ inline const char* const CORNERS_FS = R"GLSL(
     uniform sampler2DArrayShadow uShadow;
     uniform mat4 uShM[4];
     uniform vec4 uAo;  // radius in metres, slices, steps, sunbeam steps
+    uniform float uTexel;  // height of a pixel as a share of the picture
     layout(location = 0) out vec4 oC;
     float sunAt(vec3 P) {
         for (int i = 0; i < 4; i++) {
@@ -70,12 +73,12 @@ inline const char* const CORNERS_FS = R"GLSL(
                 float h0 = cos(n + PI * .5), h1 = cos(n - PI * .5), l0 = h0, l1 = h1;
                 for (int k = 0; k < steps; k++) {
                     float s = (float(k) + r2) / float(steps);
-                    s = s * s + .004;
-                    vec2 q = o * vec2(aspect, 1.) * s * px;
+                    s = s * s;
+                    vec2 q = o * vec2(aspect, 1.) * (s * px + 1.2 * uTexel);
                     vec3 a0 = fromEye(uv + q) - P, a1 = fromEye(uv - q) - P;
                     float e0 = length(a0), e1 = length(a1);
-                    h0 = max(h0, mix(l0, dot(a0, V) / e0, sat(1.2 - e0 / R)));
-                    h1 = max(h1, mix(l1, dot(a1, V) / e1, sat(1.2 - e1 / R)));
+                    if (e0 > z * 1e-4) h0 = max(h0, mix(l0, dot(a0, V) / e0 - .012, sat(1.2 - e0 / R)));
+                    if (e1 > z * 1e-4) h1 = max(h1, mix(l1, dot(a1, V) / e1 - .012, sat(1.2 - e1 / R)));
                 }
                 float b0 = -acos(clamp(h1, -1., 1.)), b1 = acos(clamp(h0, -1., 1.)), sn = sin(n);
                 open += len * ((cn + 2. * b0 * sn - cos(2. * b0 - n)) + (cn + 2. * b1 * sn - cos(2. * b1 - n))) * .25;
@@ -322,15 +325,15 @@ inline const char* const FINAL_FS = R"GLSL(
         c = clamp(c + (c * 4. - a - b - d - e) * uLook.z, lo, hi);
         c = mix(c, textureLod(uGlow, uv, 0.).rgb / 7., uLook.y);  // seven sizes of blur, added up
         float ev = clamp((log2(.2 / uLook.x) - texelFetch(uAdapt, ivec2(0), 0).r) * uLook.w, -.9, .9);
-        c *= uLook.x * exp2(ev);
+        c *= uLook.x * exp2(ev) * mix(1.57, 1.1, uNight);
         vec2 r = vQ * vec2(.82, .74);
         c *= 1. - .26 * smoothstep(.25, 1.25, dot(r, r));
         c = agx(c);
         c = max(c, vec3(0));
         float l = max(lum(c), 1e-4), k = pow(l, .3);  // a little more contrast than the neutral curve
-        c = mix(c * k, pow(c, vec3(1.3)), .35);
+        c = mix(c * k, pow(c, vec3(1.34)), .42);
         l = lum(c);
-        c = l + (c - l) * 1.13;
+        c = l + (c - l) * 1.25;
         c += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .010) * smoothstep(.4, .05, l)) *
              (1. - .5 * uNight);
         c = clamp(unagx(c), 0., 1.);

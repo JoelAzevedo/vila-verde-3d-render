@@ -478,8 +478,8 @@ bool Renderer::Planes::sees(vec3 lo, vec3 hi, bool skipNear) const {
     }
     return true;
 }
-static vec3 cLo(const Chunk& c) { return {c.lo.x, c.zlo, -c.hi.y}; }
-static vec3 cHi(const Chunk& c) { return {c.hi.x, c.zhi, -c.lo.y}; }
+static vec3 cLo(const Chunk& c) { return {c.from.x, c.zlo, -c.to.y}; }
+static vec3 cHi(const Chunk& c) { return {c.to.x, c.zhi, -c.from.y}; }
 static float distBox(vec3 e, const Chunk& c) {
     vec3 a = cLo(c), b = cHi(c),
          d(std::max(0.f, std::max(a.x - e.x, e.x - b.x)), std::max(0.f, std::max(a.y - e.y, e.y - b.y)),
@@ -998,7 +998,7 @@ void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& 
         common(pGlow, v.moved, c.eye, e, time, 0);
         glBindVertexArray(vEmpty);
         for (int t : {I_LAMP, I_LAMP2}) {
-            pGlow.set("uHead", t == I_LAMP ? vec3(1.78f, 8.2f, 0) : vec3(0, 3.85f, 0));
+            pGlow.set("uHead", t == I_LAMP ? vec3(1.78f, 8.2f, 0) : vec3(.42f, 5.62f, 0));
             pGlow.set("uSize", t == I_LAMP ? 1.5f : 1.1f);
             pGlow.set("uBeam", 0.f);
             pGlow.set("uGlow", vec3(1, .68f, .36f));

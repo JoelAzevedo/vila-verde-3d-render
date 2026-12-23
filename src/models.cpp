@@ -42,7 +42,8 @@ static void branchlet(Mesh& m, Rng& g, const Plan& p, vec3 foot, vec3 axis, floa
     const float r = length(q),
                 open = clampv(.46f + .6f * smoothst(.25f, 1.02f, r) * (.72f + .28f * clampv(q.y + .5f, 0.f, 1.f)), 0.f,
                               1.f);
-    const Color c(int(255 * open), int(g.range(90, 165)), 255, p.layer);
+    // the larger sprites of the simpler models hide the gaps, so they carry some of the shade themselves
+    const Color c(int(255 * open * (bent ? 1.f : g.range(.66f, .98f))), int(g.range(90, 165)), 255, p.layer);
     const float w = size * .5f;
     const vec3 n = normalize(away * .8f + face * .42f + vec3(0, .22f, 0));
     if (!bent) {
@@ -149,8 +150,8 @@ static const Plan& planOf(IT t) {
         lime{2.1f, .2f,  3.2f, 1.8f, 9.6f, 14, 7, 9, 960, .78f, -.2f, LF_LIME, Color(140, 128, 112),
              21,   .25f, -.1f, .35f},
         orange{1.35f, .08f, 1.45f, 1.3f, 3.8f, 9, 5, 6, 520, .44f, 0, LF_SHRUB, Color(128, 118, 104), 31, 0, 0, .2f},
-        ginkgo{1.9f, .13f, 1.9f, 1.7f, 9.8f, 20, 5, 6, 640, .66f, .2f, LF_GINKGO, Color(150, 140, 124),
-               41,   .75f, 0,    .5f},
+        ginkgo{2.f, .13f, 2.f, 1.9f, 9.8f, 24, 6, 11, 70, .46f, .35f, LF_GINKGO, Color(150, 140, 124),
+               41,  .62f, 0,   .8f},
         olive{1.2f, .17f, 2.25f, 1.f, 4.6f, 12, 6, 7, 620, .62f, .1f, LF_OLIVE, Color(150, 136, 116), 13, 0, .1f, .9f},
         pine{8.4f, .27f, 3.2f, 8.2f, 16.6f, 18, 6, 6, 300, .95f, .35f, LF_PINE, Color(150, 104, 80),
              77,   .3f,  .1f,  1.2f},
@@ -560,13 +561,17 @@ Mesh propMesh(IT t, int lod) {
                    M_LAMP, white, {0, 0}, {1, 1});
             return m;
         }
-        case I_LAMP2: {
-            const Color ir(40, 46, 46);
-            m.tube({0, -.2f, 0}, {0, .5f, 0}, .12f, .07f, 8, M_PLAIN, ir);
-            m.tube({0, .5f, 0}, {0, 3.6f, 0}, .05f, .04f, 8, M_PLAIN, ir);
-            m.tube({0, 3.6f, 0}, {0, 4.05f, 0}, .11f, .19f, 6, M_LAMP, white);
-            m.tube({0, 4.05f, 0}, {0, 4.28f, 0}, .25f, .04f, 6, M_PLAIN, ir);
-            m.tube({0, 3.54f, 0}, {0, 3.62f, 0}, .13f, .13f, 6, M_PLAIN, ir, true);
+        case I_LAMP2: {  // dark post with two discs of light at different heights
+            const Color ir(92, 95, 96);
+            m.tube({0, -.2f, 0}, {0, 5.95f, 0}, .072f, .055f, 12, M_PLAIN, ir, true);
+            for (int k = 0; k < 2; k++) {
+                const float s = k ? -1.f : 1.f, y = k ? 5.12f : 5.72f, R = k ? .27f : .32f, x = s * (R + .1f);
+                bar(m, {0, y - .02f, 0}, {x, y + .02f, 0}, .022f, ir, M_PLAIN, 6);
+                m.tube({x, y - .02f, 0}, {x, y + .035f, 0}, R, R * .93f, 22, M_PLAIN, ir, true);
+                m.tube({x, y + .035f, 0}, {x, y + .075f, 0}, R * .93f, R * .5f, 22, M_PLAIN, ir, true);
+                m.tube({x, y - .02f, 0}, {x, y - .022f, 0}, R, R * .8f, 22, M_PLAIN, ir);
+                m.tube({x, y - .018f, 0}, {x, y - .024f, 0}, R * .8f, R * .8f, 22, M_LAMP, white, true);
+            }
             return m;
         }
         case I_POLE: {
@@ -735,7 +740,7 @@ Mesh propMesh(IT t, int lod) {
         }
         case I_LITTER: {
             const Color g(48, 74, 58);
-            m.tube({0, -.1f, 0}, {0, 1.05f, 0}, .028f, .028f, 8, M_METAL, Color(70, 76, 76));
+            m.tube({0, -.1f, 0}, {0, 1.05f, 0}, .028f, .028f, 8, M_PLAIN, Color(70, 76, 76));
             m.tube({.2f, .42f, 0}, {.2f, .98f, 0}, .15f, .18f, 14, M_PLAIN, g, true);
             m.tube({.2f, .98f, 0}, {.2f, 1.f, 0}, .19f, .19f, 14, M_PLAIN, g.scale(.8f), true);
             return m;
@@ -749,7 +754,7 @@ float propRange(IT t) {
         case I_VINE: return 420;
         case I_HEDGE: return 520;
         case I_LAMP: return 800;
-        case I_LAMP2: return 520;
+        case I_LAMP2: return 620;
         case I_POLE: return 1300;
         case I_TOWER: return 2600;
         case I_CAR:

@@ -31,6 +31,7 @@ enum Mat : uint8_t {
     M_TURF,
     M_SPLIT,  // split-faced granite blocks
     M_GTILE,  // glazed wall tiles, 20 x 12 cm
+    M_RUBBLE,  // old granite walls of blocks of every size
     MAT_TEXTURED,
     M_PLAIN = 32,
     M_GLASS,

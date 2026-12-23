@@ -5,7 +5,7 @@ set(STACK_OPTION STACK_SIZE)
 if(EMSCRIPTEN_VERSION AND EMSCRIPTEN_VERSION VERSION_LESS 3.1.25)
   set(STACK_OPTION TOTAL_STACK)
 endif()
-target_compile_options(vila_verde PRIVATE -O3 -fno-exceptions)
+target_compile_options(vila_verde PRIVATE -O3 -fno-exceptions -msimd128 -msse2)
 target_link_options(vila_verde PRIVATE -O3 -fno-exceptions
   "SHELL:-s USE_GLFW=3" "SHELL:-s USE_WEBGL2=1" "SHELL:-s FULL_ES3=0" "SHELL:-s MIN_WEBGL_VERSION=2" "SHELL:-s MAX_WEBGL_VERSION=2"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s INITIAL_MEMORY=402653184" "SHELL:-s ${STACK_OPTION}=5242880"

@@ -252,7 +252,7 @@ void World::landCover() {
 }
 
 void World::add(IT t, vec2 p, float s, float yaw, float tint, float a, float b, float lift) {
-    addAt(t, toWorld(p, ter.at(p) + lift), s, yaw, tint, a, b);
+    addAt(t, toWorld(p, floorAt(p) + lift), s, yaw, tint, a, b);
 }
 void World::addAt(IT t, vec3 p, float s, float yaw, float tint, float a, float b) {
     cInst[size_t(t)].push_back({p, s, yaw, tint, a, b});
@@ -469,7 +469,7 @@ void World::vegetation() {
     // trees seen on the aerial photo, one by one and as closed canopies
     for (auto& d : drawn) {
         const bool planes = d.f->is("species", "plane");
-        if (d.kind == "tree") {
+        if (d.kind == "tree" && !d.f->is("species", "maple")) {
             const float w = d.f->num("crown", 6);
             if (occ.get(d.c) & OC_BUILD) continue;
             const float r = hash2(int(d.c.x * 10), int(d.c.y * 10), 8);
@@ -522,8 +522,10 @@ void World::vegetation() {
         float st = q.range(10, 14);
         for (int side = both ? -1 : 1; side <= 1; side += 2)
             for (float s = 9; s < r.len - 9; s += st) {
-                vec2 d, p = roadPoint(r, s, &d);
-                p += perpL(d) * (side * (r.hw + .7f));
+                vec2 d;
+                float half;
+                vec2 p = roadPoint(r, s, &d, nullptr, &half);
+                p += perpL(d) * (side * (half + .7f));
                 if (!free(p) || !(occ.get(p) & OC_WALK) || (occ.get(p) & (OC_ROAD | OC_BUILD | OC_TREE)) ||
                     q.chance(.15f))
                     continue;
@@ -544,7 +546,7 @@ void World::props() {
         if (length(p) > 1990) return;
         add(t, p, 1, std::atan2(d.y, d.x));
         vec2 c = p + d * (t == I_LAMP ? 1.8f : 0.f);
-        float R = t == I_LAMP ? 17.f : 11.f;
+        float R = t == I_LAMP ? 17.f : 14.f;
         Raster<uint8_t> k(1, 1);
         int i0 = int((c.x - R + 2048) / 2), i1 = int((c.x + R + 2048) / 2), j0 = int((c.y - R + 2048) / 2),
             j1 = int((c.y + R + 2048) / 2);
@@ -560,12 +562,13 @@ void World::props() {
         float st = tall ? 30 : 34;
         int side = (mix64(uint64_t(r.id)) & 1) ? 1 : -1;
         for (float s = 12; s < r.len - 6; s += st) {
-            vec2 d, p = roadPoint(r, s, &d), n = perpL(d) * float(side);
-            vec2 q = p + n * (r.hw + .4f);
+            vec2 d;
+            float half;
+            vec2 p = roadPoint(r, s, &d, nullptr, &half), n = perpL(d) * float(side), q = p + n * (half + .4f);
             if (tall) side = -side;
-            if (occ.get(q) & (OC_ROAD | OC_BUILD | OC_TREE)) q = p + n * (r.hw + .4f) + d * 2.f;
-            if (occ.get(q) & (OC_ROAD | OC_BUILD)) continue;
-            lamp(q, -n, tall ? I_LAMP : I_LAMP2);
+            if (occ.get(q) & (OC_ROAD | OC_BUILD | OC_TREE)) q += d * 2.f;
+            if ((occ.get(q) & (OC_ROAD | OC_BUILD)) || inside(plaza, q)) continue;
+            lamp(q, -n, tall && length(q - vec2(5, -40)) > 130 ? I_LAMP : I_LAMP2);
         }
     }
     for (auto& a : areas)
@@ -581,17 +584,12 @@ void World::props() {
                     }
                 }
         }
-    // the two squares: black lamp posts along the avenue, round the garden and beside the plane trees
-    for (vec2 p : {vec2(7.4f, -34), vec2(3, -49.4f), vec2(-1.6f, -64), vec2(-6, -79), vec2(-10.4f, -93),
-                   vec2(-24.5f, -24), vec2(-28.6f, -39), vec2(-32.4f, -52), vec2(-34.5f, -76), vec2(-13.2f, 27),
-                   vec2(-8.2f, 44), vec2(-3.2f, 60), vec2(12.5f, 20), vec2(16, 38), vec2(20, 57)})
-        lamp(p, {1, 0}, I_LAMP2);
-    for (int k : {1, 4, 6, 9, 12}) {
-        static const vec2 at[] = {{7.4f, -34},   {3, -49.4f},   {-1.6f, -64},  {-6, -79},     {-10.4f, -93},
-                                  {-24.5f, -24}, {-28.6f, -39}, {-32.4f, -52}, {-34.5f, -76}, {-13.2f, 27},
-                                  {-8.2f, 44},   {-3.2f, 60},   {12.5f, 20}};
-        add(I_LITTER, at[k] + vec2(1.1f, .5f), 1, .4f * float(k), 0, 0, 0, .02f);
-    }
+    // the square: lamp posts with two discs of light along the avenue; the one north of it: round the plane trees
+    static const vec2 posts[] = {{13.3f, -21.8f}, {6.7f, -43.6f}, {.9f, -62.4f}, {-4.4f, -79.4f}, {-9.9f, -97.5f},
+                                 {-13.2f, 27},    {-8.2f, 44},    {-3.2f, 60},   {12.5f, 20},     {16, 38},
+                                 {20, 57}};
+    for (vec2 p : posts) lamp(p, normalize(vec2(.29f, .957f)), I_LAMP2);
+    for (int k : {0, 2, 3, 5, 7, 8}) add(I_LITTER, posts[k] + vec2(-.5f, 1.3f), 1, .4f * float(k), 0, 0, 0, .02f);
     for (int k = 0; k < 6; k++) {
         vec2 p = vec2(15.5f, 21) + vec2(1.95f, 6.05f) * float(k);
         if (!(occ.get(p) & (OC_BUILD | OC_ROAD | OC_TREE))) add(I_BENCH, p, 1, 1.28f + PI);
@@ -635,13 +633,16 @@ void World::props() {
         int side = (mix64(uint64_t(r.id)) & 2) ? 1 : -1;
         for (float s = 10; s < r.len - 10; s += 6.2f) {
             if (!g.chance(length(rv[size_t(r.v[0])].p) < 600 ? .3f : .14f)) continue;
-            vec2 d, p = roadPoint(r, s, &d);
+            vec2 d;
+            float half;
+            const vec2 p = roadPoint(r, s, &d, nullptr, &half);
+            if (half < 2.6f) continue;
             bool junction = false;
             for (int k : r.v)
                 if (rv[size_t(k)].deg > 2 && length(rv[size_t(k)].p - p) < 11) junction = true;
             if (junction) continue;
             vec2 h = d * float(side > 0 ? -1 : 1);
-            car(p + perpL(d) * (side * (r.hw - 1.02f)), std::atan2(h.y, h.x));
+            car(p + perpL(d) * (side * (half - 1.02f)), std::atan2(h.y, h.x));
         }
     }
     for (auto& d : drawn)
@@ -694,9 +695,11 @@ void World::props() {
             float s;
             int k = nearestRoad(n.p, 30, &s);
             if (k < 0) continue;
-            vec2 d, f = roadPoint(roads[size_t(k)], s, &d);
+            vec2 d;
+            float half;
+            const vec2 f = roadPoint(roads[size_t(k)], s, &d, nullptr, &half);
             float side = cross(d, n.p - f) > 0 ? 1.f : -1.f;
-            vec2 q = f + perpL(d) * (side * (roads[size_t(k)].hw + 1.5f));
+            vec2 q = f + perpL(d) * (side * (half + 1.5f));
             if (!(occ.get(q) & OC_BUILD)) add(I_BUSSTOP, q, 1, std::atan2(-perpL(d).y * side, -perpL(d).x * side));
         } else if (n.tags.is("highway", "crossing") || n.tags.is("highway", "give_way") ||
                    n.tags.is("highway", "stop")) {
@@ -707,10 +710,11 @@ void World::props() {
             const bool zebra = n.tags.is("highway", "crossing");
             if (r.cls > RC::Living || (zebra && n.tags.is("crossing", "unmarked"))) continue;
             vec2 d;
-            const vec2 f = roadPoint(r, s, &d);
+            float half;
+            const vec2 f = roadPoint(r, s, &d, nullptr, &half);
             for (int way = -1; way <= 1; way += 2) {  // on the right of the traffic, facing it
                 if (way < 0 && r.oneway) continue;
-                const vec2 e = d * float(way), at = f - e * (zebra ? 2.7f : 1.f) + perpR(e) * (r.hw + .45f);
+                const vec2 e = d * float(way), at = f - e * (zebra ? 2.7f : 1.f) + perpR(e) * (half + .45f);
                 if (occ.get(at) & (OC_BUILD | OC_ROAD)) continue;
                 if (!zebra) {
                     float ahead = 0;  // only towards the junction
@@ -759,7 +763,7 @@ void World::props() {
             if (length(r[i]) > 1990 || length(r[i + 1]) > 1990) continue;
             Mesh& m = cAlways[size_t(chunkOf(r[i]))];
             if (b == "wall" || b == "retaining_wall")
-                stripWall(*this, m, r[i], r[i + 1], b == "wall" ? 1.6f : 1.1f, .22f, M_ASHLAR, Color(196, 188, 175));
+                stripWall(*this, m, r[i], r[i + 1], b == "wall" ? 1.6f : 1.1f, .3f, M_SPLIT, Color(255, 250, 238));
             else {
                 vec2 a = r[i], c = r[i + 1];
                 int k = std::max(1, int(length(c - a) / 5));
@@ -1018,7 +1022,7 @@ void World::sports() {
             for (size_t i = 0; i + 1 < d.r.size(); i++)
                 stripWall(*this, cAlways[size_t(chunkOf(d.r[i]))], d.r[i], d.r[i + 1], .35f, .5f, M_CONCRETE,
                           Color(222, 219, 212));
-    // Paving of the civic centre. Praca do Municipio: pale slabs with darker joints; the square north of the library:
+    // Paving of the civic centre. Praca do Municipio: pale granite slabs (square.cpp); the square north of the library:
     // calcada with a lattice of stone bands; the church forecourt: setts with a white lattice.
     const Paths road = unite(unite(unite(pCarriage, pSett), unite(pWalk, pPark)), pBuild);
     Paths aprons;
@@ -1047,7 +1051,7 @@ void World::sports() {
     };
     const Paths p1 = subtract({toPath(plaza)}, road), p2 = subtract({toPath(square)}, unite(road, p1)),
                 p3 = subtract({toPath(forecourt())}, road);
-    lattice(p1, {-6.6f, -15}, 9.6f, .16f, false, true, M_PAVER, Color(214, 207, 197), M_PAVER, Color(168, 162, 154));
+    pavePlaza(p1);
     lattice(p2, {-8, 24}, 6.2f, .17f, true, true, M_CALCADA, Color(216, 212, 204), M_PAVER, Color(158, 150, 139));
     lattice(p3, {-6, -150}, 2.6f, .13f, true, false, M_SETT, Color(142, 140, 138), M_PAVER, Color(240, 238, 232));
     drapeAll(intersect(subtract(subtract(unite(aprons), road), unite(unite(p1, p2), p3)), circle), cSurf, M_CALCADA,
@@ -1189,38 +1193,53 @@ void World::shopSigns() {
 void World::finishGround() {
     const int N = GROUND_N;
     std::vector<float> share(size_t(N) * N, 0), t(share.size());
+    std::vector<uint8_t> todo(share.size());
     auto paved = [&](size_t q) { return (groundClass[q * 2] & 127) == G_PAVED; };
-    for (size_t q = 0; q < share.size(); q++) share[q] = paved(q);
+    const int B = 32, M = N / B;  // only blocks with paving in or beside them need work
+    std::vector<uint8_t> has(size_t(M) * M, 0);
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++) {
+            const size_t q = size_t(j) * N + size_t(i);
+            if (paved(q)) share[q] = 1, todo[q] = 1, has[size_t(j / B) * M + size_t(i / B)] = 1;
+        }
+    std::vector<std::pair<int, int>> work;
+    for (int j = 0; j < M; j++)
+        for (int i = 0; i < M; i++) {
+            bool any = false;
+            for (int a = std::max(0, j - 1); a <= std::min(M - 1, j + 1); a++)
+                for (int b = std::max(0, i - 1); b <= std::min(M - 1, i + 1); b++) any |= has[size_t(a) * M + size_t(b)];
+            if (any) work.push_back({i * B, j * B});
+        }
+    auto each = [&](auto f) {
+        for (auto [x, y] : work)
+            for (int j = std::max(1, y); j < std::min(N - 1, y + B); j++)
+                for (int i = std::max(1, x); i < std::min(N - 1, x + B); i++) f(i, j, size_t(j) * N + size_t(i));
+    };
     static const float K[] = {.24f, .2f, .12f, .06f};
     for (int d = 0; d < 2; d++) {
-        for (int j = 0; j < N; j++)
-            for (int i = 0; i < N; i++) {
-                float s = 0;
-                for (int k = -3; k <= 3; k++) {
-                    const int a = clampv(d ? j + k : i + k, 0, N - 1);
-                    s += K[std::abs(k)] * (d ? share[size_t(a) * N + size_t(i)] : share[size_t(j) * N + size_t(a)]);
-                }
-                t[size_t(j) * N + size_t(i)] = s;
+        each([&](int i, int j, size_t q) {
+            float s = 0;
+            for (int k = -3; k <= 3; k++) {
+                const int a = clampv(d ? j + k : i + k, 0, N - 1);
+                s += K[std::abs(k)] * (d ? share[size_t(a) * N + size_t(i)] : share[size_t(j) * N + size_t(a)]);
             }
+            t[q] = s;
+        });
         share.swap(t);
     }
-    std::vector<uint8_t> todo(share.size());
-    for (size_t q = 0; q < todo.size(); q++) todo[q] = paved(q);
     for (int pass = 0; pass < 7; pass++) {
         const std::vector<uint8_t> before = todo;
-        for (int j = 1; j + 1 < N; j++)
-            for (int i = 1; i + 1 < N; i++) {
-                const size_t q = size_t(j) * N + size_t(i);
-                if (!before[q]) continue;
-                for (size_t o : {q - 1, q + 1, q - size_t(N), q + size_t(N)})
-                    if (!before[o]) {
-                        groundClass[q * 2] = uint8_t((groundClass[o * 2] & 127) | (groundClass[q * 2] & 128));
-                        groundClass[q * 2 + 1] = groundClass[o * 2 + 1];
-                        for (size_t k = 0; k < 3; k++) groundRGBA[q * 4 + k] = groundRGBA[o * 4 + k];
-                        todo[q] = 0;
-                        break;
-                    }
-            }
+        each([&](int, int, size_t q) {
+            if (!before[q]) return;
+            for (size_t o : {q - 1, q + 1, q - size_t(N), q + size_t(N)})
+                if (!before[o]) {
+                    groundClass[q * 2] = uint8_t((groundClass[o * 2] & 127) | (groundClass[q * 2] & 128));
+                    groundClass[q * 2 + 1] = groundClass[o * 2 + 1];
+                    for (size_t k = 0; k < 3; k++) groundRGBA[q * 4 + k] = groundRGBA[o * 4 + k];
+                    todo[q] = 0;
+                    break;
+                }
+        });
     }
     groundKind.assign(share.size() * 4, 0);
     for (int j = 0; j < N; j++)
@@ -1383,6 +1402,13 @@ void World::pack() {
     for (size_t c = 0; c < chunks.size(); c++) {
         Chunk& k = chunks[c];
         k.terrain = {uint32_t(ti.size()), uint32_t(idx[c].size())};
+        k.from = k.lo - vec2(7, 7);  // tree crowns
+        k.to = k.hi + vec2(7, 7);
+        for (const Mesh* q : {&cAlways[c], &cFar[c]})
+            for (auto& v : q->v) {
+                k.from = {std::min(k.from.x, v.p.x), std::min(k.from.y, -v.p.z)};
+                k.to = {std::max(k.to.x, v.p.x), std::max(k.to.y, -v.p.z)};
+            }
         ti.insert(ti.end(), idx[c].begin(), idx[c].end());
         put(surf, cSurf[c], k.surf);
         put(surf, cOver[c], k.over);

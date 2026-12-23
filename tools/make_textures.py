@@ -279,6 +279,48 @@ def split_granite():  # "perpianho": split-faced granite blocks, the usual wall 
     return c, h
 
 
+def rubble():  # old granite walls: blocks of every size, small stones in the gaps, sandy joints
+    S, n = 3.2, 64  # 5 cm cells
+    ident = -np.ones((n, n), np.int32)
+    count = 0
+    for tries, wide, tall in ((260, (10, 19), (6, 10)), (900, (6, 13), (4, 8)), (4000, (3, 8), (2, 5)), (9000, (1, 4), (1, 3)), (30000, (1, 2), (1, 2))):
+        for _ in range(tries):
+            w, h = int(rng.integers(wide[0], wide[1] + 1)), int(rng.integers(tall[0], tall[1] + 1))
+            x, y = np.ix_((np.arange(h) + rng.integers(n)) % n, (np.arange(w) + rng.integers(n)) % n)
+            if (ident[x, y] < 0).all():
+                ident[x, y] = count
+                count += 1
+    for y, x in np.argwhere(ident < 0):
+        ident[y, x] = count
+        count += 1
+    x, y = grid()
+    x = x + (noise(12, 3) - 0.5) * 0.09 / S + (noise(60, 2) - 0.5) * 0.02 / S  # no edge is quite straight
+    y = y + (noise(12, 3) - 0.5) * 0.09 / S + (noise(60, 2) - 0.5) * 0.02 / S
+    ident = ident[(y * n).astype(np.int32) % n, (x * n).astype(np.int32) % n]
+    e = np.zeros((N, N), np.uint8)
+    for a in (0, 1):
+        for s in (1, -1):
+            e |= (ident != np.roll(ident, s, a)).astype(np.uint8)
+    p = 128
+    d = cv2.distanceTransform(1 - cv2.copyMakeBorder(e, p, p, p, p, cv2.BORDER_WRAP), cv2.DIST_L2, 5)[p:-p, p:-p] * S / N
+    g, gh = granite(S, 0.007)
+    st = faces(fit(colour("Concrete032")), ident, count, S, 620, turn=True)
+    st = saturate(st / st.mean((0, 1)), 0.5)
+    tone, warm = pick(count, 0.66, 1.2)[ident], np.clip(rng.normal(0.55, 0.3, count), 0, 1.2).astype(np.float32)[ident]
+    c = g * st**1.3 * tone[..., None] * (1 + warm[..., None] * np.array([0.16, 0.0, -0.26], np.float32))
+    lichen = step(0.62, 0.86, noise(20, 4)) * 0.5
+    c = c * (1 - lichen[..., None] * np.array([0.45, 0.42, 0.36], np.float32))
+    edge = d + (noise(160, 2) - 0.5) * 0.012
+    j = step(0.004, 0.013, edge)
+    mortar = fit(colour("Plaster003"))
+    mortar = mortar / mortar.mean() * np.array([0.98, 0.84, 0.64], np.float32) * (0.7 + 0.4 * noise(40, 3))[..., None]
+    c = c * j[..., None] + mortar * (1 - j[..., None])
+    c *= (0.62 + 0.38 * step(0.0, 0.02, np.abs(edge - 0.006)))[..., None]  # dark line where stone and mortar part
+    bulge = step(0, 0.09, d) ** 0.7
+    h = j * (0.3 + 0.38 * bulge + 0.22 * pick(count, 0, 1)[ident]) + 0.12 * unit(blur(gh, 2)) * j + 0.1 * noise(48, 4) * j
+    return c, h
+
+
 def roof_tiles():  # clay tiles with a rolled edge, 22 cm wide and 36 cm showing
     src, sh = fit(colour("RoofingTiles013A"), 2080), fit(height("RoofingTiles013A"), 2080)
     k = 160  # 13 x 13 tiles in the scan
@@ -773,6 +815,7 @@ MATERIALS = {
     "turf": (lawn, (0.27, 0.327, 0.134)),
     "split": (split_granite, (0.4, 0.37, 0.32)),
     "gtile": (glazed, (GREY, GREY, GREY)),
+    "rubble": (rubble, (0.46, 0.4, 0.31)),
 }
 LEAVES = ["oak", "plane", "pine", "eucalypt", "olive", "cypress", "palm", "vine", "shrub", "lime", "ginkgo"]
 

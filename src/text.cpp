@@ -107,4 +107,53 @@ void Ui::minimap(float cx, float cy, float r, vec2 c, float m, float head, float
     }
     quad(p, t, Color(255, 255, 255), 2, cx, H - cy, r);
 }
+
+std::vector<Letter> letterShapes(const std::string& s, const std::string& font) {
+    std::vector<Letter> out;
+    bool ok;
+    const std::string d = readFile(findData("fonts/" + font), &ok);
+    stbtt_fontinfo fi;
+    if (!ok || !stbtt_InitFont(&fi, (const unsigned char*)d.data(), 0)) return out;
+    int x0, y0, x1, y1;
+    stbtt_GetCodepointBox(&fi, 'V', &x0, &y0, &x1, &y1);
+    const float k = 1.f / float(y1);
+    float pen = 0;
+    for (size_t i = 0; i < s.size();) {
+        const unsigned c = (unsigned char)s[i];
+        int code = int(c);
+        if (c >= 0xC0 && i + 1 < s.size()) code = int((c & 31) << 6 | ((unsigned char)s[i + 1] & 63)), i++;
+        i++;
+        stbtt_vertex* v = nullptr;
+        const int n = stbtt_GetCodepointShape(&fi, code, &v);
+        Paths all;
+        Ring r;
+        auto close = [&] {
+            if (r.size() > 2) all.push_back(toPath(r));
+            r.clear();
+        };
+        for (int j = 0; j < n; j++) {
+            const vec2 p(pen + float(v[j].x) * k, float(v[j].y) * k);
+            if (v[j].type == STBTT_vmove) close();
+            if (v[j].type == STBTT_vcurve && !r.empty()) {
+                const vec2 a = r.back(), q(pen + float(v[j].cx) * k, float(v[j].cy) * k);
+                for (int t = 1; t < 5; t++) {
+                    const float u = float(t) / 5;
+                    r.push_back(mix(mix(a, q, u), mix(q, p, u), u));
+                }
+            }
+            r.push_back(p);
+        }
+        close();
+        stbtt_FreeShape(&fi, v);
+        int adv, lsb;
+        stbtt_GetCodepointHMetrics(&fi, code, &adv, &lsb);
+        Letter l;
+        if (!all.empty()) l.shape = toPolys(all);
+        l.from = pen;
+        pen += float(adv) * k;
+        l.to = pen;
+        out.push_back(std::move(l));
+    }
+    return out;
+}
 }  // namespace vv

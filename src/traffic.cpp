@@ -17,7 +17,8 @@ void Traffic::build(const World& w) {
         for (size_t i = 0; i + 1 < o.v.size(); i++) {
             const int a = o.v[i], b = o.v[i + 1];
             if (length(w.rv[size_t(a)].p) > 1985 || length(w.rv[size_t(b)].p) > 1985) continue;
-            const float side = o.oneway ? std::min(.4f, o.hw * .15f) : std::min(o.hw * .5f, 1.75f);
+            const float half = std::min(o.w[i], o.w[i + 1]),
+                        side = o.oneway ? std::min(.4f, half * .15f) : std::min(half * .5f, 1.75f);
             out[size_t(a)].push_back({b, int(r), side, limit});
             if (!o.oneway) out[size_t(b)].push_back({a, int(r), side, limit});
             for (int k = o.cls <= RC::Tertiary ? 3 : 1; k > 0; k--) starts.push_back(a);

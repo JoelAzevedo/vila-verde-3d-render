@@ -40,7 +40,8 @@ struct Road {
     Surf surf = Surf::Asphalt;
     std::vector<int> v;
     std::string name, ref;
-    float hw = 3, walk = 0, len = 0;
+    float hw = 3, walk = 0, len = 0;  // usual half width, pavement on each side, length
+    std::vector<float> w;             // half width at each vertex, less where a building stands close
     int lanes = 0;
     bool oneway = false, bridge = false, roundabout = false, urban = false, closed = false;
 };
@@ -236,7 +237,8 @@ struct Range {
 
 struct Chunk {
     bool used = false;
-    vec2 lo, hi;
+    vec2 lo, hi;    // the square of ground
+    vec2 from, to;  // what stands in it may reach over its edge
     float zlo = 1e9f, zhi = -1e9f;
     std::vector<int> buildings, lots;
     Range terrain, surf, over, always, far, water;
@@ -343,6 +345,8 @@ public:
     bool blocked(vec2 p, float radius) const;  // walking collision
     bool sees(vec3 from, vec3 to) const;       // true when no building stands between two points
     float groundAt(vec2 p) const;              // terrain, or bridge deck where there is one
+    float platform(vec2 p) const;              // height of the raised square in front of the town hall
+    float floorAt(vec2 p) const;               // terrain, or the slabs of that square
 
     static constexpr int GROUND_N = 2048, MINI_N = 1024;
     Projection proj;
@@ -369,6 +373,7 @@ public:
     std::vector<Sign> signs;
     Poly town;
     Ring plaza, square;
+    std::vector<float> avenue;  // heights of the avenue beside the plaza, every 5 m
     std::vector<Chunk> chunks;
     std::vector<TerrainVertex> tv;
     std::vector<uint32_t> ti;
@@ -392,7 +397,7 @@ public:
     Ring wayRing(const OsmWay& w) const;
     bool freeRect(vec2 c, vec2 u, float hu, float hv, uint8_t mask) const;
     void mark(const Ring& r, uint8_t bit, float grow = 0);
-    vec2 roadPoint(const Road& r, float s, vec2* dir = nullptr, float* h = nullptr) const;
+    vec2 roadPoint(const Road& r, float s, vec2* dir = nullptr, float* h = nullptr, float* half = nullptr) const;
     int nearestRoad(vec2 p, float maxDist, float* s = nullptr, bool named = false) const;
     void add(IT t, vec2 p, float scale, float yaw, float tint = 0, float a = 0, float b = 0, float lift = 0);
     void addAt(IT t, vec3 p, float scale, float yaw, float tint = 0, float a = 0, float b = 0);
@@ -408,9 +413,14 @@ public:
 private:
     void parseAreas();
     void parseBuildings();
+    void narrow(Road& r) const;
     void parseRoads();
     void parseStreams();
     void shapeTerrain();
+    void raisePlaza();                    // square.cpp
+    void pavePlaza(const Paths& ground);  // square.cpp
+    Terrain deck() const;
+    void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;
     void surfaces();
     void markings();
     void bridges();
@@ -447,6 +457,8 @@ void hipRoof(Mesh& m, const Ring& fp, float overhang, float zEave, float pitch, 
 void gableRoof(Mesh& m, vec2 c, vec2 u, float hu, float hv, float overU, float overV, float zEave, float pitch,
                Color tile, Color soffit, Color gableWall, Mat gableMat = M_PLASTER);
 void flatRoof(Mesh& m, const Ring& fp, float z, float parapet, Color wall, Color deck);
+
+const Color SLABS(216, 214, 207, 200);  // granite slabs with fine joints: the shader knows them by the alpha value
 
 // landmark numbers used by Building::landmark
 enum {
