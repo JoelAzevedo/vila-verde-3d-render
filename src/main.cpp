@@ -30,7 +30,7 @@ static const Place PLACES[] = {
     {"Overview", {-300, -2350}, 1180, {40, -330}, 0},
     {"Library", {47, -27}, 8.5f, {-1, 1}, 5.4f},
     {"Town square", {-14.5f, -58}, 1.7f, {-3, -4}, 6},
-    {"New parish church", {-43, -136}, 9, {6, -152}, 13},
+    {"New parish church", {-37, -120}, 8, {2.4f, -150.8f}, 15},
     {"Chapel of Santo António", {18.5f, 9.5f}, 2.4f, {45, 1}, 4.5f},
     {"Praça da República", {96, 78}, 34, {52, 190}, 0},
     {"Old church of São Paio", {372, -664}, 9, {410, -680}, 5},
@@ -39,6 +39,16 @@ static const Place PLACES[] = {
     {"Rio Homem", {1452, -1190}, 24, {1330, -1400}, 0},
 };
 static const int NPLACES = int(sizeof PLACES / sizeof *PLACES);
+
+// Size of the window in the units of the mouse position, and in pixels. Inside a web page the page decides both.
+#ifdef __EMSCRIPTEN__
+static int pageW = 1280, pageH = 720;
+static void windowSize(GLFWwindow*, int& w, int& h) { w = pageW, h = pageH; }
+static void pixelSize(GLFWwindow*, int& w, int& h) { w = pageW, h = pageH; }
+#else
+static void windowSize(GLFWwindow* win, int& w, int& h) { glfwGetWindowSize(win, &w, &h); }
+static void pixelSize(GLFWwindow* win, int& w, int& h) { glfwGetFramebufferSize(win, &w, &h); }
+#endif
 
 struct App {
     GLFWwindow* win = nullptr;
@@ -64,7 +74,8 @@ struct App {
     float axes[3] = {0, 0, 0};
     int fbW = 1280, fbH = 720;
     float ui = 1;
-    float page = 0;  // pixels per CSS pixel when the program runs inside the web page, which has its own buttons; else 0
+    float page =
+        0;  // pixels per CSS pixel when the program runs inside the web page, which has its own buttons; else 0
     bool clockRun = false;
 
     void say(const std::string& s) {
@@ -474,6 +485,9 @@ struct App {
             bool hit = false;
             for (auto& q : used) hit |= b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0;
             if (hit) continue;
+            bool hidden = (l.kind == 0 || l.kind == 2) && d < 900 && !world.sees(cam.eye, l.p);
+            if (hidden && l.kind == 2) continue;
+            if (hidden) al *= .5f;  // behind other buildings
             used.push_back(b);
             if (++shown > 46) break;
             vec4 bt = r.viewProj.mul(l.p - vec3(0, l.kind == 1 ? 26.f : l.prio >= 8 ? 1.5f : 3.f, 0));
@@ -543,13 +557,13 @@ struct App {
         float now = float(glfwGetTime()), dt = std::min(.1f, now - last);
         last = now;
         int w, h;
-        glfwGetFramebufferSize(win, &w, &h);
+        pixelSize(win, w, h);
         if (w > 0 && h > 0) {
             fbW = w;
             fbH = h;
         }
         int ww, wh;
-        glfwGetWindowSize(win, &ww, &wh);
+        windowSize(win, ww, wh);
         ui = clampv(page > 0 ? page : ww > 0 ? float(fbW) / ww : 1.f, 1.f, 3.f);
         if (ui < 1.01f && fbH > 1700) ui = 1.6f;
         if (!ready) {
@@ -676,7 +690,7 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
     } else {
         if (app.drag && app.still < 5) {
             int ww, wh;
-            glfwGetWindowSize(w, &ww, &wh);
+            windowSize(w, ww, wh);
             app.click({float(x * app.fbW / std::max(1, ww)), float(y * app.fbH / std::max(1, wh))});
         }
         app.drag = false;
@@ -684,7 +698,7 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
 }
 static void onMove(GLFWwindow* w, double x, double y) {
     int ww, wh;
-    glfwGetWindowSize(w, &ww, &wh);
+    windowSize(w, ww, wh);
     app.mouse = {float(x * app.fbW / std::max(1, ww)), float(y * app.fbH / std::max(1, wh))};
     if (app.drag && app.ready) {
         app.look(float(x - app.mx), float(y - app.my));
@@ -734,7 +748,6 @@ static void tick() { app.frame(); }
 
 #ifdef __EMSCRIPTEN__
 static int run(int argc, char** argv);
-static int pageW = 1280, pageH = 720;
 extern "C" {
 // The page decides when to begin and how large the picture is, in device pixels.
 EMSCRIPTEN_KEEPALIVE void vv_start(int low, int w, int h, float scale) {
@@ -746,7 +759,9 @@ EMSCRIPTEN_KEEPALIVE void vv_start(int low, int w, int h, float scale) {
 }
 EMSCRIPTEN_KEEPALIVE void vv_resize(int w, int h, float scale) {
     app.page = scale;
-    if (app.win) glfwSetWindowSize(app.win, w, h);
+    pageW = w;
+    pageH = h;
+    emscripten_set_canvas_element_size("#canvas", w, h);
 }
 }
 static int run(int argc, char** argv) {

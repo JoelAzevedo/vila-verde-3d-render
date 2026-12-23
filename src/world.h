@@ -245,7 +245,9 @@ public:
     std::vector<Step> steps();                     // generation, split so a loading bar can be drawn between steps
     void buildDetail(int chunk, Mesh& out) const;  // close-up geometry of one chunk, made on demand
     std::string streetAt(vec2 p) const;
+    const Building* buildingAt(vec2 p, float within) const;
     bool blocked(vec2 p, float radius) const;  // walking collision
+    bool sees(vec3 from, vec3 to) const;       // true when no building stands between two points
     float groundAt(vec2 p) const;              // terrain, or bridge deck where there is one
 
     Projection proj;

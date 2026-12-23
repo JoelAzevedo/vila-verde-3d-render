@@ -22,3 +22,7 @@ Cpp11BracedListStyle: true
 BreakStringLiterals: false
 ReflowComments: true
 PenaltyReturnTypeOnItsOwnLine: 1000
+RawStringFormats:
+  - Language: Cpp
+    Delimiters: [GLSL]
+    BasedOnStyle: Google

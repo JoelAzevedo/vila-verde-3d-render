@@ -111,8 +111,7 @@ static void belfry(Mesh& m, vec2 c, vec2 u, float h, float z0, float zShaft, flo
     m.box(c, v, .36f, .035f, q.y + .72f, q.y + .8f, M_PLAIN, IRON, true, true);
 }
 
-// ---- the library: 19th-century former town hall, two floors, hipped roof
-// ---------------------------------------------
+// ---------------------------------------------------------------- the library, in the former town hall
 static void library(const World& w, const Building& b, Mesh& m) {
     float lo, hi;
     w.ter.range(b.fp, lo, hi);
@@ -203,8 +202,8 @@ static void library(const World& w, const Building& b, Mesh& m) {
     }
 }
 
-// ---- new parish church of Sao Paio: slender tiled front with one central bell tower, short nave, wide crossing
-// ---------
+// ---------------------------------------------------------------- new parish church of Sao Paio: tiled front, one
+// central bell tower, short nave, wide crossing
 static void newChurch(const World& w, const Building& b, Mesh& m) {
     float lo, hi;
     w.ter.range(b.fp, lo, hi);
@@ -310,8 +309,7 @@ static void newChurch(const World& w, const Building& b, Mesh& m) {
     steps(m, tc - f.u * th, f.v, -f.u, 3.4f, z0, std::min(z0 - .1f, w.ter.at(tc - f.u * (th + 2.4f)) + .02f), .42f);
 }
 
-// ---- chapels and village churches
-// --------------------------------------------------------------------------------------
+// ---------------------------------------------------------------- chapels and village churches
 struct ChurchSpec {
     vec2 front;
     vec2 u;

@@ -503,8 +503,7 @@ int World::addBuilding(Building b) {
     return int(buildings.size()) - 1;
 }
 
-// ---- one generic building
-// ---------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------- one generic building
 static bool partyWall(const World& w, const Building& b, const Wall& wl) {  // another building stands against this wall
     int hit = 0;
     int ci = b.chunk % NCH, cj = b.chunk / NCH;
@@ -934,8 +933,7 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
     }
 }
 
-// ---- plot around an estimated house: walls, gate, hedge
-// -----------------------------------------------------------------
+// ---------------------------------------------------------------- plot around an estimated house: walls, gate, hedge
 void meshLot(const World& w, const Lot& l, Mesh& m, bool detail) {
     float k = h01(l.seed, 1);
     const Building& b = w.buildings[size_t(l.building)];

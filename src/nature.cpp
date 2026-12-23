@@ -64,6 +64,9 @@ static Parcel parcelAt(vec2 p) {
             hash2(si, sj, 67)};
 }
 
+// Width of the paving around a landmark.
+static float apron(const Building& b) { return b.landmark == LM_NEWCHURCH || b.landmark == LM_LIBRARY ? 5.5f : 4.f; }
+
 void World::landCover() {
     const int N = GROUND_N;
     Raster<uint8_t> cls(N, 2.f, uint8_t(G_MEADOW));
@@ -115,6 +118,7 @@ void World::landCover() {
                 pid[q] = uint16_t(k.id);
                 c = k.r < .34f ? G_MEADOW : k.r < .56f ? G_DRY : k.r < .72f ? G_SOIL : G_LAWN;
                 if (k.edge < 1.4f) c = G_DRY;
+                if (length(p) < 330) c = k.r < .8f ? G_LAWN : G_MEADOW;  // mown around the centre
             } else {
                 Parcel k = parcelAt(p);
                 ang[q] = k.ang;
@@ -224,6 +228,8 @@ void World::landCover() {
     addHard(pDrive);
     addHard(pYard);
     mark(plaza, OC_PATH);
+    for (auto& b : buildings)
+        if (b.landmark) mark(b.fp, OC_PATH, apron(b));
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             vec2 p = cls.centre(i, j);
@@ -306,7 +312,8 @@ void World::vegetation() {
     for (float y = -1980; y < 1980; y += 14)
         for (float x = -1980; x < 1980; x += 14) {
             vec2 p(x, y);
-            if (length(p) > 1980 || cls(p) != G_LAWN || !clear(p, 2, HARD | OC_LOT | OC_AREA)) continue;
+            if (length(p) > 1980 || length(p) < 330 || cls(p) != G_LAWN || !clear(p, 2, HARD | OC_LOT | OC_AREA))
+                continue;
             Parcel k = parcelAt(p);
             groves.emplace(k.id, k);
         }
@@ -318,7 +325,7 @@ void World::vegetation() {
         for (float b = -44; b < 44; b += st)
             for (float a = -66; a < 66; a += st) {
                 vec2 p = k.seed + u * a + v * b;
-                if (length(p) > 1990 || cls(p) != G_LAWN || !clear(p, 2, HARD | OC_LOT | OC_AREA) ||
+                if (length(p) > 1990 || length(p) < 330 || cls(p) != G_LAWN || !clear(p, 2, HARD | OC_LOT | OC_AREA) ||
                     parcelAt(p).id != id || q.chance(.08f))
                     continue;
                 plant(I_OLIVE, p, sz * q.range(.85f, 1.12f));
@@ -854,8 +861,7 @@ void World::sports() {
     civic.push_back(toPath(plaza));
     for (auto& b : buildings)
         if (b.landmark)
-            for (auto& q : inflate({toPath(b.fp)}, b.landmark == LM_NEWCHURCH || b.landmark == LM_LIBRARY ? 5.5f : 4.f))
-                civic.push_back(q);
+            for (auto& q : inflate({toPath(b.fp)}, apron(b))) civic.push_back(q);
     civic = subtract(subtract(unite(civic), unite(unite(pCarriage, pSett), unite(pWalk, pPark))), pBuild);
     Paths bands;
     vec2 u = normalize(vec2(.28f, -.96f)), v = perpL(u);

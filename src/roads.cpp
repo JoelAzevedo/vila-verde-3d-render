@@ -303,7 +303,7 @@ void World::shapeTerrain() {
     ter.finish();
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
+// ----------------------------------------------------------------
 void World::perChunk(const Paths& p, const std::function<void(int, const Polys&)>& f) const {
     std::function<void(const Paths&, int, int, int)> rec = [&](const Paths& q, int i, int j, int n) {
         if (q.empty()) return;

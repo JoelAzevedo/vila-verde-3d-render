@@ -326,7 +326,7 @@ void World::parseBuildings() {
     stats.realBuildings = int(buildings.size());
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
+// ----------------------------------------------------------------
 void World::mark(const Ring& r, uint8_t bit, float grow) {
     Poly p;
     if (grow != 0) {
@@ -705,20 +705,34 @@ void World::infill() {
     pDrive = dr;
 }
 
-bool World::blocked(vec2 p, float rad) const {
+// The building at a point, or within a distance of it; canopies are walked under and do not count.
+const Building* World::buildingAt(vec2 p, float within) const {
     int ci = chunkOf(p) % NCH, cj = chunkOf(p) / NCH;
-    if (length(p) > MODEL_RADIUS - 1) return true;
     for (int dj = -1; dj <= 1; dj++)
         for (int di = -1; di <= 1; di++) {
             int i = ci + di, j = cj + dj;
             if (i < 0 || j < 0 || i >= NCH || j >= NCH) continue;
             for (int k : chunks[size_t(j * NCH + i)].buildings) {
                 auto& b = buildings[size_t(k)];
-                if (b.kind == BK::Canopy || length(b.c - p) > b.rad + rad) continue;
-                if (inside(b.fp, p) || distToRing(b.fp, p) < rad) return true;
+                if (b.kind == BK::Canopy || length(b.c - p) > b.rad + within) continue;
+                if (inside(b.fp, p) || distToRing(b.fp, p) < within) return &b;
             }
         }
-    return false;
+    return nullptr;
+}
+bool World::blocked(vec2 p, float rad) const { return length(p) > MODEL_RADIUS - 1 || buildingAt(p, rad); }
+
+bool World::sees(vec3 from, vec3 to) const {
+    vec2 a = toMap(from), b = toMap(to);
+    const int n = int(length(b - a) / 2.5f);
+    for (int i = 1; i < n; i++) {
+        float t = float(i) / float(n);
+        vec2 p = mix(a, b, t);
+        if (!(occ.get(p) & OC_BUILD)) continue;
+        const Building* q = buildingAt(p, 0);
+        if (q && lerp(from.y, to.y, t) < q->eave() && !inside(q->fp, b)) return false;
+    }
+    return true;
 }
 
 void World::buildFar() {
