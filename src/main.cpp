@@ -411,6 +411,10 @@ struct App {
             u.ring(x + n.x, y + n.y, 9 * S, 9 * S, Color(16, 24, 26, 235));
             u.text(x + n.x - r.text.width("N", 11 * S) / 2, y + n.y + 4 * S, 11 * S, "N", ink);
         }
+        {  // the credit the map's licence asks for, wherever there is room
+            float y = !page ? H - 38 * S : W / S >= 1180 ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
+            u.text(18 * S, y, 11.5f * S, "Map © OpenStreetMap contributors", Color(255, 255, 255, 200), .3f, 1);
+        }
         if (!page && !help) {
             std::string k = walk ? "WASD walk, Shift run, F fly" : "WASD fly, Q E down and up, F walk";
             k += ", drag to look, 1 to 9 places, H help";
