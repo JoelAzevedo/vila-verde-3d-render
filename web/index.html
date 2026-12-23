@@ -64,7 +64,14 @@ let sharp=1;                                  // lowered when the device cannot 
 const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2)*sharp;return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
   onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.'),
-  onRuntimeInitialized(){up=true;if(touch){root.classList.add('touch');Module._vv_touch(1)}root.classList.add('run');try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e)}}};
+  onRuntimeInitialized(){
+    if(touch){root.classList.add('touch');Module._vv_touch(1)}
+    requestAnimationFrame(()=>setTimeout(()=>{        // the message is on screen before the program takes over
+      up=true;
+      try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')return fail('The 3D view could not start: '+e)}
+      requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add('run')));
+    },20));
+  }};
 window.Module=Module;
 if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.');
 else{const s=document.createElement('script');s.src='vila_verde.js';s.onerror=()=>fail('Part of the page did not load. Check the connection and reload.');document.body.append(s)}

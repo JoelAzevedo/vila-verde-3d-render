@@ -38,7 +38,9 @@ struct Quality {
 class Program {
 public:
     GLuint id = 0;
-    bool build(const char* vs, const char* fs, const std::string& defs, bool common, std::string& err);
+    void start(const char* vs, const char* fs, const std::string& defs, bool common);  // compiles in the background
+    bool done() const;                                                                 // finish() will not have to wait
+    bool finish(std::string& err);
     void use() const { glUseProgram(id); }
     GLint loc(const char* n) const;
     void set(const char* n, int v) const { glUniform1i(loc(n), v); }
@@ -48,6 +50,7 @@ public:
     void set(const char* n, const mat4& m) const { glUniformMatrix4fv(loc(n), 1, GL_FALSE, m.m); }
 
 private:
+    GLuint part[2] = {0, 0};
     mutable std::unordered_map<std::string, GLint> cache;
 };
 struct GpuMesh {
@@ -64,8 +67,11 @@ public:
     int drawn = 0;
     size_t trisDrawn = 0;
     bool init(std::string& err);
-    bool textureStep();     // makes one texture per call, true while there is more to do
-    void upload(World& w);  // moves the generated town to the GPU and frees the CPU copies
+    // Shaders compile in the background while the town is generated.
+    bool startPrograms();                  // hands over a few per call, true while there are more
+    int finishPrograms(std::string& err);  // 1 while some still compile, 0 when all are ready, -1 on an error
+    bool textureStep();                    // makes one texture per call, true while there is more to do
+    void upload(World& w);                 // moves the generated town to the GPU and frees the CPU copies
     void draw(const World& w, const Camera& c, const Env& e, int W, int H, float time, bool finishDetail);
     void flushUi(int W, int H);
     mat4 viewProj;
@@ -76,7 +82,7 @@ private:
     Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pSky, pWire, pGlow, pGtxt, pUi, pBake, pGrass;
     GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tNoise = 0, tAux = 0, tGround = 0, tClass = 0, tMini = 0, tImpA = 0,
            tImpN = 0, tShadow = 0, tHgt = 0, fShadow = 0, vEmpty = 0;
-    int texStep = 0;
+    int texStep = 0, progStart = 0, progDone = 0;
     vec3 texAvg[TEX_LAYERS];
     GpuMesh gTer, gSurf, gStat, gWater, gWire, gText, gUi;
     GLuint bInst = 0;

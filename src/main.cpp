@@ -530,6 +530,7 @@ struct App {
     int texCount = 0;
     bool loadStep() {  // one unit of work; true when everything is ready
         if (ready || failed) return true;
+        if (r.startPrograms()) return false;
         if (step == 0 && steps.empty()) {
             if (!world.load(error)) {
                 failed = true;
@@ -542,10 +543,15 @@ struct App {
         if (step < steps.size()) {
             steps[step].run();
             step++;
-            stage = step < steps.size() ? steps[step].name : "Mixing materials";
+            stage = step < steps.size() ? steps[step].name : "Preparing the graphics card";
             if (step == steps.size()) r.upload(world);
             return false;
         }
+        if (int k = r.finishPrograms(error)) {
+            failed = k < 0;
+            return failed;
+        }
+        stage = "Mixing materials";
         if (r.textureStep()) {
             texCount++;
             return false;

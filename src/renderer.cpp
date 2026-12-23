@@ -1,5 +1,8 @@
 #include "renderer.h"
 #include "shaders.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten/html5.h>
+#endif
 
 namespace vv {
 
@@ -10,38 +13,49 @@ static const char* HEAD =
     "#version 330 core\n";
 #endif
 
-static GLuint compile(GLenum t, const std::string& s, std::string& err) {
+// Compiling is only started here. Asking for the result makes the browser wait for it, so that is left for finish().
+static GLuint compile(GLenum t, const std::string& s) {
     GLuint k = glCreateShader(t);
     const char* c = s.c_str();
     glShaderSource(k, 1, &c, nullptr);
     glCompileShader(k);
-    GLint ok;
-    glGetShaderiv(k, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        char b[4096];
-        glGetShaderInfoLog(k, sizeof b, nullptr, b);
-        err += b;
-    }
     return k;
 }
-bool Program::build(const char* vs, const char* fs, const std::string& defs, bool com, std::string& err) {
-    std::string e;
-    GLuint a = compile(GL_VERTEX_SHADER, std::string(HEAD) + defs + vs, e),
-           b = compile(GL_FRAGMENT_SHADER, std::string(HEAD) + defs + (com ? glsl::COMMON : "") + fs, e);
+void Program::start(const char* vs, const char* fs, const std::string& defs, bool com) {
+    part[0] = compile(GL_VERTEX_SHADER, std::string(HEAD) + defs + vs);
+    part[1] = compile(GL_FRAGMENT_SHADER, std::string(HEAD) + defs + (com ? glsl::COMMON : "") + fs);
     id = glCreateProgram();
-    glAttachShader(id, a);
-    glAttachShader(id, b);
+    glAttachShader(id, part[0]);
+    glAttachShader(id, part[1]);
     glLinkProgram(id);
+}
+bool Program::done() const {
+#ifdef __EMSCRIPTEN__
+    static const bool parallel =
+        emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(), "KHR_parallel_shader_compile");
+    if (parallel) {
+        GLint v = 1;
+        glGetProgramiv(id, 0x91B1, &v);  // COMPLETION_STATUS_KHR
+        return v != 0;
+    }
+#endif
+    return true;
+}
+bool Program::finish(std::string& err) {
     GLint ok;
     glGetProgramiv(id, GL_LINK_STATUS, &ok);
+    char t[4096];
     if (!ok) {
-        char t[4096];
+        for (GLuint k : part) {
+            t[0] = 0;
+            glGetShaderInfoLog(k, sizeof t, nullptr, t);
+            err += t;
+        }
+        t[0] = 0;
         glGetProgramInfoLog(id, sizeof t, nullptr, t);
-        e += t;
-        err += e;
+        err += t;
     }
-    glDeleteShader(a);
-    glDeleteShader(b);
+    for (GLuint k : part) glDeleteShader(k);
     cache.clear();
     return ok;
 }
@@ -132,23 +146,8 @@ static GLuint texArray(GLenum ifmt, int n, int layers) {
 
 bool Renderer::init(std::string& err) {
     using namespace glsl;
-    std::string A = q.msaa ? "" : "#define NOMSAA\n";
-    bool ok = true;
-    ok &= pObj.build(OBJ_VS, OBJ_FS, A, true, err);
-    ok &= pObjI.build(OBJ_VS, OBJ_FS, A + "#define INST\n", true, err);
-    ok &= pBake.build(OBJ_VS, OBJ_FS, "#define BAKE\n", true, err);
-    ok &= pTer.build(TER_VS, TER_FS, "", true, err);
-    ok &= pImp.build(IMP_VS, IMP_FS, A, true, err);
-    ok &= pSha.build(SHA_VS, SHA_FS, "", false, err);
-    ok &= pShaI.build(SHA_VS, SHA_FS, "#define INST\n", false, err);
-    ok &= pShaImp.build(IMP_VS, SHI_FS, "", false, err);
-    ok &= pSky.build(SKY_VS, SKY_FS, "", true, err);
-    ok &= pWire.build(WIRE_VS, WIRE_FS, "", true, err);
-    ok &= pGlow.build(GLOW_VS, GLOW_FS, "", true, err);
-    ok &= pGtxt.build(GTXT_VS, GTXT_FS, "", true, err);
-    ok &= pUi.build(UI_VS, UI_FS, "", false, err);
-    ok &= pGrass.build(GRA_VS, GRA_FS, A, true, err);
-    if (!ok) return false;
+    pUi.start(UI_VS, UI_FS, "", false);  // the loading screen needs this one at once, the others follow
+    if (!pUi.finish(err)) return false;
     if (!text.init()) {
         err = "fonts not found in data/fonts";
         return false;
@@ -190,6 +189,41 @@ bool Renderer::init(std::string& err) {
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, S, (void*)20);
     glBindVertexArray(0);
     return true;
+}
+
+bool Renderer::startPrograms() {
+    using namespace glsl;
+    const std::string A = q.msaa ? "" : "#define NOMSAA\n";
+    switch (progStart++) {
+        case 0: pObj.start(OBJ_VS, OBJ_FS, A, true); break;
+        case 1: pObjI.start(OBJ_VS, OBJ_FS, A + "#define INST\n", true); break;
+        case 2: pTer.start(TER_VS, TER_FS, "", true); break;
+        case 3: pGrass.start(GRA_VS, GRA_FS, A, true); break;
+        case 4: pBake.start(OBJ_VS, OBJ_FS, "#define BAKE\n", true); break;
+        case 5: pImp.start(IMP_VS, IMP_FS, A, true); break;
+        case 6: pSky.start(SKY_VS, SKY_FS, "", true); break;
+        case 7:
+            pSha.start(SHA_VS, SHA_FS, "", false);
+            pShaI.start(SHA_VS, SHA_FS, "#define INST\n", false);
+            pShaImp.start(IMP_VS, SHI_FS, "", false);
+            break;
+        case 8:
+            pWire.start(WIRE_VS, WIRE_FS, "", true);
+            pGlow.start(GLOW_VS, GLOW_FS, "", true);
+            pGtxt.start(GTXT_VS, GTXT_FS, "", true);
+            break;
+        default: return false;
+    }
+    return true;
+}
+int Renderer::finishPrograms(std::string& err) {
+    Program* const all[] = {&pSha, &pShaI, &pShaImp, &pSky,  &pWire, &pGlow, &pGtxt,
+                            &pImp, &pTer,  &pGrass,  &pBake, &pObjI, &pObj};
+    if (progDone == int(std::size(all))) return 0;
+    Program& p = *all[progDone];
+    if (!p.done()) return 1;
+    progDone++;
+    return p.finish(err) ? 1 : -1;
 }
 
 bool Renderer::textureStep() {
