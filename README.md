@@ -1,29 +1,256 @@
 # Vila Verde 3D render
 
-The centre of Vila Verde, in the district of Braga, Portugal, as a 3D model at real size. One unit in the program is one
-metre in the town. The model is centred on the municipal library and ends at exactly 2,000 m from it.
+O centro de Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
+The centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size.
+
+**[Português](#português)** · **[English](#english)**
+
+**Descarregar / Download:** [Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-windows.exe) ·
+[browser (.html)](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-browser.html) ·
+[todas as versões / all versions](CHANGELOG.md)
+
+![A biblioteca e a praça a norte dela / The library and the square to the north of it](docs/images/library.jpg)
+
+| | |
+|---|---|
+| ![A igreja matriz no seu adro elevado / The parish church on its terrace](docs/images/church.jpg) | ![Os plátanos antigos da avenida / The old plane trees of the avenue](docs/images/avenue.jpg) |
+| ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A praça à luz dos candeeiros / The square by lamp light](docs/images/evening.jpg) |
+| ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) | ![O círculo completo de 2 km / The whole 2 km circle](docs/images/overview.jpg) |
+
+## Português
+
+O centro de Vila Verde como modelo 3D à escala real: uma unidade no programa é um metro na vila. O modelo tem o centro na
+biblioteca municipal e termina exatamente a 2000 m dela.
+
+Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mudar a hora e a data e medir distâncias.
+
+### Descarregar
+
+| | Ficheiro | Como se abre |
+|---|---|---|
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-windows.exe), 23 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.html](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-browser.html), 23 MB | Duplo clique. Abre no Chrome, no Edge, no Firefox ou no Safari, mesmo sem internet. |
+
+Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
+[CHANGELOG.md](CHANGELOG.md) e em [Releases](https://github.com/JoelAzevedo/vila-verde-3d-render/releases). O número da versão aparece no programa ao carregar em `H`.
+
+- O repositório é privado, por isso os links só funcionam com sessão iniciada no GitHub, numa conta com acesso a ele.
+- O programa não tem assinatura digital. Na primeira vez, o Windows pode avisar que protegeu o PC: carregue em «Mais
+  informações» e depois em «Executar mesmo assim».
+
+### O que é real e o que é estimado
+
+| Parte do modelo | De onde vem |
+|---|---|
+| Ruas, caminhos, ribeiros, campos de jogos, linhas elétricas, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua. Sobreposta à fotografia aérea oficial de 2025, acerta nos lancis do centro em quase todo o lado. Dois cruzamentos da avenida dos plátanos estão tapados pelas árvores na fotografia aérea e foram deslocados cerca de 4 m, com base em imagens ao nível da rua. |
+| Contornos de 4711 edifícios | **Do mapa.** 109 vêm do OpenStreetMap, 1093 foram traçados à vista sobre a fotografia aérea de 2025, sobretudo no centro e onde faltavam nas outras fontes, e 3509 foram traçados automaticamente pela Microsoft e publicados pela Overture Maps. Os automáticos podem ter um desvio de 3 ou 4 m. |
+| Biblioteca, câmara municipal, tribunal, solar, capela, igreja matriz, Praça do Município e avenida dos plátanos | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As posições vêm do mapa e da fotografia aérea. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Fachadas à volta da Praça da República e em cerca de dez ruas do centro | **Vistas em imagens ao nível da rua:** número de pisos, cor, azulejos, varandas, lojas. São cerca de 100 edifícios. |
+| Alturas, fachadas e cores de todos os outros edifícios | **Estimadas** a partir do tamanho, da posição e, nos edifícios traçados à vista, da cor e da forma do telhado na fotografia. |
+| Bosques, campos, vinhas, pomares, áreas construídas | **Oficiais.** Carta de Uso e Ocupação do Solo de 2025 (COS2025), da Direção-Geral do Território, completada com cerca de 1100 árvores isoladas e com campos, jardins, piscinas e parques de estacionamento traçados sobre a fotografia. |
+| Terreno | **Medido, mas com pouco detalhe.** Dados de altitude da NASA, com um ponto a cada 30 m, mais ou menos. As cotas podem falhar por alguns metros. Três zonas do centro foram corrigidas à vista, e só existem os muros e os socalcos do centro. |
+| Carros estacionados e em movimento, mobiliário urbano, plantas dos jardins privados | **Estimados.** É o programa que os coloca. |
+
+Carregue em `V` no programa para ver isto a cores: os contornos que vêm do mapa ou da fotografia aparecem a azul e os
+colocados à vista a laranja.
+
+![Contornos do mapa a azul, os colocados à vista a laranja](docs/images/mapped-estimated.jpg)
+
+### Como é desenhado
+
+Os materiais são digitalizações fotográficas: reboco, granito, telhas, azulejos, calçada, asfalto, casca de árvore, folhas,
+terra. A luz vem de um modelo físico da atmosfera sobre Vila Verde, com o sol na posição certa para a data e a hora
+escolhidas. As nuvens têm volume e fazem sombra na vila. As paredes e as ruas devolvem luz umas às outras, os vidros, a pintura dos
+carros e a água refletem o que têm à volta, e as sombras ficam mais suaves com a distância. Ao anoitecer acendem-se os
+candeeiros, as janelas e os faróis.
+
+Há três níveis de qualidade: 0 para máquinas modestas, 1 para o uso normal e 2 para placas gráficas rápidas. O programa
+escolhe o nível pela placa gráfica e baixa a resolução quando ela não acompanha. Para o escolher, inicie-o com `--quality 0`,
+`1` ou `2`.
+
+### Compilar e executar
+
+Precisa do CMake 3.16 ou mais recente, de um compilador de C++17 e de uma placa gráfica com OpenGL 3.3. A única biblioteca
+externa é a GLFW, que o CMake descarrega se não estiver instalada.
+
+**Windows**, com o Visual Studio e a componente «Desktop development with C++»:
+
+```bat
+cmake -S . -B build
+cmake --build build --config Release
+build\Release\vila_verde.exe
+```
+
+**macOS e Linux**:
+
+```sh
+cmake -S . -B build
+cmake --build build -j
+./build/vila_verde
+```
+
+No Ubuntu ou no Debian, instale primeiro as ferramentas com `sudo apt install build-essential cmake libglfw3-dev`. No
+macOS, use `xcode-select --install` e `brew install cmake`.
+
+Foi compilado e executado em Linux com o GCC e no navegador com o Clang, incluindo o Chrome em Windows. O `.exe` para
+descarregar é compilado em Linux com o MinGW e foi testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi
+experimentado.
+
+### Controlos
+
+Os textos do programa estão em inglês.
+
+| Tecla | Ação |
+|---|---|
+| `W` `A` `S` `D` ou setas | Mover |
+| Arrastar com o rato | Olhar em volta |
+| `Q` `E` | Descer e subir |
+| `Shift` | Mais depressa |
+| Roda do rato | Avançar ou recuar; a andar a pé, faz zoom |
+| `F` | Andar a pé ou voar. A pé, os olhos ficam a 1,70 m do chão e não se passa através das paredes |
+| `1` a `9`, `0` | Ir para um ponto de interesse; `0` mostra tudo |
+| `T`, `Shift` `T` | Mais tarde ou mais cedo no dia |
+| `Y`, `Shift` `Y` | Uma semana depois ou antes. O sol fica onde está em Vila Verde nessa data |
+| `N`, `K` | Noite ou dia; pôr o relógio a andar |
+| `L` | Nomes: pontos de interesse e ruas, também lojas, ou nenhuns |
+| `R` | Medir: clique em dois pontos |
+| `V` | Mostrar que contornos de edifícios vêm do mapa |
+| `M`, `U` | Minimapa; esconder todos os painéis |
+| `P` | Guardar uma imagem |
+| `G` | Velocidade do desenho, em imagens por segundo |
+| `H` | Mostrar estes controlos |
+| `F11`, `Esc` | Ecrã inteiro; sair |
+
+Os pontos de interesse são a biblioteca (1), a Praça do Município (2), a igreja matriz (3), a capela de Santo António (4),
+a Praça da República (5), a igreja velha de São Paio (6), o estádio do Vilaverdense (7), a igreja de Barbudo (8) e o rio
+Homem (9).
+
+### Verificar a escala
+
+```sh
+./build/vila_verde --check
+```
+
+Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 8555 pontos do mapa
+dentro do círculo. O maior erro é de 10,6 cm, no limite do modelo. `ctest --test-dir build` faz a mesma verificação.
+
+| Da biblioteca até | Modelo | Real |
+|---|---|---|
+| Câmara municipal | 81,29 m | 81,29 m |
+| Igreja matriz | 153,03 m | 153,03 m |
+| Igreja velha de São Paio | 790,88 m | 790,89 m |
+| Quinta da Praia Verde | 1659,68 m | 1659,71 m |
+
+Isto diz respeito às posições no mapa. A fidelidade do mapa ao terreno depende do OpenStreetMap.
+
+### Imagens sem abrir uma janela
+
+```sh
+./build/vila_verde --shot church.png --view 3 --time 18:30 --size 1920x1080 --no-ui
+./build/vila_verde --shot above.png --cam -120,-330,120,18,-24,60
+```
+
+`--cam` recebe os metros para leste e para norte da biblioteca, a altura acima do chão em metros, a direção da bússola, a
+inclinação e o campo de visão. `--samples` define quantos fotogramas se juntam numa imagem, 24 se não indicar nada.
+`--help` mostra as restantes opções. Num computador sem ecrã, ponha `xvfb-run` antes do comando.
+
+### No navegador
+
+O mesmo C++ compila para WebAssembly com o [Emscripten](https://emscripten.org):
+
+```sh
+emcmake cmake -S . -B build-web
+cmake --build build-web
+python3 -m http.server -d build-web
+```
+
+Depois abra http://localhost:8000. A página escolhe a qualidade sozinha; para a escolher, acrescente `?quality=0`, `1` ou
+`2` ao endereço.
+
+### Fazer uma versão nova
+
+1. Escreva o número novo em `VERSION`. Em `CHANGELOG.md`, acrescente uma secção com esse número, os dois links e o que mudou.
+2. Faça commit e push para `main`.
+3. Execute `tools/release.sh` em Ubuntu, que também pode ser o do WSL no Windows.
+
+O script verifica a escala, cria os dois ficheiros, põe-nos em Releases com o número novo, descarrega-os outra vez e
+compara-os. Os links do início passam a dar a versão nova e as anteriores mantêm os seus. `tools/release.sh --build` só cria
+os ficheiros, na pasta `dist`. As ferramentas de que precisa estão no início do script.
+
+### O código
+
+| Ficheiro | O que faz |
+|---|---|
+| `src/osm`, `src/terrain`, `src/footprints`, `src/geojson` | Leem o mapa, a grelha de altitudes, os contornos dos edifícios e o que foi traçado |
+| `src/landuse.cpp`, `src/traced.cpp` | Põem no modelo a carta de uso do solo e o que foi traçado sobre a fotografia aérea |
+| `src/roads.cpp` | Ruas, passeios, lancis, marcas, passadeiras, pontes, água; nivela o terreno à volta |
+| `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; fachadas, varandas, lojas e telhados |
+| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal e solar; Praça do Município; igreja matriz e o seu adro; capela e outras igrejas |
+| `src/nature.cpp`, `src/models.cpp`, `src/traffic.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e carros; trânsito em movimento |
+| `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Cor do céu, nuvens, posição do sol |
+| `src/surround.cpp` | Quanto céu se vê de cada sítio e quanta luz lhe devolve o que está à volta |
+| `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Desenho: sombras, reflexos, neblina, fusão de fotogramas, curva de tons |
+| `src/textures.cpp`, `data/textures/` | Materiais e folhas |
+| `src/main.cpp`, `src/windows.cpp`, `windows/` | Janela, câmara, controlos e painéis; dados e ícone dentro do `.exe` de Windows |
+| `web/` | Página à volta da versão para o navegador |
+| `tools/release.sh`, `tools/standalone.py` | Criam e publicam uma versão; juntam a versão para o navegador num só ficheiro |
+| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; desenham o ícone |
+
+### Dados e licenças
+
+- Dados do mapa © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright), com a licença
+  [Open Database License](https://opendatacommons.org/licenses/odbl/). Se partilhar o modelo ou imagens dele, mantenha
+  este crédito.
+- Contornos dos edifícios: [Overture Maps Foundation](https://overturemaps.org), versão 2026-12-16.0, com dados do
+  Microsoft ML Buildings, também com a Open Database License.
+- Uso do solo: Carta de Uso e Ocupação do Solo de 2025, © [Direção-Geral do Território](https://www.dgterritorio.gov.pt),
+  CC BY 4.0, recortada ao círculo e simplificada. `data/traced.geojson` foi desenhado à vista sobre o ortofoto de 2025 da
+  mesma entidade, também CC BY 4.0. O ortofoto em si não está neste repositório.
+- Altitude: NASA SRTM, domínio público.
+- Materiais: digitalizações fotográficas do [ambientCG](https://ambientcg.com), CC0. Ramos e casca de árvore do
+  [ez-tree](https://github.com/dgreenheck/ez-tree), licença MIT.
+- O Google Maps e o Street View serviram apenas para consulta visual. Não há neste repositório nenhuma imagem, nenhum
+  mosaico de mapa nem nenhum modelo 3D da Google.
+- O tipo de letra Inter e as letras do letreiro da vila, um subconjunto da Playfair Display, têm a licença SIL Open Font
+  License. O Clipper2, o Earcut e o stb estão em `third_party/`, com as respetivas licenças. O carregador de OpenGL que lá
+  está foi gerado com o [glad](https://github.com/Dav1dde/glad), cujo resultado é do domínio público, com partes da Khronos
+  sob a Apache 2.0. A curva de tons é a AgX, na forma publicada por Benjamin Wrensch, licença MIT.
+
+Os pormenores estão em [docs/DATA.md](docs/DATA.md), em inglês: datas, como atualizar os dados e o que se sabe de cada
+ponto de interesse.
+
+## English
+
+The centre of Vila Verde as a 3D model at real size: one unit in the program is one metre in the town. The model is centred
+on the municipal library and ends at exactly 2,000 m from it.
 
 Written in C++17 with OpenGL. You can fly over the town or walk through its streets, change the time and date, and measure
 distances.
 
-![The library and the square to the north of it](docs/images/library.jpg)
+### Download
 
-| | |
-|---|---|
-| ![The new parish church on its terrace](docs/images/church.jpg) | ![The old plane trees of the avenue](docs/images/avenue.jpg) |
-| ![Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![The square by lamp light](docs/images/evening.jpg) |
-| ![Praça da República from above](docs/images/roofs.jpg) | ![The whole 2 km circle](docs/images/overview.jpg) |
+| | File | How to open it |
+|---|---|---|
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-windows.exe), 23 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.html](https://github.com/JoelAzevedo/vila-verde-3d-render/releases/latest/download/vila-verde-browser.html), 23 MB | Double click. Opens in Chrome, Edge, Firefox or Safari, even without an internet connection. |
 
-## What is real and what is estimated
+These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
+[CHANGELOG.md](CHANGELOG.md) and in [Releases](https://github.com/JoelAzevedo/vila-verde-3d-render/releases). Press `H` in the program to see its version number.
+
+- The repository is private, so the links only work while signed in to GitHub with an account that has access to it.
+- The program has no digital signature. The first time, Windows may say that it protected your PC: choose "More info" and then
+  "Run anyway".
+
+### What is real and what is estimated
 
 | Part of the model | Where it comes from |
 |---|---|
-| Streets, paths, streams, pitches, power lines, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street. Laid over the official aerial photo of 2025, they fit the kerbs of the centre almost everywhere. Two junctions of the plane avenue are hidden under trees on every photo and were moved about 4 m after street pictures. |
+| Streets, paths, streams, pitches, power lines, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street. Laid over the official aerial photo of 2025, they fit the kerbs of the centre almost everywhere. Two junctions of the plane avenue are hidden under trees on the aerial photo and were moved about 4 m after pictures taken from the street. |
 | Outlines of 4,711 buildings | **Mapped.** 109 from OpenStreetMap, 1,093 traced by eye on the aerial photo of 2025, mostly in the centre and wherever the other sources had gaps, and 3,509 that Microsoft traced by machine, published by Overture Maps. The machine-traced ones can be 3 or 4 m off. |
 | Library, town hall, court, manor, chapel, parish church, Praça do Município and the plane avenue | **Modelled one by one** after Street View pictures of 2024 and 2026. Positions come from the map and the photo; heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
 | House fronts around Praça da República and in about ten streets of the centre | **Seen on street pictures**: number of floors, colour, tiles, balconies, shops. About 100 buildings. |
 | Heights, fronts and colours of all other buildings | **Estimated** from size, position and, for the traced ones, the colour and shape of the roof on the photo. |
-| Woods, fields, vineyards, orchards, built-up land | **Official.** The land-use map COS2025 of the Direção-Geral do Território, refined with about 1,100 single trees, fields, gardens, pools and car parks traced on the photo. |
+| Woods, fields, vineyards, orchards, built-up land | **Official.** The land-use map COS2025 of the Direção-Geral do Território, refined with about 1,100 single trees and with fields, gardens, pools and car parks traced on the photo. |
 | Ground | **Measured, but coarse.** NASA elevation data with a point every 30 m or so. Heights can be a few metres off. Three places in the centre were corrected by eye, and only the walls and terraces of the centre are there. |
 | Parked cars, moving cars, street furniture, plants in private gardens | **Estimated.** The program places them. |
 
@@ -31,16 +258,18 @@ Press `V` in the program to see it in colour: outlines from a map or the photo a
 
 ![Mapped outlines in blue, the ones placed by eye in orange](docs/images/mapped-estimated.jpg)
 
-## How it is drawn
+### How it is drawn
 
 The materials are photo scans: plaster, granite, tiles, setts, asphalt, bark, leaves, soil. Light comes from a physical
 model of the air over Vila Verde, with the sun where it stands on the chosen date and time. Clouds are volumes that cast
 shadows on the town. Walls and streets throw light back onto each other, windows, paint and water mirror their
 surroundings, and shadows get softer with distance. Lamps, windows and headlights come on at dusk.
 
-Three levels adapt it to the machine: `--quality 0` for modest hardware, `1` as the usual and `2` for fast graphics cards.
+There are three levels of quality: 0 for modest hardware, 1 as the usual and 2 for fast graphics cards. The program picks
+the level by the graphics card and lowers the resolution when the card cannot keep up. To choose it, start the program with
+`--quality 0`, `1` or `2`.
 
-## Build and run
+### Build and run
 
 You need CMake 3.16 or newer, a C++17 compiler and a graphics card with OpenGL 3.3. The only outside library is GLFW, which
 CMake downloads if it is not installed.
@@ -64,12 +293,10 @@ cmake --build build -j
 On Ubuntu or Debian, install the tools first with `sudo apt install build-essential cmake libglfw3-dev`. On macOS, use
 `xcode-select --install` and `brew install cmake`.
 
-If it runs slowly, start it with `--quality 0`.
+It has been built and run on Linux with GCC and in a browser with Clang, including Chrome on Windows. The `.exe` to download
+is built on Linux with MinGW and was tested with Wine, not on a Windows PC yet. It has not been tried on macOS.
 
-It has been built and run on Linux with GCC and in a browser with Clang. It also compiles for Windows with MinGW, but it
-has not been run on Windows or macOS yet.
-
-## Controls
+### Controls
 
 | Key | Action |
 |---|---|
@@ -88,13 +315,14 @@ has not been run on Windows or macOS yet.
 | `V` | Show which building outlines are mapped |
 | `M`, `U` | Minimap; hide all panels |
 | `P` | Save a picture |
-| `G` | Drawing speed |
+| `G` | Drawing speed, in pictures per second |
 | `H` | Show these controls |
+| `F11`, `Esc` | Full screen; quit |
 
-The landmarks are the library (1), the town square (2), the new parish church (3), the chapel of Santo António (4), Praça da
+The landmarks are the library (1), Praça do Município (2), the new parish church (3), the chapel of Santo António (4), Praça da
 República (5), the old church of São Paio (6), the Vilaverdense stadium (7), the church of Barbudo (8) and the Rio Homem (9).
 
-## Checking the scale
+### Checking the scale
 
 ```sh
 ./build/vila_verde --check
@@ -112,7 +340,7 @@ The largest error is 10.6 cm, at the edge of the model. `ctest --test-dir build`
 
 This is about positions on the map. How closely the map follows the ground is up to OpenStreetMap.
 
-## Pictures without opening a window
+### Pictures without opening a window
 
 ```sh
 ./build/vila_verde --shot church.png --view 3 --time 18:30 --size 1920x1080 --no-ui
@@ -120,9 +348,10 @@ This is about positions on the map. How closely the map follows the ground is up
 ```
 
 `--cam` takes metres east and north of the library, metres above the ground, compass direction, tilt and field of view.
-`--samples` sets how many frames are blended into a picture, 24 if you leave it out. `--help` lists the rest. On a machine without a screen, put `xvfb-run` in front.
+`--samples` sets how many frames are blended into a picture, 24 if you leave it out. `--help` lists the rest. On a machine
+without a screen, put `xvfb-run` in front.
 
-## In a web browser
+### In a web browser
 
 The same C++ compiles to WebAssembly with [Emscripten](https://emscripten.org):
 
@@ -132,9 +361,19 @@ cmake --build build-web
 python3 -m http.server -d build-web
 ```
 
-Then open http://localhost:8000. The page picks a quality by itself; add `?quality=0`, `1` or `2` to the address to choose.
+Then open http://localhost:8000. The page picks a quality by itself; to choose one, add `?quality=0`, `1` or `2` to the address.
 
-## The code
+### Making a new version
+
+1. Write the new number in `VERSION`. In `CHANGELOG.md`, add a section with that number, the two links and what changed.
+2. Commit and push to `main`.
+3. Run `tools/release.sh` on Ubuntu, which can be the one inside Windows (WSL).
+
+The script checks the scale, makes the two files, puts them in Releases under the new number, downloads them again and
+compares them. The links at the top then give the new version, and earlier versions keep theirs. `tools/release.sh --build`
+only makes the files, in the folder `dist`. The tools it needs are listed at the top of the script.
+
+### The code
 
 | File | What it does |
 |---|---|
@@ -148,10 +387,12 @@ Then open http://localhost:8000. The page picks a quality by itself; add `?quali
 | `src/surround.cpp` | How much sky each place sees and how much light its surroundings throw back |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Drawing: shadows, mirror images, haze, frame blending, tone curve |
 | `src/textures.cpp`, `data/textures/` | Materials and leaves |
-| `src/main.cpp` | Window, camera, controls and panels |
-| `tools/clip_region.py`, `tools/make_textures.py` | Cut fresh map data for the area; build the materials from the scans |
+| `src/main.cpp`, `src/windows.cpp`, `windows/` | Window, camera, controls and panels; data and icon inside the Windows `.exe` |
+| `web/` | The page around the browser version |
+| `tools/release.sh`, `tools/standalone.py` | Make and publish a version; pack the browser version into one file |
+| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; draw the icon |
 
-## Data and licences
+### Data and licences
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
   [Open Database License](https://opendatacommons.org/licenses/odbl/). If you share the model or pictures of it, keep
