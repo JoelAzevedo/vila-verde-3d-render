@@ -1,4 +1,5 @@
 build*/
+dist/
 vila-verde-*.png
 .DS_Store
 .vs/

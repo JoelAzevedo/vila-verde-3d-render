@@ -77,7 +77,14 @@ var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
   }};
 window.Module=Module;
 if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.');
-else{const s=document.createElement('script');s.src='vila_verde.js';s.onerror=()=>fail('Part of the page did not load. Check the connection and reload.');document.body.append(s)}
+else{
+  const run=x=>{const s=document.createElement('script');Object.assign(s,x);document.body.append(s)},packed=i=>$('packed-'+i);
+  // the one-file version (tools/standalone.py) carries the program and the map inside the page, compressed
+  const unpack=async i=>{const e=packed(i),t=atob(e.textContent),b=new Uint8Array(t.length);for(let k=0;k<t.length;k++)b[k]=t.charCodeAt(k);e.remove();return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')))};
+  if(!packed('js'))run({src:'vila_verde.js',onerror:()=>fail('Part of the page did not load. Check the connection and reload.')});
+  else if(!window.DecompressionStream)fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.');
+  else(async()=>{Module.wasmBinary=await(await unpack('wasm')).arrayBuffer();run({textContent:await(await unpack('js')).text()})})().catch(e=>fail('The file is damaged. Download it again. ('+e+')'));
+}
 addEventListener('resize',()=>{if(up)Module._vv_resize(...size())});
 let frames=0,since=0,slow=0,shown=0;
 document.addEventListener('visibilitychange',()=>{frames=since=0});

@@ -257,5 +257,8 @@ inline float fbm(float x, float y, int oct = 4, int k = 0) {
 std::string readFile(const std::string& path, bool* ok = nullptr);
 std::string findData(const std::string& name);  // locate a file of data/ from any working directory
 void logf(const char* fmt, ...);
+bool packedFile(const std::string& name, std::string* out);  // a file of data/ inside the program itself, if it has any
+void useConsole();                       // on Windows: text goes to the prompt the program came from
+void complain(const std::string& text);  // something went wrong: tells the person, not only the console
 
 }  // namespace vv

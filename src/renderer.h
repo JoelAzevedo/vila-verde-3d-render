@@ -46,6 +46,7 @@ struct Quality {
         q.post.touch = 14;
         return q;
     }
+    static int suits(const std::string& gpu);  // the level for a graphics card, by the name that OpenGL gives
     static Quality of(int level) { return level < 1 ? light() : level > 1 ? ultra() : Quality(); }
     static Quality light() {
         Quality q;
@@ -84,7 +85,8 @@ public:
     bool textureStep();                    // makes one texture per call, true while there is more to do
     void upload(World& w);                 // moves the generated town to the GPU and frees the CPU copies
     // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
-    void draw(const World& w, const Camera& c, const Env& e, int W, int H, float time, float dt, bool offline);
+    float sharp = 1;  // share of the resolution of the window that is drawn, less on slow machines
+    void draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt, bool offline);
     void flushUi(int W, int H);
     void restart() { post.forget(); }
     mat4 viewProj;

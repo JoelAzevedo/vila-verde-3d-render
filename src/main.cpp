@@ -20,6 +20,11 @@
 
 using namespace vv;
 
+#ifndef VV_VERSION
+#define VV_VERSION "development"
+#endif
+static const char* const VERSION = "Version " VV_VERSION;
+
 struct Place {
     const char* name;
     vec2 at;
@@ -205,11 +210,14 @@ struct App {
             case GLFW_KEY_P: {
                 char n[64];
                 std::snprintf(n, sizeof n, "vila-verde-%05d.png", int(timeS * 10) % 100000);
-                save(n, fbW, fbH, uiOn);
-                say(std::string("Saved ") + n);
+                say(std::string(save(n, fbW, fbH, uiOn) ? "Saved " : "This folder is read-only, could not save ") + n);
                 break;
             }
-            case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(win, 1); break;
+            case GLFW_KEY_F11: fullScreen(); break;
+            case GLFW_KEY_ESCAPE:
+                if (glfwGetWindowMonitor(win)) fullScreen();
+                else glfwSetWindowShouldClose(win, 1);
+                break;
 #endif
             default: break;
         }
@@ -442,11 +450,13 @@ struct App {
                                          {"M, U", "Minimap, hide all panels"},
                                          {"G", "Drawing speed"},
                                          {"P", "Save a picture"},
+                                         {"F11", "Full screen"},
                                          {"Esc", "Quit"}};
-            int n = int(sizeof L / sizeof *L) - (page > 0 ? 2 : 0);
+            int n = int(sizeof L / sizeof *L) - (page > 0 ? 3 : 0);
             float w = 420 * S, h = (n * 23 + 58) * S, x = (W - w) / 2, y = (H - h) / 2;
             u.box(x, y, w, h, 14 * S, Color(16, 24, 26, 236));
             u.text(x + 22 * S, y + 34 * S, 18 * S, "Controls", ink);
+            u.text(x + w - 22 * S - r.text.width(VERSION, 12 * S), y + 34 * S, 12 * S, VERSION, dim, 0, 1);
             for (int i = 0; i < n; i++) {
                 u.text(x + 22 * S, y + (62 + i * 23) * S, 13 * S, L[i][0], ink);
                 u.text(x + 142 * S, y + (62 + i * 23) * S, 13 * S, L[i][1], dim, 0, 1);
@@ -595,7 +605,11 @@ struct App {
         windowSize(win, ww, wh);
         if (page > 0) ui = page;
         else {
-            ui = clampv(ww > 0 ? float(fbW) / float(ww) : 1.f, 1.f, 3.f);
+            float sx = 1, sy = 1;
+#ifndef __EMSCRIPTEN__
+            glfwGetWindowContentScale(win, &sx, &sy);  // the size of text that was chosen in the system settings
+#endif
+            ui = clampv(std::max(sx, ww > 0 ? float(fbW) / float(ww) : 1.f), 1.f, 3.f);
             if (ui < 1.01f && fbH > 1700) ui = 1.6f;
         }
         if (!ready) {
@@ -618,10 +632,12 @@ struct App {
         if (uiOn) hud(dt);
         if (stats) {
             char t[160];
-            std::snprintf(t, sizeof t, "%.0f pictures a second, %d x %d, %.1f million triangles", double(fps), fbW, fbH,
+            std::snprintf(t, sizeof t, "%.0f pictures a second, %d x %d, %.1f million triangles", double(fps),
+                          int(std::lround(float(fbW) * r.sharp)), int(std::lround(float(fbH) * r.sharp)),
                           double(r.trisDrawn) * 1e-6);
             r.ui.text((float(fbW) - r.text.width(t, 13 * ui)) / 2, 26 * ui, 13 * ui, t, Color(255, 255, 255), .35f);
             std::string l = "Start:";
+            const float room = float(fbW) - 640 * ui;  // between the panels in the corners
             double sum = 0;
             for (auto& [n, s] : spent) {
                 sum += s;
@@ -630,14 +646,66 @@ struct App {
                 l += t;
             }
             std::snprintf(t, sizeof t, " in all %.1f s, shown after %.1f s", sum, readyAt);
+            if (r.text.width(l + t, 11 * ui) > room) l = "Start:";
             l += t;
             r.ui.text((float(fbW) - r.text.width(l, 11 * ui)) / 2, 44 * ui, 11 * ui, l, Color(255, 255, 255), .35f);
         }
         r.flushUi(fbW, fbH);
     }
 #ifndef __EMSCRIPTEN__
+    int winX = 80, winY = 80, winW = 1440, winH = 860;  // the window before it filled the screen
+    void fullScreen() {
+        if (glfwGetWindowMonitor(win)) {
+            glfwSetWindowMonitor(win, nullptr, winX, winY, winW, winH, 0);
+            return;
+        }
+        glfwGetWindowPos(win, &winX, &winY);
+        glfwGetWindowSize(win, &winW, &winH);
+        int n = 0;
+        GLFWmonitor** all = glfwGetMonitors(&n);
+        GLFWmonitor* on = glfwGetPrimaryMonitor();
+        for (int k = 0; k < n; k++) {  // the screen that holds the middle of the window
+            int x, y;
+            glfwGetMonitorPos(all[k], &x, &y);
+            const GLFWvidmode* m = glfwGetVideoMode(all[k]);
+            const int cx = winX + winW / 2, cy = winY + winH / 2;
+            if (m && cx >= x && cx < x + m->width && cy >= y && cy < y + m->height) on = all[k];
+        }
+        if (const GLFWvidmode* m = on ? glfwGetVideoMode(on) : nullptr)
+            glfwSetWindowMonitor(win, on, 0, 0, m->width, m->height, m->refreshRate);
+        glfwSwapInterval(1);
+    }
+    // Draws fewer pixels when the graphics card cannot keep up, and more again when it can. The web page does this
+    // itself.
+    double paceFrom = 0;
+    int paceFrames = 0, slow = 0, quick = 0;
+    float most = 1;
+    void keepPace(double now) {
+        if (now - readyAt < 4 || glfwGetWindowAttrib(win, GLFW_ICONIFIED)) {
+            paceFrom = now;
+            paceFrames = 0;
+            return;
+        }
+        paceFrames++;
+        if (now - paceFrom < 2.5) return;
+        const double v = paceFrames / (now - paceFrom);
+        paceFrom = now;
+        paceFrames = 0;
+        const GLFWvidmode* m = glfwGetPrimaryMonitor() ? glfwGetVideoMode(glfwGetPrimaryMonitor()) : nullptr;
+        const double rate = m && m->refreshRate > 0 ? m->refreshRate : 60;  // the screen may show no more than this
+        slow = v < std::min(36., rate * .7) ? slow + 1 : 0;
+        quick = v > std::min(56., rate * .9) && r.sharp < most ? quick + 1 : 0;
+        if (slow > 1 && r.sharp > .5f) {
+            if (r.sharp < 1) most = r.sharp * .82f;
+            r.sharp = std::max(.45f, r.sharp * .82f);
+            slow = 0;
+        } else if (quick > 3) {
+            r.sharp = std::min(most, r.sharp / .82f);
+            quick = 0;
+        }
+    }
     // Renders one picture of any size, averaged over several frames.
-    void save(const std::string& file, int W, int H, bool withUi) {
+    bool save(const std::string& file, int W, int H, bool withUi) {
         GLuint fb[2], rb[2], tx;
         glGenFramebuffers(2, fb);
         glGenRenderbuffers(2, rb);
@@ -673,11 +741,12 @@ struct App {
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px.data());
         stbi_flip_vertically_on_write(1);
-        stbi_write_png(file.c_str(), W, H, 3, px.data(), W * 3);
+        const bool saved = stbi_write_png(file.c_str(), W, H, 3, px.data(), W * 3) != 0;
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glDeleteFramebuffers(2, fb);
         glDeleteRenderbuffers(2, rb);
         glDeleteTextures(1, &tx);
+        return saved;
     }
 #endif
 };
@@ -816,7 +885,8 @@ int main(int argc, char** argv) {
 #endif
     std::string shot, view, camArg;
     int W = 1440, H = 860;
-    bool doCheck = false, noUi = false, full = false;
+    bool doCheck = false, noUi = false, full = false, sized = false, picked = false;
+    useConsole();
     std::vector<std::string> batch;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
@@ -825,7 +895,7 @@ int main(int argc, char** argv) {
         else if (a == "--shot") shot = next();
         else if (a == "--view") view = next();
         else if (a == "--cam") camArg = next();
-        else if (a == "--size") std::sscanf(next().c_str(), "%dx%d", &W, &H);
+        else if (a == "--size") sized = std::sscanf(next().c_str(), "%dx%d", &W, &H) == 2;
         else if (a == "--time") {
             int h = 12, m = 0;
             std::sscanf(next().c_str(), "%d:%d", &h, &m);
@@ -834,19 +904,22 @@ int main(int argc, char** argv) {
         else if (a == "--source") app.env.source = true;
         else if (a == "--no-ui") noUi = true;
         else if (a == "--fullscreen") full = true;
-        else if (a == "--quality") app.r.q = Quality::of(std::atoi(next().c_str()));
+        else if (a == "--quality") app.r.q = Quality::of(std::atoi(next().c_str())), picked = true;
         else if (a == "--batch") batch.push_back(next());
         else if (a == "--samples") app.samples = clampv(std::atoi(next().c_str()), 1, 1024);
-        else {
+        else if (a == "--version") {
+            logf("%s\n", VERSION);
+            return 0;
+        } else {
             logf(
-                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards (the usual is 1)\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen\n");
+                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
     if (doCheck) return check();
     glfwSetErrorCallback([](int, const char* m) { std::fprintf(stderr, "window system: %s\n", m); });
     if (!glfwInit()) {
-        std::fprintf(stderr, "Could not start the window system.\n");
+        complain("Could not start the window system.");
         return 1;
     }
 #ifdef __EMSCRIPTEN__
@@ -872,23 +945,37 @@ int main(int argc, char** argv) {
         W = m->width;
         H = m->height;
     }
+#ifndef __EMSCRIPTEN__
+    int deskX = 0, deskY = 0, deskW = 0, deskH = 0;
+    if (!mon && !offscreen && glfwGetPrimaryMonitor())
+        glfwGetMonitorWorkarea(glfwGetPrimaryMonitor(), &deskX, &deskY, &deskW, &deskH);
+    if (deskW > 0 && deskH > 0 && !sized) {  // most of the screen, whatever its size
+        W = std::max(640, deskW * 8 / 10);
+        H = std::max(400, deskH * 84 / 100);
+    }
+#endif
     app.win = glfwCreateWindow(offscreen ? 64 : W, offscreen ? 64 : H, "Vila Verde 1:1", mon, nullptr);
     if (!app.win) {
-        std::fprintf(stderr, "This program needs OpenGL 3.3 or newer.\n");
+        complain("This program needs a graphics card with OpenGL 3.3 or newer. Updating its driver may help.");
         return 1;
     }
     glfwMakeContextCurrent(app.win);
+#ifdef _WIN32
+    if (deskW > 0) glfwSetWindowPos(app.win, deskX + std::max(0, deskW - W) / 2, deskY + std::max(60, deskH - H) / 2);
+#endif
 #ifndef __EMSCRIPTEN__
     if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress)) {
-        std::fprintf(stderr, "Could not load OpenGL.\n");
+        complain("Could not load OpenGL. Updating the driver of the graphics card may help.");
         return 1;
     }
     glfwSwapInterval(1);
-    logf("OpenGL %s, %s\n", (const char*)glGetString(GL_VERSION), (const char*)glGetString(GL_RENDERER));
+    const std::string card = (const char*)glGetString(GL_RENDERER);
+    logf("OpenGL %s, %s\n", (const char*)glGetString(GL_VERSION), card.c_str());
+    if (!picked && !offscreen) app.r.q = Quality::of(Quality::suits(card));
 #endif
     std::string err;
     if (!app.r.init(err)) {
-        logf("%s\n", err.c_str());
+        complain(err);
         return 1;
     }
     glfwSetKeyCallback(app.win, onKey);
@@ -916,7 +1003,7 @@ int main(int argc, char** argv) {
                 app.cam.fov = q[5];
             }
             double t = glfwGetTime();
-            app.save(file, W, H, !noUi);
+            if (!app.save(file, W, H, !noUi)) complain("Could not write " + file);
             logf("%s  %.1f s, %d draws, %zu triangles\n", file.c_str(), glfwGetTime() - t, app.r.drawn,
                  app.r.trisDrawn);
         };
@@ -936,6 +1023,7 @@ int main(int argc, char** argv) {
     while (!glfwWindowShouldClose(app.win)) {
         app.frame();
         glfwSwapBuffers(app.win);
+        app.keepPace(glfwGetTime());
         glfwPollEvents();
     }
     glfwTerminate();

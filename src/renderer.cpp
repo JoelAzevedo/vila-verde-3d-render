@@ -1026,7 +1026,28 @@ void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& 
     glBindVertexArray(0);
 }
 
-void Renderer::draw(const World& w, const Camera& c, const Env& e, int W, int H, float time, float dt, bool offline) {
+int Quality::suits(const std::string& gpu) {
+    auto has = [&](const char* s) { return gpu.find(s) != std::string::npos; };
+    auto model = [&](const char* s) {  // the number after it: 6700 in "RX 6700 XT"
+        const size_t p = gpu.find(s);
+        return p == std::string::npos ? 0 : std::atoi(gpu.c_str() + p + std::strlen(s));
+    };
+    // graphics that are part of the processor
+    const bool shared =
+        (has("Intel") && !has("Arc(TM)")) || has("Radeon(TM) Graphics") || (has("Vega") && model("Vega ") < 48);
+    if (has("llvmpipe") || has("softpipe") || has("SwiftShader") || has("GDI Generic") || has("Basic Render")) return 0;
+    if (has("RTX") || has("Arc(TM) A") || has("Arc(TM) B") || model("RX ") >= 5000) return 2;
+    const int gtx = model("GTX ");
+    if (gtx >= 1660 || gtx == 1070 || gtx == 1080) return 2;
+    if (has("Apple M")) return has("Pro") || has("Max") || has("Ultra") ? 2 : 1;
+    return shared ? 0 : 1;
+}
+
+void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt,
+                    bool offline) {
+    const float share = offline ? 1.f : sharp;
+    const int W = std::max(1, int(std::lround(float(outW) * share))),
+              H = std::max(1, int(std::lround(float(outH) * share)));
     GLint out;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &out);
     frame++;
@@ -1087,7 +1108,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int W, int H,
     post.light(v, s, light, tShadow, shM, sky.env, number);
     bindTextures();
     veils(w, c, e, v, H, time, h);
-    post.finish(v, s, GLuint(out), W, H, dt, offline, night, number);
+    post.finish(v, s, GLuint(out), outW, outH, dt, offline, night, number);
     bindTextures();
 }
 

@@ -15,7 +15,19 @@ void logf(const char* fmt, ...) {
     std::fflush(stdout);
 }
 
+#ifndef _WIN32  // see windows.cpp
+bool packedFile(const std::string&, std::string*) { return false; }
+void useConsole() {}
+void complain(const std::string& text) { std::fprintf(stderr, "%s\n", text.c_str()); }
+#endif
+
 std::string readFile(const std::string& path, bool* ok) {
+    if (!path.empty() && path[0] == '>') {
+        std::string s;
+        const bool got = packedFile(path.substr(1), &s);
+        if (ok) *ok = got;
+        return s;
+    }
     std::ifstream f(path, std::ios::binary);
     if (ok) *ok = bool(f);
     if (!f) return {};
@@ -34,6 +46,7 @@ std::string findData(const std::string& name) {
         std::string p = std::string(r) + name;
         if (std::ifstream(p).good()) return p;
     }
+    if (packedFile(name, nullptr)) return ">" + name;
     return {};
 }
 
