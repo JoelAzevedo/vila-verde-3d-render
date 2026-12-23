@@ -1,0 +1,110 @@
+#include "text.h"
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "stb_truetype.h"
+namespace vv {
+bool Text::init() {
+    const int W = 1024, H = 1024;
+    std::vector<uint8_t> px(W * H, 0);
+    int x = 1, y = 1, row = 0;
+    const float S = 40;
+    const char* files[2] = {"fonts/Inter-SemiBold-latin.ttf", "fonts/Inter-Medium-latin.ttf"};
+    for (int f = 0; f < 2; f++) {
+        bool ok;
+        std::string d = readFile(findData(files[f]), &ok);
+        if (!ok) return false;
+        stbtt_fontinfo fi;
+        if (!stbtt_InitFont(&fi, (const unsigned char*)d.data(),
+                            stbtt_GetFontOffsetForIndex((const unsigned char*)d.data(), 0)))
+            return false;
+        float sc = stbtt_ScaleForPixelHeight(&fi, S);
+        std::vector<int> cps;
+        for (int c = 32; c < 127; c++) cps.push_back(c);
+        for (int c = 160; c < 256; c++) cps.push_back(c);
+        for (int c : {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x2190, 0x2191, 0x2192, 0x2193,
+                      0x2197, 0x2212})
+            cps.push_back(c);
+        for (int c : cps) {
+            Glyph k;
+            int adv, lsb;
+            stbtt_GetCodepointHMetrics(&fi, c, &adv, &lsb);
+            k.adv = adv * sc / S;
+            int w = 0, h = 0, ox = 0, oy = 0;
+            unsigned char* b = stbtt_GetCodepointSDF(&fi, sc, c, 6, 128, 128 / 6.f, &w, &h, &ox, &oy);
+            if (b) {
+                if (x + w + 1 > W) {
+                    x = 1;
+                    y += row + 1;
+                    row = 0;
+                }
+                if (y + h + 1 > H) return false;
+                for (int j = 0; j < h; j++) std::memcpy(&px[size_t((y + j) * W + x)], b + j * w, size_t(w));
+                k.u0 = float(x) / W;
+                k.v0 = float(y) / H;
+                k.u1 = float(x + w) / W;
+                k.v1 = float(y + h) / H;
+                k.x = ox / S;
+                k.y = oy / S;
+                k.w = w / S;
+                k.h = h / S;
+                x += w + 1;
+                row = std::max(row, h);
+                stbtt_FreeSDF(b, nullptr);
+            }
+            g[f][uint32_t(c)] = k;
+        }
+    }
+    glGenTextures(1, &atlas);
+    glBindTexture(GL_TEXTURE_2D, atlas);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, W, H, 0, GL_RED, GL_UNSIGNED_BYTE, px.data());
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return true;
+}
+float Text::width(const std::string& s, float size, int f) const {
+    float w = 0;
+    glyphs(s, f, [&](const Glyph& g, float pen) { w = pen + g.adv; });
+    return w * size;
+}
+void Ui::quad(const vec2 p[4], const vec2 t[4], Color c, float a, float b, float d, float e) {
+    static const int o[6] = {0, 1, 2, 0, 2, 3};
+    for (int i : o) v.push_back({p[i].x, p[i].y, t[i].x, t[i].y, c, {a, b, d, e}});
+}
+void Ui::box(float x, float y, float w, float h, float r, Color c) {
+    vec2 p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, t[4] = {{0, 0}, {w, 0}, {w, h}, {0, h}};
+    quad(p, t, c, 0, w, h, r);
+}
+void Ui::text(float x, float y, float size, const std::string& s, Color c, float outline, int f) {
+    font->glyphs(s, f, [&](const Glyph& g, float pen) {
+        if (g.w <= 0) return;
+        float a = x + (pen + g.x) * size, b = y + g.y * size, w = g.w * size, h = g.h * size;
+        vec2 p[4] = {{a, b}, {a + w, b}, {a + w, b + h}, {a, b + h}},
+             t[4] = {{g.u0, g.v0}, {g.u1, g.v0}, {g.u1, g.v1}, {g.u0, g.v1}};
+        quad(p, t, c, 1, outline, 0, 0);
+    });
+}
+void Ui::ring(float x, float y, float r, float th, Color c) {
+    float q = r + 2;
+    vec2 p[4] = {{x - q, y - q}, {x + q, y - q}, {x + q, y + q}, {x - q, y + q}},
+         t[4] = {{-q, -q}, {q, -q}, {q, q}, {-q, q}};
+    quad(p, t, c, 3, r, r - th, 0);
+}
+void Ui::line(vec2 a, vec2 b, float w, Color c) {
+    vec2 d = normalize(b - a), n = perpL(d) * (w / 2);
+    vec2 p[4] = {a - n, b - n, b + n, a + n}, t[4] = {{5, 5}, {5, 5}, {5, 5}, {5, 5}};
+    quad(p, t, c, 0, 10, 10, 0);
+}
+void Ui::minimap(float cx, float cy, float r, vec2 c, float m, float head, float H) {
+    vec2 p[4] = {{cx - r, cy - r}, {cx + r, cy - r}, {cx + r, cy + r}, {cx - r, cy + r}}, t[4];
+    float s = std::sin(head), k = std::cos(head);
+    for (int i = 0; i < 4; i++) {
+        float x = (p[i].x - cx) / r * m, y = -(p[i].y - cy) / r * m;
+        vec2 q = c + vec2(x * k + y * s, -x * s + y * k);
+        t[i] = {(q.x + 2048) / 4096, (q.y + 2048) / 4096};
+    }
+    quad(p, t, Color(255, 255, 255), 2, cx, H - cy, r);
+}
+}  // namespace vv

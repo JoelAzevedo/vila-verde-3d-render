@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vila Verde 1:1</title>
+<meta name="claude:search" content="Interactive 3D model of the town of Vila Verde, Braga, Portugal at real scale, centred on the municipal library with a 2 km radius. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which buildings are mapped and which are estimated. A C++ program compiled to WebAssembly.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.72);--panel:rgba(16,24,26,.78);--line:rgba(255,255,255,.14);--accent:#e24a3a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#131a1b;color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+button,select,input{font:inherit;color:inherit}
+.bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px);opacity:0;pointer-events:none;transition:opacity .4s}
+.on .bar{opacity:1;pointer-events:auto}
+.bar button,.bar select{height:44px;border:0;border-radius:9px;background:none;padding:0 13px;cursor:pointer;white-space:nowrap}
+.bar select{appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:rgba(255,255,255,.09);padding-right:13px}
+.bar select option{color:#111;background:#fff}
+.bar button:hover,.bar select:hover{background:rgba(255,255,255,.14)}
+.bar button[aria-pressed=true]{background:#fff;color:#142022}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.time{display:flex;align-items:center;gap:9px;padding:0 10px;height:44px}
+.time output{width:44px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:28px;background:none;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
+.stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:rgba(16,24,26,.42);border:1px solid var(--line);display:none;touch-action:none}
+.stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.82)}
+.lift{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px}
+.lift button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:rgba(16,24,26,.5);font-size:20px;touch-action:none}
+.touch.on .stick{display:block}.touch.on .lift{display:flex}
+#msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#131a1b;transition:opacity .5s}
+#msg h1{font-size:34px;line-height:1.05;margin:0 0 8px;font-weight:650}#msg p{margin:0;color:var(--dim);max-width:34em}
+.run #msg{opacity:0;pointer-events:none}
+@media(max-width:760px){.bar{gap:2px;overflow-x:auto;justify-content:flex-start}.bar button,.bar select{padding:0 11px;flex:none}.time{flex:none;padding:0 6px}input[type=range]{width:112px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. Drag to look, W A S D to move."></canvas>
+<div id="msg"><h1>Vila Verde</h1><p id="note">Loading the town</p></div>
+<div class="stick" id="stick" aria-hidden="true"><i></i></div>
+<div class="lift"><button id="up" aria-label="Go up">↑</button><button id="down" aria-label="Go down">↓</button></div>
+<div class="bar" role="toolbar" aria-label="Controls">
+  <select id="place" aria-label="Go to a place">
+    <option value="">Go to</option><option value="1">Library</option><option value="2">Town square</option><option value="3">New parish church</option><option value="4">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6">Old church of São Paio</option><option value="7">Vilaverdense stadium</option><option value="8">Barbudo church</option><option value="9">Rio Homem</option><option value="0">Overview</option>
+  </select>
+  <button id="walk" aria-pressed="false">Walk</button>
+  <label class="time"><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day"><output id="clock">10:36</output></label>
+  <button id="names" aria-pressed="true">Names</button>
+  <button id="real" aria-pressed="false" title="Blue: mapped in OpenStreetMap. Orange: estimated.">What is real</button>
+  <button id="tape" aria-pressed="false">Measure</button>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),root=document.documentElement,cv=$('canvas'),K={F:70,L:76,V:86,R:82};
+const touch=matchMedia('(pointer:coarse)').matches,low=touch||(navigator.hardwareConcurrency||8)<=4;
+const fail=t=>{$('note').textContent=t;root.classList.remove('run','on')};
+const gl=document.createElement('canvas').getContext('webgl2');
+const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
+var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
+  setStatus:t=>{const m=t.match(/\((\d+)\/(\d+)\)/);if(m)$('note').textContent='Loading the map, '+Math.round(m[1]/m[2]*100)+' %'},
+  onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.'),
+  onRuntimeInitialized(){if(touch){root.classList.add('touch');Module._vv_touch(1)}root.classList.add('run');try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e)}}};
+window.Module=Module;
+if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.');
+else{const s=document.createElement('script');s.src='vila_verde.js';s.onerror=()=>fail('Part of the page did not load. Check the connection and reload.');document.body.append(s)}
+addEventListener('resize',()=>{if(Module._vv_resize)Module._vv_resize(...size())});
+cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.'));
+addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
+const press=(b,on)=>b.setAttribute('aria-pressed',on);
+const clock=h=>{const m=Math.round(h*60)%1440;$('clock').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const poll=setInterval(()=>{if(!Module._vv_state)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map data could not be read.')}if(s&1){root.classList.add('on');press($('walk'),!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4)<2);if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+const key=k=>Module._vv_key&&Module._vv_key(k,0);
+$('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
+$('place').onchange=e=>{if(e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};
+$('hour').oninput=e=>{Module._vv_hours(+e.target.value);clock(+e.target.value)};$('hour').onchange=()=>$('hour').blur();
+for(const b of document.querySelectorAll('.bar button'))b.addEventListener('click',()=>cv.focus());
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+if(touch){                                   // one finger looks, two fingers pinch, the stick moves
+  const P=new Map();let gap=0;const ax=(i,v)=>Module._vv_axis&&Module._vv_axis(i,v);
+  cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);gap=0});
+  cv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;if(P.size===1)Module._vv_look&&Module._vv_look((e.clientX-o.clientX)*-1.1,(e.clientY-o.clientY)*-1.1);P.set(e.pointerId,e);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)Module._vv_dolly&&Module._vv_dolly((d-gap)/26);gap=d}});
+  const end=e=>{P.delete(e.pointerId);gap=0};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  const st=$('stick'),nub=st.firstElementChild;let id=null;const move=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*36}px,${y*36}px)`;ax(0,x);ax(1,-y)};
+  st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);move(e)});st.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});const off=()=>{id=null;nub.style.transform='';ax(0,0);ax(1,0)};st.addEventListener('pointerup',off);st.addEventListener('pointercancel',off);
+  for(const[b,v]of[['up',1],['down',-1]]){$(b).addEventListener('pointerdown',()=>ax(2,v));for(const t of['pointerup','pointercancel','pointerleave'])$(b).addEventListener(t,()=>ax(2,0))}
+}
+}
+</script>
+</body>
+</html>

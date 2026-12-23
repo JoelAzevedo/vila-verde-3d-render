@@ -1,0 +1,13 @@
+// Every texture is drawn by code at start-up: no image files, no photographs.
+#pragma once
+#include "mesh.h"
+
+namespace vv {
+constexpr int TEX_LAYERS = MAT_TEXTURED, LEAF_LAYERS = 9;
+enum Leaf { LF_OAK, LF_PLANE, LF_PINE, LF_EUCALYPT, LF_OLIVE, LF_CYPRESS, LF_PALM, LF_VINE, LF_SHRUB };
+extern const float TEX_METRES[TEX_LAYERS];  // size of one repeat on the ground or wall
+// size x size RGBA8 per layer. albedo: sRGB + height. normal: x, y, occlusion, gloss. mean: linear average colour.
+void makeTexture(int layer, int size, std::vector<uint8_t>& albedo, std::vector<uint8_t>& normal, vec3& mean);
+void makeLeaf(int layer, int size, std::vector<uint8_t>& rgba);
+void makeNoise(int size, std::vector<uint8_t>& rgba);  // tiling: smooth fbm, second fbm, white noise, cells
+}  // namespace vv
