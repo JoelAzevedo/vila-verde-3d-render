@@ -57,31 +57,38 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 {
 const $=i=>document.getElementById(i),root=document.documentElement,cv=$('canvas'),K={F:70,L:76,V:86,R:82};
 const touch=matchMedia('(pointer:coarse)').matches,low=touch||(navigator.hardwareConcurrency||8)<=4;
+let up=false;                                 // true once the program can be called
 const fail=t=>{$('note').textContent=t;root.classList.remove('run','on')};
 const gl=document.createElement('canvas').getContext('webgl2');
-const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
+let sharp=1;                                  // lowered when the device cannot keep up
+const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2)*sharp;return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
   onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.'),
-  onRuntimeInitialized(){if(touch){root.classList.add('touch');Module._vv_touch(1)}root.classList.add('run');try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e)}}};
+  onRuntimeInitialized(){up=true;if(touch){root.classList.add('touch');Module._vv_touch(1)}root.classList.add('run');try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e)}}};
 window.Module=Module;
 if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.');
 else{const s=document.createElement('script');s.src='vila_verde.js';s.onerror=()=>fail('Part of the page did not load. Check the connection and reload.');document.body.append(s)}
-addEventListener('resize',()=>{if(Module._vv_resize)Module._vv_resize(...size())});
+addEventListener('resize',()=>{if(up)Module._vv_resize(...size())});
+let frames=0,since=0,slow=0;
+document.addEventListener('visibilitychange',()=>{frames=since=0});
+requestAnimationFrame(function watch(t){
+  if(up&&root.classList.contains('on')){since=since||t;frames++;if(t-since>3000){slow=frames/(t-since)*1000<20?slow+1:0;if(slow>1&&sharp>.5){slow=0;sharp=Math.max(.5,sharp*.75);Module._vv_resize(...size())}frames=0;since=t}}
+  requestAnimationFrame(watch)});
 cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.'));
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
 const clock=h=>{const m=Math.round(h*60)%1440;$('clock').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-const poll=setInterval(()=>{if(!Module._vv_state)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map data could not be read.')}if(s&1){root.classList.add('on');press($('walk'),!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4)<2);if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
-const key=k=>Module._vv_key&&Module._vv_key(k,0);
+const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map data could not be read.')}if(s&1){root.classList.add('on');press($('walk'),!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4)<2);if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+const key=k=>up&&Module._vv_key(k,0);
 $('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
-$('place').onchange=e=>{if(e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};
-$('hour').oninput=e=>{Module._vv_hours(+e.target.value);clock(+e.target.value)};$('hour').onchange=()=>$('hour').blur();
+$('place').onchange=e=>{if(up&&e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};
+$('hour').oninput=e=>{if(up)Module._vv_hours(+e.target.value);clock(+e.target.value)};$('hour').onchange=()=>$('hour').blur();
 for(const b of document.querySelectorAll('.bar button'))b.addEventListener('click',()=>cv.focus());
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 if(touch){                                   // one finger looks, two fingers pinch, the stick moves
-  const P=new Map();let gap=0;const ax=(i,v)=>Module._vv_axis&&Module._vv_axis(i,v);
+  const P=new Map();let gap=0;const ax=(i,v)=>up&&Module._vv_axis(i,v);
   cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);gap=0});
-  cv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;if(P.size===1)Module._vv_look&&Module._vv_look((e.clientX-o.clientX)*-1.1,(e.clientY-o.clientY)*-1.1);P.set(e.pointerId,e);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)Module._vv_dolly&&Module._vv_dolly((d-gap)/26);gap=d}});
+  cv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;if(P.size===1)up&&Module._vv_look((e.clientX-o.clientX)*-1.1,(e.clientY-o.clientY)*-1.1);P.set(e.pointerId,e);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap&&up)Module._vv_dolly((d-gap)/26);gap=d}});
   const end=e=>{P.delete(e.pointerId);gap=0};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
   const st=$('stick'),nub=st.firstElementChild;let id=null;const move=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*36}px,${y*36}px)`;ax(0,x);ax(1,-y)};
   st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);move(e)});st.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});const off=()=>{id=null;nub.style.transform='';ax(0,0);ax(1,0)};st.addEventListener('pointerup',off);st.addEventListener('pointercancel',off);

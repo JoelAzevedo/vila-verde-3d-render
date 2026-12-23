@@ -568,8 +568,11 @@ struct App {
         }
         int ww, wh;
         windowSize(win, ww, wh);
-        ui = clampv(page > 0 ? page : ww > 0 ? float(fbW) / ww : 1.f, 1.f, 3.f);
-        if (ui < 1.01f && fbH > 1700) ui = 1.6f;
+        if (page > 0) ui = page;
+        else {
+            ui = clampv(ww > 0 ? float(fbW) / float(ww) : 1.f, 1.f, 3.f);
+            if (ui < 1.01f && fbH > 1700) ui = 1.6f;
+        }
         if (!ready) {
             loading();
             double t = glfwGetTime();
