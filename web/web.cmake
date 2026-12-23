@@ -1,4 +1,5 @@
 # WebAssembly build: emcmake cmake -S . -B build-web && cmake --build build-web
+# The map, the elevation grid and the fonts travel inside the .wasm file.
 set(DATA ${CMAKE_SOURCE_DIR}/data)
 set(STACK_OPTION STACK_SIZE)
 if(EMSCRIPTEN_VERSION AND EMSCRIPTEN_VERSION VERSION_LESS 3.1.25)
@@ -9,9 +10,9 @@ target_link_options(vila_verde PRIVATE -O3 -fno-exceptions
   "SHELL:-s USE_GLFW=3" "SHELL:-s USE_WEBGL2=1" "SHELL:-s FULL_ES3=0" "SHELL:-s MIN_WEBGL_VERSION=2" "SHELL:-s MAX_WEBGL_VERSION=2"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s INITIAL_MEMORY=402653184" "SHELL:-s ${STACK_OPTION}=5242880"
   --no-entry "SHELL:-s ENVIRONMENT=web" "SHELL:-s ASSERTIONS=0"
-  "SHELL:--preload-file ${DATA}/vila_verde.osm@/data/vila_verde.osm" "SHELL:--preload-file ${DATA}/terrain_srtm1.asc@/data/terrain_srtm1.asc" "SHELL:--preload-file ${DATA}/fonts@/data/fonts")
+  "SHELL:--embed-file ${DATA}/vila_verde.osm@/data/vila_verde.osm" "SHELL:--embed-file ${DATA}/terrain_srtm1.asc@/data/terrain_srtm1.asc" "SHELL:--embed-file ${DATA}/fonts@/data/fonts")
 if(EXISTS ${DATA}/buildings.geojson)
-  target_link_options(vila_verde PRIVATE "SHELL:--preload-file ${DATA}/buildings.geojson@/data/buildings.geojson")
+  target_link_options(vila_verde PRIVATE "SHELL:--embed-file ${DATA}/buildings.geojson@/data/buildings.geojson")
 endif()
 set_target_properties(vila_verde PROPERTIES SUFFIX ".js" OUTPUT_NAME "vila_verde")
 add_custom_command(TARGET vila_verde POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/web/index.html $<TARGET_FILE_DIR:vila_verde>/index.html)

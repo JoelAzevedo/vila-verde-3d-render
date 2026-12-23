@@ -61,7 +61,6 @@ const fail=t=>{$('note').textContent=t;root.classList.remove('run','on')};
 const gl=document.createElement('canvas').getContext('webgl2');
 const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
-  setStatus:t=>{const m=t.match(/\((\d+)\/(\d+)\)/);if(m)$('note').textContent='Loading the map, '+Math.round(m[1]/m[2]*100)+' %'},
   onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.'),
   onRuntimeInitialized(){if(touch){root.classList.add('touch');Module._vv_touch(1)}root.classList.add('run');try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e)}}};
 window.Module=Module;
