@@ -36,6 +36,11 @@ void World::landCover() {
     }
     Raster<uint8_t> zone(N, 2.f, 0);
     for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
+    auto byStreet = [&](vec2 p) {
+        uint8_t o = 0;
+        for (int k = 0; k < 8; k++) o |= occ.get(p + vec2(std::cos(k * PI / 4), std::sin(k * PI / 4)) * 3.4f);
+        return (o & (OC_ROAD | OC_WALK)) != 0;
+    };
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             const vec2 p = cls.centre(i, j);
@@ -52,10 +57,12 @@ void World::landCover() {
                 if (near && (c == G_CROP || c == G_VINE || c == G_MAIZE || c == G_STUBBLE))
                     c = f.r < .5f ? G_LAWN : G_MEADOW;
                 if ((near & 2) && (c == G_FOREST || c == G_SCRUB)) c = G_DRY;
-                if (zone.d[q] && c != G_FOREST) c = (near & 2) && f.r < .7f ? G_PAVED : f.r < .5f ? G_LAWN : G_DRY;
+                if (zone.d[q] && c != G_FOREST)
+                    c = (near & 2) || byStreet(p) ? G_PAVED : f.r < .75f ? G_LAWN : G_MEADOW;
             } else {
                 float r = vnoise(p.x / 23, p.y / 23, 33);
                 c = u == U_CROPS ? (r < .45f ? G_BANK : r < .7f ? G_DRY : G_MEADOW) : r < .5f ? G_DRY : G_LAWN;
+                if (zone.d[q] || u == U_TOWN) c = byStreet(p) || (near & 2) ? G_PAVED : G_LAWN;
             }
             if (occ.get(p) & OC_WATER) c = G_BANK;
             cls.d[q] = c;
@@ -579,6 +586,12 @@ void World::props() {
                    vec2(-24.5f, -24), vec2(-28.6f, -39), vec2(-32.4f, -52), vec2(-34.5f, -76), vec2(-13.2f, 27),
                    vec2(-8.2f, 44), vec2(-3.2f, 60), vec2(12.5f, 20), vec2(16, 38), vec2(20, 57)})
         lamp(p, {1, 0}, I_LAMP2);
+    for (int k : {1, 4, 6, 9, 12}) {
+        static const vec2 at[] = {{7.4f, -34},   {3, -49.4f},   {-1.6f, -64},  {-6, -79},     {-10.4f, -93},
+                                  {-24.5f, -24}, {-28.6f, -39}, {-32.4f, -52}, {-34.5f, -76}, {-13.2f, 27},
+                                  {-8.2f, 44},   {-3.2f, 60},   {12.5f, 20}};
+        add(I_LITTER, at[k] + vec2(1.1f, .5f), 1, .4f * float(k), 0, 0, 0, .02f);
+    }
     for (int k = 0; k < 6; k++) {
         vec2 p = vec2(15.5f, 21) + vec2(1.95f, 6.05f) * float(k);
         if (!(occ.get(p) & (OC_BUILD | OC_ROAD | OC_TREE))) add(I_BENCH, p, 1, 1.28f + PI);
@@ -685,6 +698,54 @@ void World::props() {
             float side = cross(d, n.p - f) > 0 ? 1.f : -1.f;
             vec2 q = f + perpL(d) * (side * (roads[size_t(k)].hw + 1.5f));
             if (!(occ.get(q) & OC_BUILD)) add(I_BUSSTOP, q, 1, std::atan2(-perpL(d).y * side, -perpL(d).x * side));
+        } else if (n.tags.is("highway", "crossing") || n.tags.is("highway", "give_way") ||
+                   n.tags.is("highway", "stop")) {
+            float s;
+            const int k = nearestRoad(n.p, 3, &s);
+            if (k < 0) continue;
+            const Road& r = roads[size_t(k)];
+            const bool zebra = n.tags.is("highway", "crossing");
+            if (r.cls > RC::Living || (zebra && n.tags.is("crossing", "unmarked"))) continue;
+            vec2 d;
+            const vec2 f = roadPoint(r, s, &d);
+            for (int way = -1; way <= 1; way += 2) {  // on the right of the traffic, facing it
+                if (way < 0 && r.oneway) continue;
+                const vec2 e = d * float(way), at = f - e * (zebra ? 2.7f : 1.f) + perpR(e) * (r.hw + .45f);
+                if (occ.get(at) & (OC_BUILD | OC_ROAD)) continue;
+                if (!zebra) {
+                    float ahead = 0;  // only towards the junction
+                    for (int q : r.v)
+                        if (rv[size_t(q)].deg > 2 && length(rv[size_t(q)].p - f) < 28)
+                            ahead += dot(rv[size_t(q)].p - f, e);
+                    if (ahead <= 0) continue;
+                }
+                add(zebra ? I_ZEBRA : I_YIELD, at, 1, std::atan2(-e.y, -e.x), 0, 0, 0,
+                    (occ.get(at) & OC_WALK) ? .13f : 0);
+            }
+        } else if (n.tags.is("amenity", "cafe") || n.tags.is("amenity", "bar") || n.tags.is("amenity", "pub") ||
+                   n.tags.is("amenity", "restaurant")) {
+            Sign g0;
+            const Building* b = nullptr;
+            float best = 14;
+            for (auto& o : buildings)
+                if (length(o.c - n.p) < o.rad + 14 && !o.landmark) {
+                    const float l = inside(o.fp, n.p) ? 0 : distToRing(o.fp, n.p);
+                    if (l < best) best = l, b = &o;
+                }
+            if (!b || !signPlace(*this, *b, n.p, g0)) continue;
+            const vec2 u = normalize(toMap(g0.along)), m0 = toMap(g0.p);
+            vec2 o = perpR(u);
+            if (inside(b->fp, m0 + o * .8f)) o = -o;
+            const float lift = .13f;
+            for (float out : {2.1f, 4.6f})
+                for (float x : {-3.4f, 0.f, 3.4f}) {
+                    const vec2 p = m0 + u * x + o * out;
+                    bool ok = true;
+                    for (float a0 = 0; a0 < 6.2f; a0 += PI / 3)
+                        ok &= !(occ.get(p + vec2(std::cos(a0), std::sin(a0)) * 1.25f) & (OC_ROAD | OC_BUILD | OC_TREE));
+                    if (!ok || !(occ.get(p) & (OC_WALK | OC_PATH)) || g.chance(.2f)) continue;
+                    add(I_TERRACE, p, 1, g.f() * 6, 0, 0, 0, (occ.get(p) & OC_WALK) ? lift : .02f);
+                }
         } else if (n.tags.is("man_made", "mast"))
             add(I_MAST, n.p, n.tags.has("communication:mobile_phone") ? 1.5f : 1, g.f() * 3);
     }
@@ -832,6 +893,9 @@ void World::sports() {
         Mesh& m = cAlways[size_t(chunkOf(a.c))];
         float z = ter.at(a.c);
         if (length(a.c) > 1990) continue;
+        if (a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Platform || a.kind == AK::Tank ||
+            (a.kind == AK::Pitch && a.area < 3000))
+            mark(a.p.outer, OC_PATH);  // no grass there
         if (a.kind == AK::Pitch) {
             const std::string& sp = a.tags.get("sport");
             bool court = sp == "tennis" || sp == "padel", big = a.area > 3000, hard = !big && !court;
@@ -1159,12 +1223,19 @@ void World::finishGround() {
             }
     }
     groundKind.assign(share.size() * 4, 0);
-    for (size_t q = 0; q < share.size(); q++) {
-        if (todo[q]) groundClass[q * 2] = uint8_t(G_DRY | (groundClass[q * 2] & 128));
-        groundKind[q * 4] = uint8_t(groundClass[q * 2] | (share[q] > .4f ? 128 : 0));  // no grass there
-        groundKind[q * 4 + 1] = groundClass[q * 2 + 1];
-        groundKind[q * 4 + 2] = uint8_t(clampv(share[q], 0.f, 1.f) * 255);
-    }
+    for (int j = 0; j < N; j++)
+        for (int i = 0; i < N; i++) {
+            const size_t q = size_t(j) * N + size_t(i);
+            const vec2 p((float(i) + .5f) * 2 - 2048, (float(j) + .5f) * 2 - 2048);
+            int hard = 0;  // streets, paths and houses, so that no grass grows on them
+            for (int a = 0; a < 16; a++)
+                hard += (occ.get(p + vec2(float(a & 3) * .5f - .75f, float(a >> 2) * .5f - .75f)) &
+                         (OC_ROAD | OC_WALK | OC_PATH | OC_BUILD)) != 0;
+            groundKind[q * 4] = todo[q] ? uint8_t(G_DRY) : uint8_t(groundClass[q * 2] & 127);
+            groundKind[q * 4 + 1] = groundClass[q * 2 + 1];
+            groundKind[q * 4 + 2] = uint8_t(clampv(share[q], 0.f, 1.f) * 255);
+            groundKind[q * 4 + 3] = uint8_t(hard * 255 / 16);
+        }
     groundClass = {};
 }
 

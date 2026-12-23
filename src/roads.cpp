@@ -641,6 +641,39 @@ void World::markings() {
             for (auto& q : v) ter.drape(q, cOver[size_t(k)], M_PLAIN, white, .012f);
         });
     }
+    // iron covers in the carriageway, drains along the kerbs
+    for (auto& r : roads) {
+        if (r.cls > RC::Living || !r.urban || r.bridge || r.len < 24) continue;
+        Rng g(mix64(uint64_t(r.id)) ^ 77);
+        const Color iron(74, 74, 76), rim(52, 52, 54);
+        auto put = [&](const Ring& q, Color c, float lift) {
+            Poly p;
+            p.outer = q;
+            makeCCW(p.outer);
+            ter.drape(p, cOver[size_t(chunkOf(q[0]))], M_METAL, c, lift);
+        };
+        for (float s = g.range(9, 22); s < r.len - 6; s += g.range(24, 42)) {
+            vec2 d;
+            const vec2 c = roadPoint(r, s, &d) + perpL(d) * g.range(-.25f, .25f) * r.hw;
+            if (length(c) > 1980 || !(occ.get(c) & OC_ROAD)) continue;
+            for (int k = 0; k < 3; k++) {
+                const float R = k == 0 ? .36f : k == 1 ? .31f : .1f;
+                Ring q;
+                for (int i = 0; i < 18; i++) q.push_back(c + vec2(std::cos(i * PI / 9), std::sin(i * PI / 9)) * R);
+                put(q, k == 1 ? iron : rim, .006f + .002f * k);
+            }
+        }
+        if (r.walk <= 0) continue;
+        for (float s = g.range(5, 14); s < r.len - 5; s += g.range(17, 27))
+            for (int side = -1; side <= 1; side += 2) {
+                vec2 d;
+                const vec2 m = roadPoint(r, s, &d), n = perpL(d) * float(side), c = m + n * (r.hw - .2f);
+                if (length(c) > 1980 || !(occ.get(m + n * (r.hw + .6f)) & OC_WALK)) continue;
+                put(rectRing(c, d, .3f, .16f), rim, .006f);
+                for (int k = -3; k <= 3; k++)
+                    put(rectRing(c + d * (.075f * k), d, .018f, .14f), Color(112, 112, 114), .009f);
+            }
+    }
     // parking bays: rows of 2.5 x 5 m along the longer side of each car park
     for (auto& a : areas)
         if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {

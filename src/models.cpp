@@ -236,6 +236,7 @@ struct CarPlan {
     float axle[2], wheel;
     std::vector<float> doors;
     float lampY, tailY;
+    float sideEnd = -9;  // no side windows behind this
 };
 static float spline(const std::vector<Rib>& r, float x, float Rib::* f) {
     size_t i = 0;
@@ -293,7 +294,7 @@ static Mesh car(const CarPlan& p, int lod) {
             const float x = (xs[size_t(i)] + xs[size_t(i) + 1]) / 2;
             const bool cabin = spline(R, x, &Rib::top) - spline(R, x, &Rib::belt) > .17f;
             bool pane = false;
-            if (cabin && (j == 5 || j == 6) && x < p.cowl - .12f && x > p.back - .22f) {
+            if (cabin && (j == 5 || j == 6) && x < p.cowl - .12f && x > std::max(p.back - .22f, p.sideEnd)) {
                 pane = true;
                 for (float q : p.posts) pane &= std::fabs(x - q) > .05f;
             }
@@ -473,13 +474,13 @@ static Mesh carOf(IT t, int lod) {
             .82f,
             -9.f,
             -9.f,
-            {.12f,  -.2f,  -.3f,  -.4f,  -.5f,  -.6f,  -.7f,  -.8f,  -.9f, -1.f, -1.1f,
-             -1.2f, -1.3f, -1.4f, -1.5f, -1.6f, -1.7f, -1.8f, -1.9f, -2.f, -2.1f},
+            {.12f},
             {1.42f, -1.38f},
             .33f,
             {1.1f, .12f, -1.f},
             .82f,
-            .8f},
+            .8f,
+            .1f},
         coach{{{6.03f, .8f, 1.08f, 1.1f, .9f},
                {5.98f, 1.12f, 1.16f, 1.2f, .95f},
                {5.9f, 1.36f, 1.2f, 1.3f, 1.f},
@@ -499,7 +500,8 @@ static Mesh carOf(IT t, int lod) {
               .48f,
               {5.1f, 4.1f, -.6f},
               .72f,
-              .95f};
+              .95f,
+              -5.5f};
     return car(t == I_COACH ? coach : t == I_VAN ? van : t == I_SUV ? suv : t == I_SALOON ? saloon : hatch, lod);
 }
 
@@ -654,6 +656,90 @@ Mesh propMesh(IT t, int lod) {
             block(m, {.9f, 1.4f, -.18f}, {.95f, 1.47f, .18f}, M_GRANITE, white);
             return m;
         }
+        case I_ZEBRA: {  // the plate faces along +x
+            m.tube({0, -.3f, 0}, {0, 2.85f, 0}, .03f, .03f, 8, M_METAL, Color(176, 180, 182));
+            const Color blue(22, 72, 156), ink(18, 18, 20);
+            block(m, {.03f, 2.18f, -.33f}, {.05f, 2.84f, .33f}, M_PLAIN, blue);
+            block(m, {.02f, 2.18f, -.33f}, {.03f, 2.84f, .33f}, M_METAL, Color(140, 144, 146));
+            const vec3 n(1, 0, 0);
+            auto tri = [&](vec3 a, vec3 b, vec3 c, Color k) {
+                const uint32_t f = m.vert(a, n, M_PLAIN, 0, 0, k);
+                m.vert(b, n, M_PLAIN, 1, 0, k);
+                m.vert(c, n, M_PLAIN, .5f, 1, k);
+                m.tri(f, f + 1, f + 2);
+            };
+            tri({.053f, 2.25f, .27f}, {.053f, 2.25f, -.27f}, {.053f, 2.77f, 0}, white);
+            // somebody walking
+            const float x = .056f;
+            auto limb = [&](float y0, float z0, float y1, float z1, float r) {
+                const vec2 d = normalize(vec2(y1 - y0, z1 - z0)), e(-d.y, d.x);
+                m.quad({x, y0 + e.x * r, z0 + e.y * r}, {x, y0 - e.x * r, z0 - e.y * r},
+                       {x, y1 - e.x * r, z1 - e.y * r}, {x, y1 + e.x * r, z1 + e.y * r}, n, M_PLAIN, ink, {0, 0},
+                       {1, 1});
+            };
+            limb(2.6f, 0, 2.56f, 0, .024f);
+            limb(2.53f, .005f, 2.42f, -.005f, .026f);
+            limb(2.42f, -.005f, 2.29f, .07f, .014f);
+            limb(2.42f, -.005f, 2.29f, -.07f, .014f);
+            limb(2.51f, 0, 2.42f, .075f, .011f);
+            limb(2.51f, 0, 2.43f, -.07f, .011f);
+            for (int k = -2; k <= 2; k++) limb(2.265f, k * .09f - .022f, 2.265f, k * .09f + .022f, .009f);
+            return m;
+        }
+        case I_YIELD: {
+            m.tube({0, -.3f, 0}, {0, 2.75f, 0}, .03f, .03f, 8, M_METAL, Color(176, 180, 182));
+            for (int k = 0; k < 3; k++) {
+                const float r = k == 0 ? .5f : k == 1 ? .49f : .33f, x = k == 0 ? .028f : .032f + .004f * k;
+                const vec3 n(k ? 1.f : -1.f, 0, 0);
+                const Color c = k == 0 ? Color(150, 154, 156) : k == 1 ? Color(196, 28, 32) : white;
+                const uint32_t f = m.vert({x, 2.42f - r, 0}, n, M_PLAIN, 0, 0, c);
+                m.vert({x, 2.42f + r * .5f, -r * .866f}, n, M_PLAIN, 1, 0, c);
+                m.vert({x, 2.42f + r * .5f, r * .866f}, n, M_PLAIN, 0, 1, c);
+                m.tri(f, f + 1, f + 2);
+            }
+            return m;
+        }
+        case I_TERRACE: {
+            const Color metal(150, 154, 156), seat(172, 128, 84), cloth(238, 230, 212);
+            m.tube({0, 0, 0}, {0, .72f, 0}, .035f, .03f, 8, M_METAL, metal);
+            m.tube({0, 0, 0}, {0, .03f, 0}, .24f, .22f, 14, M_METAL, metal, true);
+            m.tube({0, .71f, 0}, {0, .74f, 0}, .38f, .38f, 20, M_WOOD, Color(196, 160, 118), true);
+            m.tube({0, .74f, 0}, {0, 2.45f, 0}, .022f, .022f, 8, M_WOOD, seat);
+            const int S = 8;
+            for (int k = 0; k < S; k++) {  // parasol with a short valance
+                const float a = 2 * PI * k / S, b = 2 * PI * (k + 1) / S, R = 1.35f;
+                const vec3 A(std::cos(a) * R, 2.12f, std::sin(a) * R), B(std::cos(b) * R, 2.12f, std::sin(b) * R),
+                    T(0, 2.52f, 0), dn(0, -.17f, 0);
+                vec3 n = normalize(cross(B - T, A - T));
+                if (n.y < 0) n = -n;
+                m.quad(A, B, T, T, n, M_PLAIN, cloth, {0, 0}, {1, 1});
+                m.quad(A + dn, B + dn, B, A, normalize(vec3(A.x + B.x, 0, A.z + B.z)), M_PLAIN, cloth.scale(.92f),
+                       {0, 0}, {1, .17f});
+            }
+            for (int k = 0; k < 4; k++) {
+                const float a = PI / 4 + k * PI / 2 + (k & 1 ? .16f : -.1f), c = std::cos(a), s = std::sin(a);
+                auto P = [&](float out, float side, float y) {
+                    return vec3(c * out - s * side, y, s * out + c * side);
+                };
+                const float r = .66f;
+                for (int q = 0; q < 4; q++) {
+                    const float o = r + (q & 1 ? .19f : -.19f), e = q & 2 ? .19f : -.19f;
+                    bar(m, P(o, e, 0), P(o, e, q & 1 ? .88f : .45f), .012f, metal, M_METAL, 4);
+                }
+                m.quad(P(r - .2f, -.2f, .455f), P(r - .2f, .2f, .455f), P(r + .2f, .2f, .455f), P(r + .2f, -.2f, .455f),
+                       {0, 1, 0}, M_WOOD, seat, {0, 0}, {.4f, .4f});
+                m.quad(P(r + .2f, -.2f, .62f), P(r + .2f, .2f, .62f), P(r + .22f, .2f, .88f), P(r + .22f, -.2f, .88f),
+                       {-c, 0, -s}, M_WOOD, seat, {0, 0}, {.4f, .26f});
+            }
+            return m;
+        }
+        case I_LITTER: {
+            const Color g(48, 74, 58);
+            m.tube({0, -.1f, 0}, {0, 1.05f, 0}, .028f, .028f, 8, M_METAL, Color(70, 76, 76));
+            m.tube({.2f, .42f, 0}, {.2f, .98f, 0}, .15f, .18f, 14, M_PLAIN, g, true);
+            m.tube({.2f, .98f, 0}, {.2f, 1.f, 0}, .19f, .19f, 14, M_PLAIN, g.scale(.8f), true);
+            return m;
+        }
         default: return m;
     }
 }
@@ -676,6 +762,10 @@ float propRange(IT t) {
         case I_BUSSTOP: return 520;
         case I_MAST: return 2400;
         case I_TOMB: return 420;
+        case I_ZEBRA:
+        case I_YIELD: return 260;
+        case I_TERRACE: return 240;
+        case I_LITTER: return 150;
         case I_SHRUB: return 320;
         default: return 1e9f;
     }

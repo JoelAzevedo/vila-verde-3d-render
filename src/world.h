@@ -218,6 +218,10 @@ enum IT : int {
     I_HEDGE,
     I_MAST,
     I_TOMB,
+    I_ZEBRA,    // sign at a pedestrian crossing
+    I_YIELD,    // give way
+    I_TERRACE,  // table, chairs and a parasol outside a café
+    I_LITTER,   // small bin
     I_COUNT
 };
 inline bool isCar(IT t) { return t >= I_CAR && t <= I_COACH; }

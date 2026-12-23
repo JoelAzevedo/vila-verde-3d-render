@@ -10,6 +10,7 @@ struct View {  // what one frame looks from and at
     mat4 plain, moved, inverse;  // view-projection as it is, shifted by a part of a pixel, and the inverse of that
     mat4 turn;                   // view rotation
     float tanX = 1, tanY = 1, near = .1f, far = 11000;
+    float pixel = .001f;  // width of a pixel at a distance of one metre
 };
 struct PostSettings {
     int aoSlices = 2, aoSteps = 5, beams = 14, touch = 9;

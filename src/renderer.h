@@ -5,6 +5,7 @@
 #include "sun.h"
 #include "surround.h"
 #include "text.h"
+#include "traffic.h"
 
 namespace vv {
 
@@ -17,7 +18,7 @@ struct Env {
     int month = 6, day = 13;
     float hours = 10.6f;
     float clouds = .42f;
-    bool streetNames = true, source = false;
+    bool streetNames = true, source = false, traffic = true;
 };
 struct Quality {
     int shadow = 2048, tex = 1024, impostor = 256;
@@ -107,6 +108,9 @@ private:
     };
     Prop props[I_COUNT];
     std::unordered_map<int, GpuMesh> detail;
+    Traffic traffic;
+    GLuint bMove = 0;
+    Range moved[5];
     uint64_t frame = 0, detailStamp = 1;
 
     Post post;
@@ -122,7 +126,8 @@ private:
         uint64_t stamp = 0;
     };
     Square squares[4];
-    mat4 shM[4];
+    mat4 shM[5];       // the last one belongs to the cars that drive around, drawn anew for every frame
+    float moving = 0;  // 1 while that one is in use
     float shTexel[4] = {1, 1, 1, 1};
     // Mirror picture of the surroundings, one side of a cube per frame.
     int cubeSide = 0, cubeDone = 0;
@@ -139,6 +144,8 @@ private:
     void instances(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, bool shadow, float maxDist);
     void impostors(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, float from);
     void shadows(const World& w, const Camera& c, float ground, bool all);
+    void drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float dt, bool still);
+    void movers(const Program& p, bool shadow);
     void mirror(const World& w, const Camera& c, const Env& e, float time, bool all);
     void updateDetail(const World& w, vec3 eye, float ground, bool all);
     void solid(const World& w, const Camera& c, const Env& e, const View& v, float time, float height, float number);

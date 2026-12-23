@@ -36,7 +36,7 @@ bool Renderer::init(std::string& err) {
     // the shadow map is read in two ways: compared with a depth, and as plain depths
     TexSpec depth = DEPTH;
     depth.linear = true;
-    tShadow = texLayers(GL_TEXTURE_2D_ARRAY, depth, q.shadow, q.shadow, 4);
+    tShadow = texLayers(GL_TEXTURE_2D_ARRAY, depth, q.shadow, q.shadow, 5);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     glGenSamplers(1, &plainRead);
@@ -350,6 +350,8 @@ void Renderer::upload(World& w) {
     glGenBuffers(1, &bInst);
     glBindBuffer(GL_ARRAY_BUFFER, bInst);
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(w.inst.size() * sizeof(Inst)), w.inst.data(), GL_STATIC_DRAW);
+    glGenBuffers(1, &bMove);
+    traffic.build(w);
     glGenVertexArrays(1, &gWire.vao);
     glBindVertexArray(gWire.vao);
     glGenBuffers(1, &gWire.vbo);
@@ -528,7 +530,8 @@ void Renderer::common(const Program& p, const mat4& vp, vec3 eye, const Env& e, 
     p.set("uMode", e.source ? 1 : 0);
     p.set("uProbeOn", q.probe && cubeDone >= 6 ? 1.f : 0.f);
     p.set("uProbeC", cubeEye);
-    glUniformMatrix4fv(p.loc("uShM"), 4, GL_FALSE, shM[0].m);
+    glUniformMatrix4fv(p.loc("uShM"), 5, GL_FALSE, shM[0].m);
+    p.set("uMove", moving);
     p.set("uShTexel", vec4{shTexel[0], shTexel[1], shTexel[2], shTexel[3]});
     glUniform3fv(p.loc("uTexAvg"), TEX_LAYERS, &texAvg[0].x);
 }
@@ -732,6 +735,75 @@ void Renderer::shadows(const World& w, const Camera& c, float ground, bool all) 
     bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, tShadow);
 }
 
+// Moves the cars and draws what they shade.
+void Renderer::drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float dt,
+                       bool still) {
+    moving = 0;
+    for (auto& r : moved) r = {};
+    if (!e.traffic) return;
+    traffic.step(w, c.eye, height, e.hours, dt, still);
+    std::vector<Inst> v;
+    for (int t = 0; t < 5; t++) {
+        moved[t].first = uint32_t(v.size());
+        moved[t].count = uint32_t(traffic.cars[t].size());
+        v.insert(v.end(), traffic.cars[t].begin(), traffic.cars[t].end());
+    }
+    if (v.empty()) return;
+    glBindBuffer(GL_ARRAY_BUFFER, bMove);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(Inst)), v.data(), GL_STREAM_DRAW);
+    if (!q.soft || light.colour.y < .0004f || height > 45) return;
+    const float rad = 38;
+    const vec3 d = c.dir(), at(c.eye.x + d.x * 27, ground, c.eye.z + d.z * 27);
+    bool near = false;
+    for (auto& i : v) near |= std::fabs(i.p.x - at.x) < rad * 1.6f && std::fabs(i.p.z - at.z) < rad * 1.6f;
+    if (!near) return;
+    const vec3 L = light.dir, up = std::fabs(L.y) > .98f ? vec3(0, 0, -1) : vec3(0, 1, 0);
+    const mat4 V = lookDir({0, 0, 0}, -L, up);
+    const vec4 m = V.mul(at);
+    shM[4] = ortho(m.x - rad, m.x + rad, m.y - rad, m.y + rad, -m.z - 90, -m.z + 90) * V;
+    GLint old, vp[4];
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &old);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glBindFramebuffer(GL_FRAMEBUFFER, fShadow);
+    glViewport(0, 0, q.shadow, q.shadow);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    const GLenum none = GL_NONE;
+    glDrawBuffers(1, &none);
+    glReadBuffer(GL_NONE);
+    bindTex(T_SHADOW, GL_TEXTURE_2D_ARRAY, 0);
+    bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, 0);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, tShadow, 0, 4);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    pShaI.use();
+    samplers(pShaI);
+    pShaI.set("uVP", shM[4]);
+    pShaI.set("uEyeV", c.eye);
+    movers(pShaI, true);
+    glBindFramebuffer(GL_FRAMEBUFFER, GLuint(old));
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+    bindTex(T_SHADOW, GL_TEXTURE_2D_ARRAY, tShadow);
+    bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, tShadow);
+    moving = 1;
+}
+void Renderer::movers(const Program& p, bool shadow) {
+    p.set("uKind", 1);
+    p.set("uSway", 0.f);
+    for (int t = 0; t < 5; t++)
+        for (int l = shadow ? 1 : 0; l < 2; l++) {
+            const GpuMesh& g = props[I_CAR + t].lod[l];
+            if (!moved[t].count || !g.vao) continue;
+            p.set("uLod", shadow ? vec2(0, 400) : l ? vec2(55, 2600) : vec2(0, 55));
+            glBindVertexArray(g.vao);
+            instPointers(bMove, moved[t].first);
+            glDrawElementsInstanced(GL_TRIANGLES, g.count, GL_UNSIGNED_INT, nullptr, GLsizei(moved[t].count));
+            drawn++;
+            trisDrawn += size_t(g.count) / 3 * moved[t].count;
+        }
+}
+
 void Renderer::mirror(const World& w, const Camera& c, const Env& e, float time, bool all) {
     const bool moved = length(c.eye - cubeEye) > .4f || dot(light.dir, cubeSun) < .99999f;
     if (!moved && cubeDone >= 12) return;
@@ -834,6 +906,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     trisDrawn += st.draw();
     common(pObjI, v.moved, c.eye, e, time, number);
     instances(w, pObjI, vis, c.eye, false, 1e9f);
+    movers(pObjI, false);
     common(pImp, v.moved, c.eye, e, time, number);
     pImp.set("uOrtho", 0);
     impostors(w, pImp, vis, c.eye, q.treeMid);
@@ -841,14 +914,19 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
         common(pGrass, v.moved, c.eye, e, time, number);
         glBindVertexArray(vEmpty);
         // many fine blades around the feet, fewer and wider ones farther out
-        const struct {
+        struct Field {
             int side, blades;
             vec4 field;
-        } G[3] = {{120, 11, {.2f, 0, 11.5f, .0045f}},
-                  {230, 5, {.5f, 10.f, 56.f, .011f}},
-                  {260, 4, {.95f, 53.f, 122.f, .024f}}};
-        for (auto& g : G) {
-            if (&g == &G[2] && q.level < 2) break;
+        };
+        static const Field usual[] = {{150, 12, {.145f, 0, 10.4f, .003f}}, {230, 6, {.45f, 9.f, 50.f, .0075f}}},
+                           best[] = {{200, 14, {.115f, 0, 11.2f, .0026f}},
+                                     {290, 7, {.38f, 10.f, 53.f, .0065f}},
+                                     {260, 4, {.95f, 50.f, 122.f, .02f}}};
+        const vec3 look = c.dir();
+        const vec2 ahead = normalize(vec2(look.x, -look.z) + vec2(1e-5f, 0));
+        pGrass.set("uLook", vec4{ahead.x, ahead.y, look.y < -.8f ? 1e3f : 1.f + height * 1.2f, v.pixel});
+        for (int k = 0; k < (q.level > 1 ? 3 : 2); k++) {
+            const Field& g = q.level > 1 ? best[k] : usual[k];
             pGrass.set("uSide", g.side);
             pGrass.set("uField", g.field);
             glDrawArraysInstanced(GL_TRIANGLES, 0, g.blades * 15, g.side * g.side);
@@ -922,6 +1000,8 @@ void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& 
         for (int t : {I_LAMP, I_LAMP2}) {
             pGlow.set("uHead", t == I_LAMP ? vec3(1.78f, 8.2f, 0) : vec3(0, 3.85f, 0));
             pGlow.set("uSize", t == I_LAMP ? 1.5f : 1.1f);
+            pGlow.set("uBeam", 0.f);
+            pGlow.set("uGlow", vec3(1, .68f, .36f));
             Runs r;
             for (auto& k : w.chunks)
                 if (k.used && pl.sees(cLo(k), cHi(k))) r.add(k.inst[size_t(t)]);
@@ -930,6 +1010,16 @@ void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& 
                 glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(x.count));
             }
         }
+        for (int t = 0; t < 5; t++)  // head and tail lamps of the cars on the road
+            for (int k = 0; moved[t].count && k < 4; k++) {
+                const float side = k & 1 ? .68f : -.68f, bus = I_CAR + t == I_COACH ? 3.9f : 0.f;
+                pGlow.set("uHead", k < 2 ? vec3(2.12f + bus, .72f, side) : vec3(-2.14f - bus, .84f, side));
+                pGlow.set("uSize", k < 2 ? .85f : .42f);
+                pGlow.set("uBeam", k < 2 ? 1.f : -1.f);
+                pGlow.set("uGlow", k < 2 ? vec3(1.5f, 1.4f, 1.15f) : vec3(1.1f, .05f, .03f));
+                instPointers(bMove, moved[t].first);
+                glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(moved[t].count));
+            }
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
@@ -971,6 +1061,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int W, int H,
     v.near = clampv(h * .07f, .12f, 12.f);
     v.tanY = std::tan(c.fov * PI / 360);
     v.tanX = v.tanY * asp;
+    v.pixel = 2 * v.tanY / float(H);
     v.turn = lookDir({0, 0, 0}, c.dir(), {0, 1, 0});
     const mat4 V = lookDir(c.eye, c.dir(), {0, 1, 0});
     mat4 P = perspective(c.fov * PI / 180, asp, v.near, v.far);
@@ -986,6 +1077,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int W, int H,
     bindTextures();
     if (!offline || first) {
         shadows(w, c, ground, offline);
+        drivers(w, c, e, ground, h, dt, offline);
         if (q.probe && h < 90) mirror(w, c, e, time, offline);
         else cubeDone = 0;
     }

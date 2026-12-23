@@ -695,6 +695,32 @@ bool signPlace(const World& w, const Building& b, vec2 near, Sign& s) {
     return best < 22;
 }
 
+// Halls and shops in sheet metal: a concrete foot, a strip of light under the eaves, a band in the colour of the firm.
+static void hallTrim(const Building& b, const Wall& wl, int side, float eave, Mesh& m, bool detail) {
+    if (wl.L < 5) return;
+    static const std::vector<Color> firm = {Color::hex(0x2F5A86), Color::hex(0x8E3A34), Color::hex(0x3E6A50),
+                                            Color::hex(0x666C72), Color::hex(0xB58F3E), Color::hex(0x3B4046)};
+    const Color own = firm[size_t(h01(b.seed, 81) * 5.99f)];
+    const bool shed = b.kind == BK::Industrial, tall = eave - b.base > 4.4f;
+    if (h01(b.seed, 82) < .66f) wl.slab(m, 0, wl.L, eave - (tall ? .95f : .6f), eave - .08f, 0, .05f, M_METAL, own);
+    wl.slab(m, 0, wl.L, eave - .06f, eave + .08f, 0, .09f, M_METAL, own.scale(.8f));
+    if (shed || !detail) wl.slab(m, 0, wl.L, b.base - .1f, b.base + 1.05f, 0, .045f, M_CONCRETE, Color(200, 196, 188));
+    if (shed && tall && wl.L > 11 && h01(b.seed, 83, side) < .75f) {
+        const int n = std::max(1, int(wl.L / 6));
+        for (int k = 0; k < n; k++) {
+            const float u = wl.L * (float(k) + .5f) / float(n), hw = wl.L / float(n) * .4f;
+            wl.slab(m, u - hw, u + hw, eave - 2.35f, eave - 1.3f, 0, .03f, M_PLAIN, Color(188, 202, 204));
+            if (detail)
+                for (float x = -hw; x < hw + .05f; x += hw)
+                    wl.slab(m, u + x - .03f, u + x + .03f, eave - 2.38f, eave - 1.27f, 0, .05f, M_METAL,
+                            Color(150, 154, 156));
+        }
+    }
+    if (detail && wl.L > 9)
+        for (float u = .6f; u < wl.L; u += std::max(8.f, wl.L / std::floor(wl.L / 9.f) - .2f))
+            m.tube(wl.P(u, eave, .11f), wl.P(u, b.base + .1f, .11f), .055f, .055f, 6, M_PLAIN, b.wall.scale(.86f));
+}
+
 void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
     if (b.landmark) return;  // drawn by landmarks.cpp and civic.cpp
     const Color stone(200, 193, 182), white(240, 239, 235);
@@ -963,6 +989,7 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                                   int(h01(b.seed, 5) * 63)),
                        {0, 0}, {float(n), float(lv)});
             if (topH > 0) wl.rect(m, 0, wl.L, zt, top, 0, upper.mat, upper.c);
+            if ((box || hall) && !blind) hallTrim(b, wl, int(i), top, m, false);
             continue;
         }
         float z = b.base;
@@ -1177,6 +1204,7 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 wl.slab(m, 0, wl.L, z - .12f, z + .1f, 0, .04f, M_PLASTER, white);
             z = z1;
         }
+        if (box || hall) hallTrim(b, wl, int(i), top, m, true);
         if (topH > 0) wl.rect(m, 0, wl.L, z, top, 0, upper.mat, upper.c);
         if (b.skin == Skin::Bands && topH > 0) wl.slab(m, 0, wl.L, z - .22f, top, 0, .13f, M_GRANITE, b.accent);
         if ((house || flat || pub) && b.roof != RK::Flat && !blind && wl.L > 3) {  // gutter and downpipe
