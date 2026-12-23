@@ -325,7 +325,8 @@ inline const char* const FINAL_FS = R"GLSL(
         c = clamp(c + (c * 4. - a - b - d - e) * uLook.z, lo, hi);
         c = mix(c, textureLod(uGlow, uv, 0.).rgb / 7., uLook.y);  // seven sizes of blur, added up
         float ev = clamp((log2(.2 / uLook.x) - texelFetch(uAdapt, ivec2(0), 0).r) * uLook.w, -.9, .9);
-        c *= uLook.x * exp2(ev) * mix(1.57, 1.1, uNight);
+        c *= uLook.x * exp2(ev) * mix(1.57, 1.1, uNight) *
+             mix(vec3(1), vec3(.84, 1.06, 1.02), uNight);  // dusk is blue, not mauve
         vec2 r = vQ * vec2(.82, .74);
         c *= 1. - .26 * smoothstep(.25, 1.25, dot(r, r));
         c = agx(c);
@@ -333,7 +334,7 @@ inline const char* const FINAL_FS = R"GLSL(
         float l = max(lum(c), 1e-4), k = pow(l, .3);  // a little more contrast than the neutral curve
         c = mix(c * k, pow(c, vec3(1.34)), .42);
         l = lum(c);
-        c = l + (c - l) * 1.25;
+        c = l + (c - l) * mix(1.25, 1.06, uNight);
         c += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .010) * smoothstep(.4, .05, l)) *
              (1. - .5 * uNight);
         c = clamp(unagx(c), 0., 1.);

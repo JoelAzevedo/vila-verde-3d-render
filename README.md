@@ -11,7 +11,7 @@ distances.
 | | |
 |---|---|
 | ![The new parish church on its terrace](docs/images/church.jpg) | ![The old plane trees of the avenue](docs/images/avenue.jpg) |
-| ![Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![The square in the evening](docs/images/evening.jpg) |
+| ![Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![The square by lamp light](docs/images/evening.jpg) |
 | ![Praça da República from above](docs/images/roofs.jpg) | ![The whole 2 km circle](docs/images/overview.jpg) |
 
 ## What is real and what is estimated
