@@ -388,6 +388,21 @@ def azulejo():
     return c * pick(64, 0.9, 1.05)[ident][..., None], h
 
 
+def glazed():  # white glazed tiles, 20 x 12 cm, in straight rows
+    x, y = grid()
+    ident = (np.floor(y * 10) * 6 + np.floor(x * 6)).astype(np.int32)
+    ex = np.minimum((x * 6) % 1, 1 - (x * 6) % 1) * 0.2
+    ey = np.minimum((y * 10) % 1, 1 - (y * 10) % 1) * 0.12
+    d = np.minimum(ex, ey) - 0.0022
+    face = step(0.0, 0.0016, d)
+    cloud = noise(20, 4)
+    tone = pick(60, 0.93, 1.04)[ident] * (0.95 + 0.1 * cloud)
+    grout = 0.3 + 0.16 * noise(60, 3)
+    c = (tone * face + grout * (1 - face))[..., None] * np.array([1.0, 0.995, 0.97], np.float32)
+    lean = (rng.random(60) - 0.5)[ident] * ((x * 6) % 1 - 0.5) * 0.25  # none lies quite flat
+    return c, 0.75 * step(-0.001, 0.004, d) + 0.12 * lean + 0.06 * noise(16, 3)
+
+
 def bricks():
     c, h = fit(colour("Bricks029")), fit(height("Bricks029"))
     return saturate(c / c.mean((0, 1)), 0.4), h
@@ -567,75 +582,41 @@ def one_leaf(kind, n=256):
     return g.astype(np.float32), a
 
 
+def leaf_heart(n=256):
+    """Heart-shaped, finely toothed: lime trees."""
+    v, u = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, n), indexing="ij")
+    y = 1 - v
+    w = np.where(y > 0.3, 0.8 * np.clip(1 - np.clip((y - 0.3) / 0.7, 0, 1) ** 1.6, 0, 1) ** 0.85,
+                 0.8 * np.sqrt(np.clip(1 - ((0.3 - y) / 0.3) ** 2, 0, 1))) + 0.02 * np.abs(np.sin(y * 60))
+    d = w - np.abs(u)
+    a = step(-0.02, 0.05, d).astype(np.float32)
+    rib = np.minimum(np.abs(u), np.abs(np.sin((y - np.abs(u) * 0.55) * 14)) * 0.5)
+    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib) + 0.12 * u).astype(np.float32), a
+
+
+def leaf_fan(n=256):
+    """Fan with a notch: ginkgo."""
+    v, u = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, n), indexing="ij")
+    y = 1 - v
+    r, t = np.hypot(u, y * 1.15), np.abs(np.arctan2(u, y * 1.15 + 1e-6))
+    rim = 0.92 + 0.05 * np.sin(t * 17) - 0.3 * step(0.09, 0.0, t)
+    d = np.minimum(rim - r, (1.02 - t) * r)
+    a = step(-0.01, 0.03, d).astype(np.float32)
+    return (0.94 + 0.12 * np.sin(np.arctan2(u, y + 1e-6) * 46) * 0.4 + 0.1 * u).astype(np.float32), a
+
+
 def spray(kind):
-    """One picture of foliage: twigs and leaves around the middle, darker inside and below."""
+    """One leafy branchlet. It grows out of the middle of the lower edge and fills the picture loosely."""
     n = OUT
     s = Sheet(n)
-    mid = n / 2
+    green = {"oak": (0.085, 0.13, 0.03), "plane": (0.125, 0.185, 0.045), "pine": (0.045, 0.07, 0.025),
+             "eucalypt": (0.12, 0.165, 0.085), "olive": (0.125, 0.15, 0.085), "cypress": (0.03, 0.05, 0.02),
+             "vine": (0.125, 0.19, 0.04), "shrub": (0.06, 0.11, 0.025), "lime": (0.095, 0.155, 0.032),
+             "ginkgo": (0.17, 0.235, 0.05)}
 
-    def twigs(name, rgb, rings, keep=0.45, stretch=1.0, spread=2 * np.pi, foot=(0.5, 0.98)):
-        c, a = cutouts(name)
-        c = recolour(c, a, rgb, keep)
-        for r0, size, count, shade in rings:
-            for k in range(count):
-                t = (k + rng.uniform(-0.3, 0.3)) / count * spread + (0 if spread < 6 else rng.random() * 0.3)
-                o = (mid + r0 * n * np.sin(t), mid - r0 * n * np.cos(t))
-                mir = c if rng.random() < 0.5 else c[:, ::-1]
-                ma = a if mir is c else a[:, ::-1]
-                f = foot if mir is c else (1 - foot[0], foot[1])
-                s.put(mir, ma, o, size * n * rng.uniform(0.86, 1.08), t + rng.uniform(-0.25, 0.25),
-                      shade * rng.uniform(0.86, 1.12), stretch, anchor=f)
-
-    def scatter(g, a, rgb, count, size, stretch, turn=None, keep=0.0):
-        to = np.array(rgb, np.float32)
-        phase = rng.random() * 6
-        for k in range(count):
-            t, r = rng.random() * 2 * np.pi, rng.random() ** 0.6 * 0.42
-            r *= 0.9 + 0.1 * np.sin(5 * t + phase) * np.cos(3 * t)
-            o = (mid + r * n * np.cos(t), mid + r * n * np.sin(t))
-            f = 0.45 + 0.62 * k / count
-            c = to * f * rng.uniform(0.8, 1.2)
-            if rng.random() < 0.1:
-                c = c * np.array([1.5, 1.2, 0.8], np.float32)
-            ang = rng.random() * 2 * np.pi if turn is None else turn + rng.uniform(-0.7, 0.7)
-            s.put(g[..., None] * c, a, o, size * n * rng.uniform(0.75, 1.2), ang, 1.0, stretch)
-
-    if kind == "oak":
-        twigs("oak", (0.085, 0.13, 0.03), [(-0.04, 0.54, 11, 0.55), (-0.06, 0.5, 9, 0.8), (-0.1, 0.44, 7, 1.0),
-                                           (-0.12, 0.34, 5, 1.1)], foot=(0.3, 0.97))
-    elif kind == "plane":
-        g, a = one_leaf("lobed")
-        scatter(g, a, (0.12, 0.18, 0.045), 240, 0.17, 1.0)
-        c, m = cutouts("oak")
-        c = recolour(c, m, (0.13, 0.19, 0.045), 0.4)
-        for k in range(9):
-            t = k / 9 * 2 * np.pi + 0.3
-            r0 = -0.1 if k % 2 else 0.05
-            s.put(c, m, (mid + r0 * n * np.sin(t), mid - r0 * n * np.cos(t)), 0.4 * n, t, 1.0, anchor=(0.3, 0.97))
-        scatter(g, a, (0.14, 0.205, 0.05), 90, 0.13, 1.0)
-    elif kind == "pine":
-        twigs("pine", (0.045, 0.07, 0.025), [(0.0, 0.5, 9, 0.6), (0.03, 0.45, 8, 0.85), (0.0, 0.34, 6, 1.05)])
-    elif kind == "eucalypt":
-        g, a = one_leaf("sickle")
-        scatter(g, a, (0.12, 0.165, 0.085), 520, 0.17, 0.36, np.pi)
-    elif kind == "olive":
+    if kind == "palm":
         g, a = one_leaf("lance")
-        scatter(g, a, (0.115, 0.14, 0.075), 900, 0.085, 0.3)
-    elif kind == "cypress":
-        c, m = cutouts("pine")
-        c = recolour(c, m, (0.03, 0.05, 0.02), 0.3)
-        for k in range(46):
-            t, r = rng.random() * 2 * np.pi, rng.random() ** 0.6 * 0.3
-            o = (mid + r * n * np.cos(t), mid + 0.1 * n + r * n * np.sin(t))
-            s.put(c, m, o, 0.32 * n, rng.uniform(-0.45, 0.45), 0.5 + 0.6 * k / 46, 0.7, anchor=(0.5, 0.7))
-    elif kind == "vine":
-        g, a = one_leaf("lobed")
-        scatter(g, a, (0.125, 0.19, 0.04), 150, 0.24, 1.0)
-    elif kind == "shrub":
-        twigs("ash", (0.06, 0.11, 0.025), [(0.0, 0.5, 13, 0.5), (0.03, 0.46, 12, 0.72), (0.0, 0.38, 10, 0.95),
-                                           (0.0, 0.26, 8, 1.1)], foot=(0.42, 0.75))
-    elif kind == "palm":
-        g, a = one_leaf("lance")
+        mid = n / 2
         for sd in (-1, 1):
             for k in range(70):
                 t = k / 69
@@ -646,6 +627,73 @@ def spray(kind):
                       max(l, 0.05) * n, ang, 1.0, 0.017 / max(l, 0.08), anchor=(0.5, 0.99))
         cv2.line(s.c, (0, int(mid)), (int(0.97 * n), int(mid)), (0.22, 0.25, 0.08), 9)
         cv2.line(s.a, (0, int(mid)), (int(0.97 * n), int(mid)), 1.0, 9)
+        return solid_edges(s)
+
+    # the twigs: a bent stem with side shoots left and right in turn
+    #            side shoots, their length, angle off the stem, leaves per shoot, leaf length, leaf width, droop
+    plan = {"oak": (8, 0.4, 1.0, 3, 0.21, 1.0, 0.0), "plane": (8, 0.44, 1.1, 4, 0.15, 1.0, 0.1),
+            "pine": (10, 0.36, 0.85, 2, 0.26, 1.0, 0.0), "eucalypt": (9, 0.46, 0.95, 7, 0.19, 0.34, 0.65),
+            "olive": (13, 0.44, 0.95, 12, 0.095, 0.3, 0.0), "cypress": (16, 0.36, 0.6, 3, 0.26, 0.7, 0.0),
+            "vine": (7, 0.4, 1.1, 3, 0.21, 1.0, 0.2), "shrub": (11, 0.44, 0.95, 3, 0.19, 1.0, 0.0),
+            "lime": (9, 0.46, 1.1, 6, 0.105, 0.95, 0.3), "ginkgo": (11, 0.4, 1.15, 7, 0.085, 1.0, 0.1)}[kind]
+    shoots, length, off, leaves, size, wide, droop = plan
+    if kind in ("oak", "pine", "cypress", "shrub"):
+        name = {"cypress": "pine", "shrub": "ash"}.get(kind, kind)
+        c, a = cutouts(name)
+        cut = [(recolour(c, a, green[kind], 0.4), a, {"oak": (0.3, 0.97), "ash": (0.42, 0.98)}.get(name, (0.5, 0.98)))]
+        cut.append((cut[0][0][:, ::-1], a[:, ::-1], (1 - cut[0][2][0], cut[0][2][1])))
+    else:
+        g, a = {"plane": lambda: one_leaf("lobed"), "vine": lambda: one_leaf("lobed"), "lime": leaf_heart,
+                "ginkgo": leaf_fan, "eucalypt": lambda: one_leaf("sickle"), "olive": lambda: one_leaf("lance")}[kind]()
+        cut = [(g[..., None] * np.array(green[kind], np.float32), a, (0.5, 0.98))]
+    wood = np.array((0.11, 0.085, 0.05) if kind != "ginkgo" else (0.16, 0.14, 0.1), np.float32)
+    down = np.pi  # angle 0 points up
+
+    def stem(p, q, w):
+        a0, b0 = (int(p[0] * n), int(p[1] * n)), (int(q[0] * n), int(q[1] * n))
+        cv2.line(s.c, a0, b0, [float(x) for x in wood * rng.uniform(0.7, 1.1)], max(1, int(w * n)), cv2.LINE_AA)
+        cv2.line(s.a, a0, b0, 1.0, max(1, int(w * n)), cv2.LINE_AA)
+
+    def leaf(p, ang, k, shade):
+        c, a, foot = cut[rng.integers(len(cut))]
+        turn = (down - ang + np.pi) % (2 * np.pi) - np.pi  # hanging leaves turn towards the ground
+        ang = ang + turn * droop * rng.uniform(0.6, 1.0)
+        tone = shade * rng.uniform(0.82, 1.18)
+        hue = np.array([1.35, 1.1, 0.75], np.float32) if rng.random() < 0.08 else np.array([rng.uniform(0.92, 1.1), 1, 1], np.float32)
+        s.put(c * hue, a, (p[0] * n, p[1] * n), size * n * k * rng.uniform(0.75, 1.15), ang, tone,
+              wide * rng.uniform(0.6, 1.0), anchor=foot)
+
+    stem_at = lambda t: (0.5 + 0.05 * np.sin(t * 3.1), 0.99 - 0.76 * t)
+    for depth in (0, 1):  # shoots pointing away from the viewer first, darker
+        shade = 0.62 if depth == 0 else 1.0
+        for k in range(shoots):
+            t = (k + (0.5 if depth else 0.0)) / shoots * 0.92 + 0.05
+            sd = 1 if (k + depth) % 2 else -1
+            p, ang = stem_at(t), sd * (off * (1 - 0.45 * t) + rng.uniform(-0.2, 0.2))
+            L = length * (1 - 0.66 * t) * rng.uniform(0.8, 1.1) * (0.85 if depth == 0 else 1)
+            if t < 0.2:
+                L *= 0.75
+            q = p
+            for m in range(leaves):
+                u = (m + 1) / leaves
+                ang -= sd * 0.09
+                e = (q[0] + np.sin(ang) * L / leaves, q[1] - np.cos(ang) * L / leaves)
+                stem(q, e, 0.0045 * (1.3 - u))
+                q = e
+                if kind in ("oak", "pine", "cypress", "shrub"):
+                    leaf(q, ang + rng.uniform(-0.6, 0.6), 1.0 - 0.25 * t, shade)
+                else:
+                    for side in (-1, 1):
+                        leaf(q, ang + side * rng.uniform(0.6, 1.2), 1.0, shade * (0.85 if side > 0 else 1))
+            leaf(q, ang, 1.0, shade * 1.05)
+        if depth == 0:
+            for k in range(8):
+                stem(stem_at(k / 8), stem_at((k + 1) / 8), 0.011 * (1.15 - k / 8))
+    leaf(stem_at(1.0), 0.0, 1.05, 1.05)
+    return solid_edges(s)
+
+
+def solid_edges(s):
     a = np.clip(s.a, 0, 1)
     # colour runs on under the edge, so that no dark rim shows
     c, w = s.c.copy(), a.copy()
@@ -658,8 +706,7 @@ def spray(kind):
         fill[m] = (b / np.maximum(bw, 1e-4)[..., None])[m]
         fw[m] = 1
     solid = a >= 0.5
-    out = np.where(solid[..., None], s.c, fill)
-    return out, a
+    return np.where(solid[..., None], s.c, fill), a
 
 
 def foliage(times, seeds, rgb):
@@ -725,8 +772,9 @@ MATERIALS = {
     "rock": (rock, (0.333, 0.312, 0.277)),
     "turf": (lawn, (0.27, 0.327, 0.134)),
     "split": (split_granite, (0.4, 0.37, 0.32)),
+    "gtile": (glazed, (GREY, GREY, GREY)),
 }
-LEAVES = ["oak", "plane", "pine", "eucalypt", "olive", "cypress", "palm", "vine", "shrub"]
+LEAVES = ["oak", "plane", "pine", "eucalypt", "olive", "cypress", "palm", "vine", "shrub", "lime", "ginkgo"]
 
 
 def save(path, im, q, half=True):

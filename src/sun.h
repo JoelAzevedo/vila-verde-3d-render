@@ -1,5 +1,4 @@
-// True sun position over Vila Verde for any date and clock time (NOAA solar equations), plus the light colours that go
-// with it.
+// True sun position over Vila Verde for any date and clock time (NOAA solar equations).
 #pragma once
 #include "core.h"
 namespace vv {
@@ -10,9 +9,7 @@ struct SunInfo {
 };  // degrees; azimuth clockwise from north
 SunInfo sunAt(int month, int day, float clockHours, double lat, double lon, int year = 2026);
 void riseSet(int month, int day, double lat, double lon, float& rise, float& set);
-struct Light {
-    vec3 sun, zenith, horizon, ambSky, ambGround;
-    float night = 0, exposure = 1;
+struct Sunlight {  // direction towards the sun, and its light on a surface facing it, divided by pi
+    vec3 dir, colour;
 };
-Light lightFor(float elevation);
 }  // namespace vv

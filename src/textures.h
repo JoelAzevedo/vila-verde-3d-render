@@ -3,9 +3,22 @@
 #include "mesh.h"
 
 namespace vv {
-constexpr int TEX_LAYERS = MAT_TEXTURED, LEAF_LAYERS = 9;
-enum Leaf { LF_OAK, LF_PLANE, LF_PINE, LF_EUCALYPT, LF_OLIVE, LF_CYPRESS, LF_PALM, LF_VINE, LF_SHRUB };
-float texMetres(int layer);  // size of one repeat on the ground or wall
+constexpr int TEX_LAYERS = MAT_TEXTURED, LEAF_LAYERS = 11;
+enum Leaf {
+    LF_OAK,
+    LF_PLANE,
+    LF_PINE,
+    LF_EUCALYPT,
+    LF_OLIVE,
+    LF_CYPRESS,
+    LF_PALM,
+    LF_VINE,
+    LF_SHRUB,
+    LF_LIME,
+    LF_GINKGO
+};
+float texMetres(int layer);  // size of one repeat
+float texRelief(int layer);  // depth of its hollows, metres  // size of one repeat on the ground or wall
 // size x size RGBA8 per layer. albedo: sRGB + height. normal: x, y, occlusion, gloss. mean: linear average colour.
 void makeTexture(int layer, int size, std::vector<uint8_t>& albedo, std::vector<uint8_t>& normal, vec3& mean);
 void makeLeaf(int layer, int size, std::vector<uint8_t>& rgba);

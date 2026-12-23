@@ -1,5 +1,6 @@
 // Land cover, vegetation, street furniture, power lines, sports grounds, labels and final packing.
 #include "facade.h"
+#include "models.h"
 
 namespace vv {
 
@@ -446,11 +447,13 @@ void World::vegetation() {
             const float w = d.f->num("crown", 6);
             if (occ.get(d.c) & OC_BUILD) continue;
             const float r = hash2(int(d.c.x * 10), int(d.c.y * 10), 8);
-            if (w < 3.4f && !planes) plant(I_SHRUB, d.c, w / 1.9f);
-            else if (planes) plant(I_PLANE, d.c, w / 10.4f);
-            else if (r < .16f && w < 7) plant(I_OLIVE, d.c, w / 5.2f);
-            else if (r < .3f) plant(I_PLANE, d.c, w / 10.4f);
-            else plant(I_OAK, d.c, w / 9.2f);
+            IT t = I_OAK;
+            if (d.f->is("species", "ginkgo")) t = I_GINKGO;
+            else if (planes) t = w < 4.6f ? I_ORANGE : w < 7 ? I_LIME : I_PLANE;  // small round ones line the avenue
+            else if (w < 2.6f) t = I_SHRUB;
+            else if (w < 4.4f) t = r < .5f ? I_ORANGE : r < .8f ? I_OLIVE : I_LIME;
+            else t = r < .14f && w < 7 ? I_OLIVE : r < .32f ? I_PLANE : r < .6f ? I_LIME : I_OAK;
+            plant(t, d.c, w / crownWidth(t));
         } else if (d.kind == "trees") {
             const float w = d.f->num("crown", 8), st = w * .8f;
             const OBB o = orientedBox(d.r);
@@ -460,7 +463,7 @@ void World::vegetation() {
                     vec2 p = o.c + o.u * ((float(i) + (j & 1 ? .5f : 0)) * st) + o.v * (float(j) * st * .9f) +
                              vec2(g.range(-.5f, .5f), g.range(-.5f, .5f));
                     if (!inside(d.r, p) || distToRing(d.r, p) < w * .3f || !clear(p, .6f, OC_ROAD | OC_BUILD)) continue;
-                    plant(planes ? I_PLANE : I_OAK, p, w / 10.4f * g.range(1.02f, 1.14f));
+                    plant(planes ? I_PLANE : I_OAK, p, w * 1.22f / crownWidth(I_PLANE) * g.range(.96f, 1.08f));
                 }
         } else if (d.kind == "hedge") {
             const float h = d.f->num("height", 1.4f) / 1.4f;
@@ -480,7 +483,7 @@ void World::vegetation() {
         Rng q(mix64(uint64_t(r.id)) ^ 9);
         if (!q.chance(r.cls <= RC::Tertiary ? .62f : .3f)) continue;
         bool both = q.chance(.6f);
-        IT t = q.chance(.8f) ? I_PLANE : I_OLIVE;
+        IT t = q.chance(.5f) ? I_PLANE : q.chance(.7f) ? I_LIME : I_ORANGE;
         float st = q.range(10, 14);
         for (int side = both ? -1 : 1; side <= 1; side += 2)
             for (float s = 9; s < r.len - 9; s += st) {
@@ -492,7 +495,7 @@ void World::vegetation() {
                 bool ok = true;
                 for (float k = 1.5f; k < 4.6f && ok; k += 1.5f)
                     ok = !(occ.get(p + perpL(d) * (side * k)) & OC_BUILD) || k > 3;
-                if (ok) plant(t, p, q.range(.42f, .56f));
+                if (ok) plant(t, p, t == I_ORANGE ? q.range(.8f, 1.1f) : q.range(.48f, .64f));
             }
     }
 }
@@ -558,7 +561,12 @@ void World::props() {
     auto car = [&](vec2 p, float yaw) {
         if (length(p) > 1988) return;
         vec3 n = ter.normal(p);
-        add(g.chance(.2f) ? I_VAN : I_CAR, p, 1, yaw, tone[g.irange(0, 12)], n.x, n.z, .01f);
+        const float kind = g.f();
+        add(kind < .13f   ? I_VAN
+            : kind < .33f ? I_SALOON
+            : kind < .56f ? I_SUV
+                          : I_CAR,
+            p, 1, yaw, tone[g.irange(0, 12)], n.x, n.z, .01f);
     };
     for (auto& a : areas)
         if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {
@@ -950,7 +958,7 @@ void World::sports() {
     const Paths p1 = subtract({toPath(plaza)}, road), p2 = subtract({toPath(square)}, unite(road, p1)),
                 p3 = subtract({toPath(forecourt())}, road);
     lattice(p1, {-6.6f, -15}, 9.6f, .16f, false, true, M_PAVER, Color(214, 207, 197), M_PAVER, Color(168, 162, 154));
-    lattice(p2, {-8, 24}, 6.2f, .17f, true, true, M_CALCADA, Color(226, 214, 194), M_PAVER, Color(246, 241, 230));
+    lattice(p2, {-8, 24}, 6.2f, .17f, true, true, M_CALCADA, Color(216, 212, 204), M_PAVER, Color(158, 150, 139));
     lattice(p3, {-6, -150}, 2.6f, .13f, true, false, M_SETT, Color(142, 140, 138), M_PAVER, Color(240, 238, 232));
     drapeAll(intersect(subtract(subtract(unite(aprons), road), unite(unite(p1, p2), p3)), circle), cSurf, M_CALCADA,
              Color(238, 233, 224), .02f);
@@ -1063,6 +1071,27 @@ void World::labelsPass() {
         }
     }
     std::sort(labels.begin(), labels.end(), [](const Label& a, const Label& b) { return a.prio > b.prio; });
+}
+
+// Shops, cafes and offices of the map with their real names over the door.
+void World::shopSigns() {
+    std::vector<vec3> taken;
+    for (auto& [id, n] : osm.nodes) {
+        const std::string& s = n.tags.get("name");
+        if (s.empty() || length(n.p) > 1950 || n.tags.is("amenity", "place_of_worship") ||
+            n.tags.is("amenity", "recycling") || n.tags.is("amenity", "charging_station") ||
+            !(n.tags.has("shop") || n.tags.has("amenity") || n.tags.has("office") || n.tags.has("craft")))
+            continue;
+        const Building* at = buildingAt(n.p, 9);
+        Sign g;
+        if (!at || !signPlace(*this, *at, n.p, g)) continue;
+        bool free = true;
+        for (vec3 q : taken) free &= length(q - g.p) > 1.2f;
+        if (!free) continue;
+        taken.push_back(g.p);
+        g.text = s;
+        signs.push_back(g);
+    }
 }
 
 void World::minimap() {

@@ -129,6 +129,30 @@ void balcony(Mesh& m, const Wall& w, float u0, float u1, float z, float dp, int 
         railing(m, w.P(u1 - e, z, dp - e), w.P(u1 - e, z, 0), 1.f, c);
     }
 }
+static void roundBalcony(Mesh& m, const Wall& w, float u0, float u1, float z, float dp, Color c) {
+    const int K = 10;
+    const float h = .92f, t = .1f;
+    auto P = [&](int k, float in, float y) {
+        const float a = PI * float(k) / K, r = (u1 - u0) / 2 - in;
+        return w.P((u0 + u1) / 2 - r * std::cos(a), y, .02f + (dp - in) * std::pow(std::max(0.f, std::sin(a)), .55f));
+    };
+    for (int k = 0; k < K; k++) {
+        m.quad(P(k, 0, z - .2f), P(k + 1, 0, z - .2f), P(k + 1, 0, z + h), P(k, 0, z + h), M_CONCRETE, c);
+        m.quad(P(k + 1, t, z), P(k, t, z), P(k, t, z + h), P(k + 1, t, z + h), M_CONCRETE, c.scale(.94f));
+        m.quad(P(k, 0, z + h), P(k + 1, 0, z + h), P(k + 1, t, z + h), P(k, t, z + h), M_CONCRETE, c);
+        const vec3 a = w.P((u0 + u1) / 2, z), b = w.P((u0 + u1) / 2, z - .2f);
+        for (int s = 0; s < 2; s++) {
+            const vec3 p = P(k, s ? 0.f : t, s ? z - .2f : z), q = P(k + 1, s ? 0.f : t, s ? z - .2f : z);
+            const vec3 n(0, s ? -1.f : 1.f, 0);
+            uint32_t f = m.vert(s ? b : a, n, M_CONCRETE, 0, 0, c);
+            m.vert(p, n, M_CONCRETE, 1, 0, c);
+            m.vert(q, n, M_CONCRETE, 1, 1, c);
+            m.tri(f, s ? f + 2 : f + 1, s ? f + 1 : f + 2);
+        }
+        m.tube(P(k, t / 2, z + h + .12f), P(k + 1, t / 2, z + h + .12f), .018f, .018f, 4, M_PLAIN,
+               Color(196, 198, 198));
+    }
+}
 void stripWall(const World& w, Mesh& m, vec2 a, vec2 b, float h, float th, Mat mat, Color c, float below, bool cap) {
     float L = length(b - a);
     if (L < .05f) return;
@@ -473,6 +497,68 @@ void World::styleBuilding(Building& b) const {
     }
     if (b.wallSet) b.wall = wall;
     if (b.roofSet) b.roofCol = tile;
+    if (b.frontSet) return;
+    // what the walls are faced with and what the balconies look like
+    const Color white(240, 239, 235);
+    b.accent = mix(b.wall, white, .55f);
+    if (b.flags & BF_STONE) b.skin = Skin::Granite;
+    if (b.kind == BK::Apartment) {
+        const float k = r.f();
+        static const std::vector<Color> bricks = {Color::hex(0xB5633F), Color::hex(0xA8583C), Color::hex(0xB98A66),
+                                                  Color::hex(0xC27A54)},
+                                        mosaics = {Color::hex(0x9A8F82), Color::hex(0x8C8478), Color::hex(0xA79B86),
+                                                   Color::hex(0x7F8A8E)},
+                                        panels = {Color::hex(0x6E2430), Color::hex(0x35506E), Color::hex(0x3F5F4C),
+                                                  Color::hex(0x8A5A2E)};
+        if (b.wallSet || k < .46f) {
+        } else if (k < .64f) {
+            b.skin = Skin::Tiles;
+            b.wall = Color::hex(r.chance(.7f) ? 0xECEDEA : 0xDFDACB);
+        } else if (k < .78f) {
+            b.skin = Skin::Brick;
+            b.wall = r.pick(bricks);
+            b.accent = white;
+        } else if (k < .86f) {
+            b.skin = Skin::Bands;
+            b.accent = b.wall;
+            b.wall = r.chance(.5f) ? Color::hex(0x4A4C50) : Color::hex(0x6A5A4C);
+        } else if (k < .93f) {
+            b.skin = Skin::Mosaic;
+            b.wall = r.pick(mosaics);
+            b.accent = Color(206, 201, 190);
+        } else {
+            b.skin = Skin::Panels;
+            b.accent = r.pick(panels);
+        }
+        if (b.flags & BF_BALCONY && b.skin != Skin::Bands) {
+            const float q = r.f();
+            b.balcony = b.flags & BF_MODERN ? Balcony::Glass
+                        : q < .42f          ? Balcony::Slab
+                        : q < .78f          ? Balcony::Box
+                        : q < .87f          ? Balcony::Round
+                                            : Balcony::Iron;
+            if (b.balcony == Balcony::Round) b.accent = Color::hex(r.chance(.6f) ? 0x6C6D6B : 0xD8D5CB);
+        }
+    } else {
+        if (b.flags & BF_TILED) {
+            b.skin = r.chance(.4f) ? Skin::Azulejo : Skin::Tiles;
+            if (b.skin == Skin::Tiles)
+                b.wall = r.pick(std::vector<Color>{Color::hex(0xE9EAE4), Color::hex(0xCFE0E4), Color::hex(0xDDE3C8),
+                                                   Color::hex(0xE8D9BC)});
+        }
+        if (b.flags & BF_BALCONY) {
+            const float q = r.f();
+            b.balcony = b.flags & BF_MODERN ? Balcony::Glass
+                        : b.flags & BF_OLD  ? Balcony::Iron
+                        : q < .55f          ? Balcony::Iron
+                        : q < .8f           ? Balcony::Box
+                                            : Balcony::Slab;
+        }
+    }
+    b.groundSkin = b.skin == Skin::Azulejo || b.skin == Skin::Tiles ? (b.kind == BK::Apartment ? Skin::Plaster : b.skin)
+                   : b.skin == Skin::Bands                          ? Skin::Plaster
+                                                                    : b.skin;
+    b.ground = b.groundSkin == Skin::Plaster && b.skin != Skin::Plaster ? Color(214, 208, 196) : b.wall;
 }
 void World::finishBuilding(Building& b) const {
     b.c = centroid(b.fp);
@@ -551,6 +637,61 @@ bool garagePosition(const Building& b, vec2& p, vec2& out) {
     p = w.at(((g >= 0 ? g : d) + .5f) * bw);
     out = w.n;
     return g >= 0;
+}
+
+struct Facing {
+    Mat mat;
+    Color c;
+};
+static Facing facing(Skin s, Color c) {
+    switch (s) {
+        case Skin::Granite: return {M_ASHLAR, Color(214, 206, 192)};
+        case Skin::Azulejo: return {M_AZULEJO, Color(238, 241, 246)};
+        case Skin::Tiles:
+        case Skin::Mosaic: return {M_GTILE, c};
+        case Skin::Brick:
+            return {M_BRICK,
+                    mix(Color(int(c.r * 1.16f), int(c.g * 1.2f), int(c.b * 1.24f)), Color(178, 160, 148), .3f)};
+        case Skin::Concrete: return {M_CONCRETE, c};
+        case Skin::Metal: return {M_METAL, c};
+        default: return {M_PLASTER, c};
+    }
+}
+static Color tone(Skin s, Color c) {
+    return s == Skin::Azulejo ? Color(176, 192, 220) : s == Skin::Granite ? Color(200, 193, 182) : c;
+}
+
+bool signPlace(const World& w, const Building& b, vec2 near, Sign& s) {
+    if (b.landmark || b.kind == BK::Canopy || b.kind == BK::Frame || b.kind == BK::Ruin || b.kind == BK::Shed)
+        return false;
+    const bool shops = b.flags & BF_SHOPS;
+    float best = 1e9f;
+    for (size_t i = 0; i < b.fp.size(); i++) {
+        const Wall wl(b.fp[i], b.fp[(i + 1) % b.fp.size()]);
+        if (wl.L < 2.4f || partyWall(w, b, wl)) continue;
+        const bool front = int(i) == b.front;
+        bool street = front;
+        for (float o = 2; o < 11 && !street; o += 1.5f)
+            street = (w.occ.get(wl.at(wl.L / 2, o)) & (OC_ROAD | OC_WALK)) != 0 && (b.kind == BK::Apartment || !shops);
+        if (!street) continue;
+        const int n = std::max(1, int((wl.L - .4f) / baySize(b.kind) + .4f));
+        int door = -1, garage = -1;
+        if (front) entranceBays(b, n, door, garage);
+        const float bw = wl.L / float(n);
+        for (int k = 0; k < n; k++) {
+            if (shops && k == door && n > 1) continue;
+            const float uc = (float(k) + .5f) * bw, d = length(wl.at(uc) - near) + (front ? 0.f : 2.f);
+            if (d >= best) continue;
+            best = d;
+            s.board = shops;
+            s.width = shops ? bw * .84f : std::min(wl.L * .8f, 5.f);
+            s.height = shops ? .5f : .42f;
+            s.p = wl.P(shops ? uc : clampv(uc, s.width / 2, wl.L - s.width / 2), b.base + (shops ? 3.285f : 2.95f),
+                       shops ? .112f : .03f);
+            s.along = wl.D();
+        }
+    }
+    return best < 22;
 }
 
 void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
@@ -675,7 +816,10 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                box = b.kind == BK::Market || b.kind == BK::Industrial, hall = b.kind == BK::Hall,
                shed = b.kind == BK::Shed;
     const bool old = b.flags & BF_OLD, modern = b.flags & BF_MODERN, shops = b.flags & BF_SHOPS;
-    Mat wm = b.flags & BF_STONE ? M_ASHLAR : box || hall ? M_METAL : M_PLASTER;
+    const Facing upper =
+                     box || hall ? Facing{M_METAL, b.wall} : facing(b.skin, b.skin == Skin::Bands ? b.accent : b.wall),
+                 lower = box || hall ? upper : facing(b.groundSkin, b.ground);
+    const Mat wm = upper.mat;
     const float target = baySize(b.kind);
     Trim tr;
     tr.shutter = b.shutter;
@@ -685,7 +829,6 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
     tr.w = old || (b.flags & BF_QUOINS) ? .15f : 0;
     tr.glass = modern;
     tr.depth = b.flags & BF_STONE ? .26f : .15f;
-    const int style = flat ? int(h01(b.seed, 77) * 3) : int(h01(b.seed, 77) * 2);
     const float topH = b.roof == RK::Flat ? .75f : 0;
     const Color plinth = old || (b.flags & BF_QUOINS) || pub ? stone : b.wall.scale(.72f);
     const float shopH = shops ? 3.9f : b.levelH,
@@ -714,24 +857,25 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 wl.rect(m, 0, wl.L, z + .4f, z + shopH - .8f, .01f, M_SHOP,
                         Color(int(clampv(bw / 4, 0.f, 1.f) * 255), int(2.7f / 4 * 255), int(h01(b.seed, int(i)) * 255),
                               255));
-                wl.rect(m, 0, wl.L, z, z + shopH, 0, wm, b.wall);
+                wl.rect(m, 0, wl.L, z, z + shopH, 0, lower.mat, lower.c);
                 z += shopH;
             } else if (shops) {
-                wl.rect(m, 0, wl.L, z, z + shopH, 0, wm, b.wall);
+                wl.rect(m, 0, wl.L, z, z + shopH, 0, lower.mat, lower.c);
                 z += shopH;
             }
             float zt = eave + extra;
             int lv = shops ? b.levels - 1 : b.levels;
-            if (blind || !lv || shed || box || hall) wl.rect(m, 0, wl.L, z, zt, 0, wm, b.wall);
+            if (blind || !lv || shed || box || hall) wl.rect(m, 0, wl.L, z, zt, 0, upper.mat, upper.c);
             else
                 m.quad(wl.P(0, z), wl.P(wl.L, z), wl.P(wl.L, zt), wl.P(0, zt), wl.N(), M_FACADE,
-                       b.wall.withA((pub    ? 2
-                                     : flat ? 1
-                                            : 0) *
-                                        64 +
-                                    int(h01(b.seed, 5) * 63)),
+                       tone(b.skin, b.skin == Skin::Bands ? mix(b.wall, b.accent, .6f) : b.wall)
+                           .withA((pub    ? 2
+                                   : flat ? 1
+                                          : 0) *
+                                      64 +
+                                  int(h01(b.seed, 5) * 63)),
                        {0, 0}, {float(n), float(lv)});
-            if (topH > 0) wl.rect(m, 0, wl.L, zt, top, 0, wm, b.wall);
+            if (topH > 0) wl.rect(m, 0, wl.L, zt, top, 0, upper.mat, upper.c);
             continue;
         }
         float z = b.base;
@@ -748,6 +892,7 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 float shut = h01(b.seed, int(i) + 40, lv, k);
                 o.shut = shut < .5f ? 0 : shut < .85f ? (shut - .5f) * 1.7f : 1.f;
                 float ww = std::min(bw * (flat ? .5f : .42f), 1.9f);
+                const bool ribbon = b.skin == Skin::Bands && (lv > 0 || !shops);
                 if (box) {
                     if (!street && !front) continue;
                     if (lv) continue;
@@ -809,15 +954,15 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                     if (!entry) {
                         wl.slab(m, o.u0 - .02f, o.u1 + .02f, z + 3.02f, z + 3.55f, 0, .1f, M_PLAIN,
                                 mix(b.shutter,
-                                    Color::hex(r < .3f    ? 0x8E2F2A
-                                               : r < .55f ? 0x24445C
-                                               : r < .75f ? 0x2E5A3C
-                                                          : 0x3B3A38),
+                                    Color::hex(r < .25f  ? 0x7C3A34
+                                               : r < .5f ? 0x34495A
+                                               : r < .7f ? 0x3F5546
+                                                         : 0x474543),
                                     .8f));
                         if (r > .62f) {
                             vec3 A = wl.P(o.u0 - .1f, z + 2.98f, .1f), B = wl.P(o.u1 + .1f, z + 2.98f, .1f),
                                  C = wl.P(o.u1 + .1f, z + 2.5f, 1.25f), D = wl.P(o.u0 - .1f, z + 2.5f, 1.25f);
-                            Color aw = r > .85f   ? Color::hex(0xB8483A)
+                            Color aw = r > .85f   ? Color::hex(0x9A4A3E)
                                        : r > .74f ? Color::hex(0xE9E3D2)
                                                   : Color::hex(0x3F6B55);
                             m.quad(D, C, B, A, normalize(vec3(0, 1, 0) + wl.N() * .4f), M_PLAIN, aw, {0, 0}, {1, 1});
@@ -866,7 +1011,17 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                     op.push_back(o);
                     continue;
                 }
-                bool bal = lv > 0 && (b.flags & BF_BALCONY) &&
+                if (ribbon) {  // windows from pier to pier between stone bands
+                    if (!street && !front && r < .4f) continue;
+                    o.u0 = uc - bw * .485f;
+                    o.u1 = uc + bw * .485f;
+                    o.z0 = z + 1.02f;
+                    o.z1 = z1 - .28f;
+                    o.shut = shut < .7f ? 0 : (shut - .7f) * 2;
+                    op.push_back(o);
+                    continue;
+                }
+                bool bal = lv > 0 && b.balcony != Balcony::None &&
                            (flat ? h01(b.seed, 90, k, int(i)) < .62f && (street || h01(b.seed, 91, int(i)) < .6f)
                                  : front && std::abs(k - n / 2) <= (n > 3 ? 1 : 0));
                 if (bal) {
@@ -887,14 +1042,12 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 }
                 op.push_back(o);
             }
-            Mat mt = wm;
-            Color wc = b.wall;
-            if ((b.flags & BF_TILED) && (flat ? lv > 0 : front)) {
-                mt = M_AZULEJO;
-                wc = h01(b.seed, 9) < .4f   ? Color(196, 214, 226)
-                     : h01(b.seed, 9) < .7f ? Color(214, 222, 200)
-                                            : Color(232, 214, 186);
-            } else if (lv == 0 && modern && house) {
+            Mat mt = lv ? upper.mat : lower.mat;
+            Color wc = lv ? upper.c : lower.c;
+            if ((b.skin == Skin::Azulejo || (b.skin == Skin::Tiles && house)) && !street && !front) {
+                mt = M_PLASTER;  // only the show side is tiled
+                wc = Color(226, 222, 212);
+            } else if (lv == 0 && modern && house && !b.frontSet) {
                 mt = M_ASHLAR;
                 wc = Color(170, 166, 160);
             }
@@ -909,18 +1062,48 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 } else if (o.kind == OK::Garage) t.w = 0;
                 dress(m, wl, o, t);
             }
+            if (b.skin == Skin::Panels && lv)
+                for (auto& o : op) {  // glazed panels above and below the windows
+                    wl.slab(m, o.u0 - .12f, o.u1 + .12f, z + .06f, o.z0, 0, .03f, M_GTILE, b.accent);
+                    wl.slab(m, o.u0 - .12f, o.u1 + .12f, o.z1, z1 - .04f, 0, .03f, M_GTILE, b.accent);
+                }
+            if (b.skin == Skin::Bands && (lv || !shops))
+                wl.slab(m, 0, wl.L, z - .22f, z + .98f, 0, .13f, M_GRANITE, b.accent);
             for (size_t q = 0; q < balc.size(); q++) {
                 float u0 = balc[q][0], u1 = balc[q][1];
+                const float zb = balc[q][2];
                 if (!flat)
                     while (q + 1 < balc.size() && std::fabs(balc[q + 1][0] - u1) < .01f) u1 = balc[++q][1];
-                balcony(m, wl, u0, u1, balc[q][2], flat ? 1.25f : 1.35f, style, mix(b.wall, white, .5f),
-                        modern ? Color(64, 66, 70) : Color(74, 82, 78));
+                switch (b.balcony) {
+                    case Balcony::Round: roundBalcony(m, wl, u0, u1, zb, 1.3f, b.accent); break;
+                    case Balcony::Box: balcony(m, wl, u0, u1, zb, flat ? 1.25f : 1.35f, 1, b.accent, {}); break;
+                    case Balcony::Glass:
+                        balcony(m, wl, u0, u1, zb, 1.3f, 2, mix(b.wall, white, .5f), Color(64, 66, 70));
+                        break;
+                    case Balcony::Iron:
+                        balcony(m, wl, u0, u1, zb, old ? .72f : 1.1f, 0, old ? stone : b.accent, Color(40, 44, 44));
+                        break;
+                    default: balcony(m, wl, u0, u1, zb, 1.25f, 0, b.accent, Color(120, 124, 124)); break;
+                }
             }
-            if (lv && (flat || pub) && h01(b.seed, 12) < .5f)
+            if (lv && (flat || pub) && b.skin != Skin::Bands && h01(b.seed, 12) < .5f)
                 wl.slab(m, 0, wl.L, z - .12f, z + .1f, 0, .04f, M_PLASTER, white);
             z = z1;
         }
-        if (topH > 0) wl.rect(m, 0, wl.L, z, top, 0, wm, b.wall);
+        if (topH > 0) wl.rect(m, 0, wl.L, z, top, 0, upper.mat, upper.c);
+        if (b.skin == Skin::Bands && topH > 0) wl.slab(m, 0, wl.L, z - .22f, top, 0, .13f, M_GRANITE, b.accent);
+        if ((house || flat || pub) && b.roof != RK::Flat && !blind && wl.L > 3) {  // gutter and downpipe
+            const Color zinc = h01(b.seed, 51) < .6f ? Color(172, 176, 176) : b.wall.scale(.92f);
+            const float over = (flat || pub         ? .55f
+                                : modern            ? .3f
+                                : b.kind == BK::Row ? .35f
+                                                    : .5f) +
+                               .05f,
+                        zg = z - over * (flat || pub ? .36f : b.pitch) + .08f, u = (int(i) & 1 ? .22f : wl.L - .22f);
+            m.tube(wl.P(-over * .5f, zg, over), wl.P(wl.L + over * .5f, zg, over), .06f, .06f, 6, M_PLAIN, zinc);
+            m.tube(wl.P(u, zg, over), wl.P(u, z - .45f, .07f), .04f, .04f, 5, M_PLAIN, zinc);
+            m.tube(wl.P(u, z - .45f, .07f), wl.P(u, b.base + .1f, .07f), .04f, .04f, 5, M_PLAIN, zinc);
+        }
         if (tr.w > 0 && wl.L > 1.5f)
             for (float u : {0.f, wl.L - .38f}) wl.slab(m, u, u + .38f, b.base, z, 0, .035f, M_GRANITE, stone);
         if (flat && !blind && !street && h01(b.seed, 14, int(i)) < .7f)
@@ -1006,6 +1189,23 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
                 vec3 n = normalize(cross(q[1] - q[0], q[3] - q[0]));
                 if (n.y < 0) n = -n;
                 m.quad(q[0], q[1], q[2], q[3], n, M_SOLAR, Color(30, 38, 62), {0, 0}, {2 * w2, (bb - a) * 1.1f});
+            }
+        }
+    }
+    if (detail && (house || flat) && h01(b.seed, 61) < (flat ? .8f : .4f)) {  // television aerial, dish
+        const vec2 p = o.c + o.u * (o.hu * (.7f * h01(b.seed, 62) - .35f)) + o.v * (o.hv * .1f);
+        if (inside(b.fp, p)) {
+            const float z = b.roof == RK::Flat ? ze : ze + o.hv * .8f * (flat || pub ? .36f : b.pitch),
+                        h = 1.5f + 1.3f * h01(b.seed, 63);
+            const Color al(168, 172, 174);
+            m.tube(toWorld(p, z - .3f), toWorld(p, z + h), .018f, .014f, 4, M_PLAIN, al);
+            const vec2 f = normalize(vec2(-.5f, -.86f)), e = perpL(f);  // they all look at the transmitter
+            m.tube(toWorld(p - f * .15f, z + h - .08f), toWorld(p + f * 1.f, z + h - .08f), .01f, .01f, 3, M_PLAIN, al);
+            for (int k = 0; k < 7; k++) {
+                const vec2 q = p + f * (.02f + .15f * k);
+                const float l = .24f - .018f * k;
+                m.tube(toWorld(q - e * l, z + h - .08f), toWorld(q + e * l, z + h - .08f), .006f, .006f, 3, M_PLAIN,
+                       al);
             }
         }
     }

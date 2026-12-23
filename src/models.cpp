@@ -2,6 +2,178 @@
 
 namespace vv {
 
+// ---- trees ----------------------------------------------------------------------------------------------------------
+// A trunk, main branches that reach for the outline of the crown, side branches, and on them leafy branchlets: bent
+// cards with a picture of a twig. Red of a leaf's colour tells how open it lies (deep in the crown it is dark), green
+// shifts its tint, alpha is the picture.
+static vec3 onSphere(Rng& g) {
+    float z = g.range(-1, 1), a = g.f() * 2 * PI, r = std::sqrt(1 - z * z);
+    return {r * std::cos(a), z, r * std::sin(a)};
+}
+struct Plan {
+    float trunk, girth;              // height of the lowest branch, radius of the trunk
+    float wide, low, high;           // half width of the crown, its lower and upper end
+    int mains, sides, twigs, shell;  // branches, side branches of each, branchlets on each, branchlets on the outline
+    float leaf;                      // length of a branchlet
+    float hang;                      // below zero they droop, above they stand up
+    int layer;
+    Color bark;
+    uint64_t seed;
+    float cone = 0;    // 0 round crown, 1 pointed
+    float flat = 0;    // widest point: 0 in the middle, above zero higher up
+    float open = .5f;  // how ragged the outline is
+};
+static float outline(const Plan& p, float t) {  // width of the crown at a height, 0..1
+    if (t <= 0 || t >= 1) return 0;
+    const float u = std::pow(t, 1 + p.flat), round = std::sqrt(std::max(0.f, 1 - (2 * u - 1) * (2 * u - 1))),
+                point = std::pow(1 - t, .8f) * std::min(1.f, t * 7);
+    return lerp(round, point, p.cone);
+}
+static void branchlet(Mesh& m, Rng& g, const Plan& p, vec3 foot, vec3 axis, float size, vec3 middle, bool bent) {
+    axis = normalize(axis);
+    vec3 side = normalize(cross(axis, onSphere(g))), face = normalize(cross(side, axis));
+    const vec3 tip = foot + axis * size * .6f, d = tip - middle;
+    const float half = (p.high - p.low) / 2;
+    const vec3 q(d.x / p.wide, d.y / half, d.z / p.wide), away = normalize(vec3(d.x, d.y * p.wide / half * .8f, d.z));
+    if (dot(face, away) < 0) {
+        face = -face;
+        side = -side;
+    }
+    const float r = length(q),
+                open = clampv(.46f + .6f * smoothst(.25f, 1.02f, r) * (.72f + .28f * clampv(q.y + .5f, 0.f, 1.f)), 0.f,
+                              1.f);
+    const Color c(int(255 * open), int(g.range(90, 165)), 255, p.layer);
+    const float w = size * .5f;
+    const vec3 n = normalize(away * .8f + face * .42f + vec3(0, .22f, 0));
+    if (!bent) {
+        uint32_t k = m.vert(foot - side * w, n, M_LEAF, 0, 0, c);
+        m.vert(foot + side * w, n, M_LEAF, 1, 0, c);
+        m.vert(foot + axis * size + side * w, n, M_LEAF, 1, 1, c);
+        m.vert(foot + axis * size - side * w, n, M_LEAF, 0, 1, c);
+        m.tri(k, k + 1, k + 2);
+        m.tri(k, k + 2, k + 3);
+        return;
+    }
+    const vec3 half1 = foot + axis * size * .52f + face * size * .05f,
+               end = foot + axis * size * .96f + vec3(0, p.hang * size * .22f, 0) - face * size * .06f;
+    const vec3 up = normalize(n + axis * .35f), dn = normalize(n - axis * .3f);
+    uint32_t k = m.vert(foot - side * w, dn, M_LEAF, 0, 0, c);
+    m.vert(foot + side * w, dn, M_LEAF, 1, 0, c);
+    m.vert(half1 - side * w, n, M_LEAF, 0, .52f, c);
+    m.vert(half1 + side * w, n, M_LEAF, 1, .52f, c);
+    m.vert(end - side * w * .96f, up, M_LEAF, 0, 1, c);
+    m.vert(end + side * w * .96f, up, M_LEAF, 1, 1, c);
+    for (uint32_t i : {0u, 1u, 3u, 0u, 3u, 2u, 2u, 3u, 5u, 2u, 5u, 4u}) m.i.push_back(k + i);
+}
+static Mesh grow(Plan p, int lod) {  // 0 for a walker next to it, 1 across the street, 2 farther away
+    Mesh m;
+    if (lod == 0) {
+        p.leaf *= .7f;
+        p.twigs = p.twigs * 9 / 5;
+        p.shell = p.shell * 9 / 5;
+    }
+    lod = std::max(0, lod - 1);
+    Rng g(p.seed);
+    const float H = p.high - p.low;
+    const vec3 middle(0, (p.low + p.high) / 2 - H * .08f, 0);
+    auto at = [&](float az, float t, float k) {
+        const float r = p.wide * outline(p, t) * k *
+                        (1 - p.open * .3f + p.open * .3f * std::sin(az * 3 + t * 5 + float(p.seed % 7)));
+        return vec3(std::cos(az) * r, p.low + H * t, std::sin(az) * r);
+    };
+    // trunk
+    vec3 a(0, -.4f, 0);
+    const float top = std::max(p.trunk + .2f, p.low + H * (.5f + .3f * p.cone));
+    const int K = lod ? 3 : 6;
+    std::vector<vec3> line{a};
+    for (int k = 1; k <= K; k++) {
+        const float t = float(k) / K, w = p.girth * .9f;
+        vec3 b(w * std::sin(t * 5 + float(p.seed % 5)) * t, top * t, w * std::cos(t * 4 + float(p.seed % 3)) * t);
+        m.tube(a, b, p.girth * (1 - .78f * (t - 1.f / K)) * (k == 1 ? 1.25f : 1), p.girth * (1 - .78f * t), lod ? 5 : 9,
+               M_BARK, p.bark);
+        line.push_back(b);
+        a = b;
+    }
+    auto trunk = [&](float y) {
+        const float t = clampv(y / top, 0.f, 1.f) * K;
+        const int k = std::min(K - 1, int(t));
+        return mix(line[size_t(k)], line[size_t(k) + 1], t - k);
+    };
+    const float size = p.leaf * (lod ? 1.6f : 1);
+    for (int k = 0; k < p.mains; k++) {
+        const float t = (k + .5f) / p.mains, az = k * 2.39996f + g.range(-.35f, .35f),
+                    y0 = lerp(p.trunk, top * .97f, std::pow(t, .85f)),
+                    te = clampv(lerp(.2f, .97f, t) + g.range(-.08f, .08f), .06f, .98f);
+        const vec3 s = trunk(y0), e = at(az, te, g.range(.74f, .94f)),
+                   c = mix(s, e, .5f) + vec3(0, (p.cone > .5f ? -.05f : .1f) * length(e - s), 0);
+        auto curve = [&](float u) { return mix(mix(s, c, u), mix(c, e, u), u); };
+        const float r0 = p.girth * lerp(.44f, .2f, t);
+        if (!lod || k % 2 == 0)
+            for (int i = 0, n = lod ? 2 : 4; i < n; i++)
+                m.tube(curve(float(i) / n), curve(float(i + 1) / n), lerp(r0, .012f, float(i) / n),
+                       lerp(r0, .012f, float(i + 1) / n), lod ? 3 : 5, M_BARK, p.bark);
+        const int S = lod ? 1 : p.sides;
+        for (int j = 0; j < S; j++) {
+            const float u = lerp(.38f, .98f, (j + .5f) / S);
+            const vec3 q = curve(u), to = at(az + g.range(-.95f, .95f), clampv(te + g.range(-.26f, .24f), .03f, .97f),
+                                             g.range(.8f, 1.f));
+            vec3 f = mix(q, to, g.range(.6f, .95f));
+            if (!lod) {
+                const vec3 mid = mix(q, f, .5f) + vec3(0, .06f * length(f - q), 0);
+                m.tube(q, mid, r0 * .3f, r0 * .17f, 4, M_BARK, p.bark);
+                m.tube(mid, f, r0 * .17f, .007f, 3, M_BARK, p.bark);
+            }
+            const vec3 dir = normalize(f - q);
+            const int T = lod ? 3 : p.twigs;
+            for (int i = 0; i < T; i++) {
+                const vec3 z = mix(q, f, lerp(.3f, 1.f, (i + .6f) / T));
+                branchlet(m, g, p, z, dir * .8f + onSphere(g) * .75f + vec3(0, p.hang * .5f, 0),
+                          size * g.range(.78f, 1.12f), middle, !lod);
+            }
+        }
+    }
+    const int N = lod ? p.shell / 3 : p.shell;
+    for (int k = 0; k < N; k++) {  // closes the outline
+        const float t = (k + .5f) / N, tt = lerp(.02f, .985f, .5f - .5f * std::cos(t * PI) * .6f + (t - .5f) * .4f),
+                    az = k * 2.39996f + g.range(-.3f, .3f);
+        const vec3 z = at(az, clampv(tt, .02f, .985f), g.range(.66f, .93f)), out = normalize(z - middle);
+        branchlet(m, g, p, z, out * .55f + onSphere(g) * .85f + vec3(0, p.hang * .5f + .1f, 0),
+                  size * g.range(.8f, 1.15f), middle, !lod);
+    }
+    return m;
+}
+static const Plan& planOf(IT t) {
+    static const Plan oak{2.2f, .27f, 4.f,  1.7f, 9.3f, 14, 7, 9, 900, .88f, 0, LF_OAK, Color(146, 126, 106),
+                          5,    0,    .15f, .9f},
+        plane{2.9f, .24f, 3.8f, 2.5f, 10.4f, 14, 7, 9, 980, .9f, -.1f, LF_PLANE, Color(196, 188, 166), 8, 0, .1f, .6f},
+        lime{2.1f, .2f,  3.2f, 1.8f, 9.6f, 14, 7, 9, 960, .78f, -.2f, LF_LIME, Color(140, 128, 112),
+             21,   .25f, -.1f, .35f},
+        orange{1.35f, .08f, 1.45f, 1.3f, 3.8f, 9, 5, 6, 520, .44f, 0, LF_SHRUB, Color(128, 118, 104), 31, 0, 0, .2f},
+        ginkgo{1.9f, .13f, 1.9f, 1.7f, 9.8f, 20, 5, 6, 640, .66f, .2f, LF_GINKGO, Color(150, 140, 124),
+               41,   .75f, 0,    .5f},
+        olive{1.2f, .17f, 2.25f, 1.f, 4.6f, 12, 6, 7, 620, .62f, .1f, LF_OLIVE, Color(150, 136, 116), 13, 0, .1f, .9f},
+        pine{8.4f, .27f, 3.2f, 8.2f, 16.6f, 18, 6, 6, 300, .95f, .35f, LF_PINE, Color(150, 104, 80),
+             77,   .3f,  .1f,  1.2f},
+        gum{8.5f, .3f,  2.9f, 7.6f, 24, 22, 5, 6, 420, 1.1f, -.7f, LF_EUCALYPT, Color(224, 214, 200),
+            55,   .25f, .1f,  1.3f},
+        cypress{.5f, .13f, .82f, .25f, 9.f, 10, 2, 4, 760, .58f, 1.1f, LF_CYPRESS, Color(130, 104, 84),
+                33,  .55f, 0,    .2f},
+        bush{.12f, .035f, .8f, .02f, 1.5f, 7, 3, 4, 150, .42f, .3f, LF_SHRUB, Color(120, 100, 80), 3, 0, 0, .8f};
+    switch (t) {
+        case I_PLANE: return plane;
+        case I_LIME: return lime;
+        case I_ORANGE: return orange;
+        case I_GINKGO: return ginkgo;
+        case I_OLIVE: return olive;
+        case I_PINE: return pine;
+        case I_EUCALYPT: return gum;
+        case I_CYPRESS: return cypress;
+        case I_SHRUB: return bush;
+        default: return oak;
+    }
+}
+float crownWidth(IT t) { return 2 * planOf(t).wide + planOf(t).leaf * .7f; }
+
 static Color leafC(Color c, int layer) { return c.withA(layer); }
 static void card(Mesh& m, vec3 c, vec3 x, vec3 y, vec3 n, Color col) {
     uint32_t k = m.vert(c - x - y, n, M_LEAF, 0, 0, col);
@@ -10,102 +182,6 @@ static void card(Mesh& m, vec3 c, vec3 x, vec3 y, vec3 n, Color col) {
     m.vert(c - x + y, n, M_LEAF, 0, 1, col);
     m.tri(k, k + 1, k + 2);
     m.tri(k, k + 2, k + 3);
-}
-static vec3 onSphere(Rng& g) {
-    float z = g.range(-1, 1), a = g.f() * 2 * PI, r = std::sqrt(1 - z * z);
-    return {r * std::cos(a), z, r * std::sin(a)};
-}
-
-// Puffs of foliage: crossed cards whose normals point away from the crown so light wraps around it.
-static void puff(Mesh& m, Rng& g, vec3 c, float r, int n, vec3 crown, int layer, float dark, float squash = 1) {
-    for (int k = 0; k < n; k++) {
-        vec3 o = onSphere(g) * (r * .42f);
-        vec3 p = c + vec3(o.x, o.y * squash, o.z), a = onSphere(g), x = normalize(cross(a, onSphere(g))),
-             y = normalize(cross(a, x));
-        y.y *= squash;
-        vec3 nn = normalize(normalize(p - crown) + vec3(0, .35f, 0) + normalize(o) * .25f);
-        float ro = g.f() * 2 * PI;
-        vec3 x2 = x * std::cos(ro) + y * std::sin(ro), y2 = y * std::cos(ro) - x * std::sin(ro);
-        x = x2;
-        y = y2;
-        float h = clampv(.5f + .5f * nn.y, 0.f, 1.f), s = dark + (1 - dark) * h;
-        int v = int(255 * s);
-        card(m, p, x * r, y * r, nn, leafC(Color(v, v, v), layer));
-    }
-}
-static Mesh broadleaf(int lod, int layer, float trunkH, float rad, vec3 rx, int puffs, Color bark, uint64_t seed,
-                      float puffR) {
-    Mesh m;
-    Rng g(seed);
-    vec3 top(g.range(-.2f, .2f), trunkH, g.range(-.2f, .2f)), crown(0, trunkH + rx.y * .82f, 0);
-    int sides = lod ? 5 : 8;
-    m.tube({0, -.4f, 0}, {top.x * .5f, trunkH * .5f, top.z * .5f}, rad * 1.25f, rad * .95f, sides, M_BARK, bark);
-    m.tube({top.x * .5f, trunkH * .5f, top.z * .5f}, top, rad * .95f, rad * .8f, sides, M_BARK, bark);
-    int n = lod ? puffs / 2 : puffs;
-    for (int k = 0; k < n; k++) {  // points spread over an egg-shaped shell, a third of them inside it
-        float y = 1 - 2 * (k + .5f) / n, r = std::sqrt(std::max(0.f, 1 - y * y)), a = k * 2.39996f + g.range(-.4f, .4f),
-              q = k % 3 == 1 ? g.range(.35f, .6f) : g.range(.74f, .93f), w = y > 0 ? 1 - .22f * y * y : 1 - .1f * y * y;
-        vec3 p = crown + vec3(rx.x * r * std::cos(a) * q * w, rx.y * y * q, rx.z * r * std::sin(a) * q * w);
-        p.y = std::max(p.y, trunkH * .82f + .3f * g.f());
-        if (!lod && k % 4 == 0) {
-            vec3 mid = mix(top, p, .55f) + vec3(0, .25f, 0);
-            m.tube(top, mid, rad * .42f, rad * .2f, 5, M_BARK, bark);
-            m.tube(mid, p, rad * .2f, .02f, 4, M_BARK, bark);
-        }
-        puff(m, g, p, puffR * g.range(.8f, 1.15f) * (lod ? 1.42f : 1), lod ? 2 : 4, crown - vec3(0, rx.y * .25f, 0),
-             layer, .36f);
-    }
-    return m;
-}
-static Mesh pine(int lod) {
-    Mesh m;
-    Rng g(77);
-    const Color bark(150, 104, 80);
-    m.tube({0, -.4f, 0}, {.25f, 8, .1f}, .3f, .22f, lod ? 5 : 8, M_BARK, bark);
-    m.tube({.25f, 8, .1f}, {.05f, 16, 0}, .22f, .05f, lod ? 4 : 7, M_BARK, bark);
-    int n = lod ? 13 : 30;
-    for (int k = 0; k < n; k++) {
-        float t = float(k) / n, y = 8.6f + 7.6f * t, r = 3.5f * std::pow(1 - t, .62f) * (.75f + .5f * g.f()) + .35f,
-              a = k * 2.4f + g.range(-.3f, .3f);
-        vec3 p(r * std::cos(a), y + .4f, r * std::sin(a));
-        if (!lod) m.tube({.15f, y - .3f, .05f}, p, .07f, .02f, 4, M_BARK, bark);
-        puff(m, g, p, 1.35f * (lod ? 1.5f : 1) * (1 - .3f * t), lod ? 2 : 4, {0, y - 1.6f, 0}, LF_PINE, .45f, .72f);
-    }
-    return m;
-}
-static Mesh eucalypt(int lod) {
-    Mesh m;
-    Rng g(55);
-    const Color bark(224, 214, 200);
-    vec3 a(0, -.4f, 0);
-    for (int k = 1; k <= 5; k++) {
-        vec3 b(.22f * std::sin(k * 1.7f), k * 4.4f, .2f * std::cos(k * 1.3f));
-        m.tube(a, b, .3f - .048f * (k - 1), .3f - .048f * k, lod ? 5 : 8, M_BARK, bark);
-        a = b;
-    }
-    int n = lod ? 15 : 36;
-    for (int k = 0; k < n; k++) {
-        float t = float(k) / n, y = 8.5f + 15 * t,
-              r = (2.5f * std::sin(PI * std::min(1.f, .18f + t * .84f)) + .3f) * (.7f + .55f * g.f()),
-              an = k * 2.4f + g.range(-.4f, .4f);
-        vec3 p(r * std::cos(an), y, r * std::sin(an));
-        if (!lod && k % 2) m.tube({.1f, y - 1.6f, .05f}, p, .06f, .02f, 4, M_BARK, bark);
-        puff(m, g, p, 1.38f * (lod ? 1.5f : 1), lod ? 2 : 4, {0, y - 2.2f, 0}, LF_EUCALYPT, .5f, 1.15f);
-    }
-    return m;
-}
-static Mesh cypress(int lod) {
-    Mesh m;
-    Rng g(33);
-    m.tube({0, -.3f, 0}, {0, 2, 0}, .16f, .12f, 6, M_BARK, Color(130, 104, 84));
-    int n = lod ? 26 : 64;
-    for (int k = 0; k < n; k++) {
-        float t = (k + .5f) / n, y = .35f + 8.5f * t,
-              r = .92f * std::sin(PI * std::min(1.f, .16f + t * .84f)) * (1 - .25f * t), a = k * 2.4f;
-        vec3 p(r * .7f * std::cos(a), y, r * .7f * std::sin(a));
-        puff(m, g, p, .62f * (lod ? 1.4f : 1) * (1 - .4f * t), 2, {0, y - .5f, 0}, LF_CYPRESS, .45f, 1.5f);
-    }
-    return m;
 }
 static Mesh palm(int lod) {
     Mesh m;
@@ -124,10 +200,10 @@ static Mesh palm(int lod) {
         for (int q = 0; q < K; q++) {
             vec3 e = p + dir * (L / K);
             float w = .52f;
-            int v = int(150 + 90 * clampv(.5f + dir.y, 0.f, 1.f));
+            int v = int(150 + 100 * clampv(.5f + dir.y, 0.f, 1.f));
             vec3 nn = normalize(cross(s, dir) * -1.f + vec3(0, .6f, 0));
             if (nn.y < 0) nn = -nn;
-            Color col = leafC(Color(v, v, v), LF_PALM);
+            Color col = leafC(Color(v, 128, 255), LF_PALM);
             uint32_t i = m.vert(p - s * w, nn, M_LEAF, float(q) / K, 0, col);
             m.vert(e - s * w, nn, M_LEAF, float(q + 1) / K, 0, col);
             m.vert(e + s * w, nn, M_LEAF, float(q + 1) / K, 1, col);
@@ -148,107 +224,280 @@ static void block(Mesh& m, vec3 lo, vec3 hi, Mat mt, Color c) {
     m.box({(lo.x + hi.x) / 2, -(lo.z + hi.z) / 2}, {1, 0}, (hi.x - lo.x) / 2, (hi.z - lo.z) / 2, lo.y, hi.y, mt, c);
 }
 
-static Mesh car(bool van) {
+// ---- cars -----------------------------------------------------------------------------------------------------------
+// The body is a skin stretched over cross-sections along its length.
+struct Rib {
+    float x, top, half, belt, roof;  // position, height, half width, lower edge of the windows, half width of the roof
+};
+struct CarPlan {
+    std::vector<Rib> ribs;           // from the front bumper to the rear one
+    float cowl, front, back, hatch;  // where the windscreen begins and ends, where the rear window does
+    std::vector<float> posts;        // pillars between the side windows
+    float axle[2], wheel;
+    std::vector<float> doors;
+    float lampY, tailY;
+};
+static float spline(const std::vector<Rib>& r, float x, float Rib::* f) {
+    size_t i = 0;
+    while (i + 2 < r.size() && x < r[i + 1].x) i++;
+    auto at = [&](int k) { return r[size_t(clampv(k, 0, int(r.size()) - 1))]; };
+    const Rib a = at(int(i) - 1), b = at(int(i)), c = at(int(i) + 1), d = at(int(i) + 2);
+    const float t = clampv((x - b.x) / (c.x - b.x), 0.f, 1.f), h = c.x - b.x;
+    auto slope = [&](const Rib& p, const Rib& q, const Rib& s) {  // no overshoot between the ribs
+        const float m = q.x - p.x ? (q.*f - p.*f) / (q.x - p.x) : 0, n = s.x - q.x ? (s.*f - q.*f) / (s.x - q.x) : 0;
+        return m * n <= 0 ? 0.f : 2 * m * n / (m + n);
+    };
+    const float m0 = i == 0 ? (c.*f - b.*f) / h : slope(a, b, c),
+                m1 = i + 2 >= r.size() ? (c.*f - b.*f) / h : slope(b, c, d);
+    const float t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * (b.*f) + (t3 - 2 * t2 + t) * h * m0 + (3 * t2 - 2 * t3) * (c.*f) +
+           (t3 - t2) * h * m1;
+}
+static Mesh car(const CarPlan& p, int lod) {
     Mesh m;
-    const Color body(255, 255, 255), glass(14, 17, 20), dark(24, 24, 26);
-    struct P {
-        float x, y;
-    };
-    const float W = van ? .93f : .88f;  // side profile, extruded, with a narrower cabin
-    std::vector<P> low =
-        van ? std::vector<P>{{-2.2f, .32f}, {2.2f, .32f}, {2.26f, .62f}, {2.12f, .98f}, {1.5f, 1.12f}, {-2.24f, 1.12f}}
-            : std::vector<P>{{-2.05f, .3f}, {2.05f, .3f},   {2.12f, .56f}, {1.98f, .78f},
-                             {.98f, .93f},  {-1.98f, .95f}, {-2.1f, .72f}};
-    std::vector<P> cab = van ? std::vector<P>{{1.5f, 1.12f}, {.92f, 1.82f}, {-2.12f, 1.86f}, {-2.24f, 1.12f}}
-                             : std::vector<P>{{.98f, .93f}, {.3f, 1.4f}, {-1.12f, 1.43f}, {-1.86f, .95f}};
-    auto extrude = [&](const std::vector<P>& p, float w0, float w1, float y0, float y1, bool cabin) {
-        auto w = [&](float y) { return lerp(w0, w1, clampv((y - y0) / std::max(.01f, y1 - y0), 0.f, 1.f)); };
-        size_t n = p.size();
-        for (size_t k = 0; k < n; k++) {
-            P a = p[k], b = p[(k + 1) % n];
-            if (cabin && k == n - 1) continue;
-            if (!cabin && k == 0) continue;
-            vec3 A(a.x, a.y, w(a.y)), B(b.x, b.y, w(b.y)), C(b.x, b.y, -w(b.y)), D(a.x, a.y, -w(a.y));
-            bool g = cabin && (k == 0 || k == n - 2);
-            vec3 nn = normalize(cross(B - A, D - A));
-            vec3 mid = (A + C) * .5f - vec3(0, .8f, 0);
-            if (dot(nn, mid) < 0) nn = -nn;
-            m.quad(A, B, C, D, nn, g ? M_SOLAR : M_CAR, g ? glass : body, {.1f, .1f}, {.4f, .4f});
-            if (g) {
-                vec3 e = nn * .008f;
-                m.quad(mix(A, B, .06f) + e, mix(A, B, .94f) + e, mix(D, C, .94f) + e, mix(D, C, .06f) + e, nn, M_SOLAR,
-                       glass, {.1f, .1f}, {.4f, .4f});
-            }
-        }
-        for (int s = -1; s <= 1; s += 2) {
-            uint32_t f = uint32_t(m.v.size());
-            vec3 nn = normalize(vec3(0, cabin ? .3f : .08f, float(s)));
-            for (auto& q : p) m.vert({q.x, q.y, w(q.y) * s}, nn, M_CAR, .1f, .1f, body);
-            for (uint32_t k = 1; k + 1 < n; k++) m.tri(f, f + k, f + k + 1);
-            if (cabin) {
-                auto in = [&](P a, P c, float t) { return P{lerp(a.x, c.x, t), lerp(a.y, c.y, t)}; };
-                P c{0, 0};
-                for (auto& q : p) {
-                    c.x += q.x / n;
-                    c.y += q.y / n;
-                }
-                uint32_t h = uint32_t(m.v.size());
-                for (auto& q : p) {
-                    P r = in(q, c, .16f);
-                    m.vert({r.x, r.y, (w(r.y) + .012f) * s}, nn, M_SOLAR, .1f, .1f, glass);
-                }
-                for (uint32_t k = 1; k + 1 < n; k++) m.tri(h, h + k, h + k + 1);
-                float px = van ? -.35f : -.38f;
-                m.quad({px - .05f, y0 + .06f, (w(y0) + .016f) * s}, {px + .05f, y0 + .06f, (w(y0) + .016f) * s},
-                       {px + .05f, y1 - .08f, (w(y1) + .016f) * s}, {px - .05f, y1 - .08f, (w(y1) + .016f) * s}, nn,
-                       M_CAR, body, {.1f, .1f}, {.2f, .2f});
-            }
-        }
-    };
-    extrude(low, W, W - .03f, .3f, 1, false);
-    extrude(cab, W - .05f, W - .24f, van ? 1.12f : .93f, van ? 1.86f : 1.43f, true);
-    float wx = van ? 1.42f : 1.3f, wr = van ? .34f : .32f;
-    for (int a = -1; a <= 1; a += 2)
-        for (int b = -1; b <= 1; b += 2) {
-            vec3 c(wx * a, wr, (W - .02f) * b);
-            m.tube(c - vec3(0, 0, .2f * b), c + vec3(0, 0, .015f * b), wr, wr, 12, M_PLAIN, dark, true);
-            m.tube(c, c + vec3(0, 0, .022f * b), wr * .6f, wr * .55f, 10, M_CAR, Color(120, 122, 126), true);
-        }
-    float fx = van ? 2.27f : 2.1f, by = van ? .74f : .62f;
-    for (int s = -1; s <= 1; s += 2) {
-        block(m, {fx - .12f, by, .5f * s - .18f}, {fx + .01f, by + .15f, .5f * s + .18f}, M_SOLAR,
-              Color(210, 214, 220));
-        block(m, {-fx - .005f, by + .08f, .6f * s - .14f}, {-fx + .1f, by + .24f, .6f * s + .14f}, M_PLAIN,
-              Color(150, 20, 18));
-        block(m, {.62f, van ? 1.2f : .98f, (W + .02f) * s - .05f},
-              {.78f, van ? 1.38f : 1.1f, (W + .02f) * s + .08f * s + .05f}, M_CAR, body);
+    const Color body(255, 255, 255), glass(12, 15, 17), dark(22, 22, 24), black(14, 14, 15);
+    const std::vector<Rib>& R = p.ribs;
+    const int S = lod ? 15 : 46, V = 10;
+    const float x0 = R.front().x, x1 = R.back().x;
+    std::vector<std::array<vec3, V>> skin(static_cast<size_t>(S) + 1);
+    std::vector<float> xs(static_cast<size_t>(S) + 1);
+    auto half = [&](float x) { return spline(R, x, &Rib::half); };
+    for (int i = 0; i <= S; i++) {
+        const float t = float(i) / S, e = .5f - .5f * std::cos(t * PI), x = lerp(x0, x1, lerp(t, e, .55f));
+        const float y = spline(R, x, &Rib::top), w = half(x), b = spline(R, x, &Rib::belt),
+                    r = spline(R, x, &Rib::roof), g = smoothst(.0f, .2f, y - b),
+                    lo = .2f + .1f * std::pow(std::fabs(x / x0), 6.f);  // g: how much of a cabin stands here
+        xs[size_t(i)] = x;
+        auto P = [&](float z, float h) { return vec3(x, h, z); };
+        const float side = std::min(y - .07f, b);
+        skin[size_t(i)] = {P(0, lo),
+                           P(w * .88f, lo),
+                           P(w * .97f, lo + .1f),
+                           P(w, .52f),
+                           P(w * .992f, lerp(.52f, side, .6f)),
+                           P(w * .965f, side),
+                           mix(P(w * .9f, y - .015f), P(lerp(w * .95f, r, .5f), lerp(b, y - .05f, .52f)), g),
+                           mix(P(w * .62f, y + .012f), P(r, y - .05f), g),
+                           mix(P(w * .32f, y + .024f), P(r * .62f, y + .002f), g),
+                           P(0, lerp(y + .028f, y + .014f, g))};
     }
-    block(m, {-1.98f, .22f, -W + .1f}, {1.98f, .36f, W - .1f}, M_PLAIN, dark);
+    auto normalAt = [&](int i, int j) {
+        const vec3 a = skin[size_t(std::max(0, i - 1))][size_t(j)], b = skin[size_t(std::min(S, i + 1))][size_t(j)];
+        vec3 c = skin[size_t(i)][size_t(std::max(0, j - 1))], d = skin[size_t(i)][size_t(std::min(V - 1, j + 1))];
+        if (j == V - 1) d = vec3(c.x, c.y, -c.z);
+        vec3 n = normalize(cross(a - b, d - c));
+        return n;
+    };
+    for (int i = 0; i < S; i++)
+        for (int j = 0; j < V - 1; j++) {
+            const float x = (xs[size_t(i)] + xs[size_t(i) + 1]) / 2;
+            const bool cabin = spline(R, x, &Rib::top) - spline(R, x, &Rib::belt) > .17f;
+            bool pane = false;
+            if (cabin && (j == 5 || j == 6) && x < p.cowl - .12f && x > p.back - .22f) {
+                pane = true;
+                for (float q : p.posts) pane &= std::fabs(x - q) > .05f;
+            }
+            if (j >= 7 && ((x < p.cowl && x > p.front) || (x < p.back && x > p.hatch))) pane = true;
+            const Mat mt = pane ? M_SOLAR : j < 2 ? M_PLAIN : M_CAR;
+            const Color c = pane ? glass : j < 2 ? dark : body;
+            for (int s = -1; s <= 1; s += 2) {
+                uint32_t k[4];
+                int n = 0;
+                for (auto [a, b] : {std::pair<int, int>{i, j}, {i + 1, j}, {i + 1, j + 1}, {i, j + 1}}) {
+                    vec3 q = skin[size_t(a)][size_t(b)], o = normalAt(a, b);
+                    q.z *= float(s);
+                    o.z *= float(s);
+                    k[n++] = m.vert(q, o, mt, .1f, .1f, c);
+                }
+                if (s > 0) {
+                    m.tri(k[0], k[2], k[1]);
+                    m.tri(k[0], k[3], k[2]);
+                } else {
+                    m.tri(k[0], k[1], k[2]);
+                    m.tri(k[0], k[2], k[3]);
+                }
+            }
+        }
+    for (int e = 0; e < 2; e++) {  // front and rear closed with a flat bumper face
+        const auto& q = skin[e ? size_t(S) : 0];
+        const vec3 n(e ? -1.f : 1.f, .05f, 0);
+        for (int s = -1; s <= 1; s += 2) {
+            uint32_t f = m.vert({q[0].x, .45f, 0}, n, M_CAR, .1f, .1f, body);
+            for (int j = 0; j < V; j++)
+                m.vert({q[size_t(j)].x, q[size_t(j)].y, q[size_t(j)].z * float(s)}, n, M_CAR, .1f, .1f, body);
+            for (uint32_t j = 0; j + 1 < uint32_t(V); j++) m.tri(f, f + 1 + j, f + 2 + j);
+        }
+    }
+    const int sides = lod ? 10 : 22;
+    for (float ax : p.axle)
+        for (int s = -1; s <= 1; s += 2) {
+            const float w = half(ax), z = float(s), r = p.wheel;
+            m.tube({ax, r + .02f, z * (w - .3f)}, {ax, r + .02f, z * (w * .985f + .008f)}, r + .055f, r + .055f, sides,
+                   M_PLAIN, black, true);
+            m.tube({ax, r, z * (w - .2f)}, {ax, r, z * (w - .012f)}, r, r, sides, M_PLAIN, dark, true);
+            m.tube({ax, r, z * (w - .012f)}, {ax, r, z * (w + .012f)}, r * .97f, r * .9f, sides, M_PLAIN, dark, true);
+            const Color alloy(168, 171, 174);
+            if (lod) {
+                m.tube({ax, r, z * w}, {ax, r, z * (w + .02f)}, r * .64f, r * .6f, 8, M_CAR, alloy, true);
+                continue;
+            }
+            m.tube({ax, r, z * w}, {ax, r, z * (w + .016f)}, r * .67f, r * .65f, sides, M_PLAIN, Color(34, 35, 37),
+                   true);
+            for (int k = 0; k < 5; k++) {
+                const float a = k * 2 * PI / 5 + .3f;
+                const vec3 d(std::cos(a), std::sin(a), 0), e(-d.y, d.x, 0), o(ax, r, z * (w + .024f));
+                const vec3 q[4] = {o + e * .035f, o - e * .035f, o + d * r * .66f - e * .026f,
+                                   o + d * r * .66f + e * .026f};
+                m.quad(q[0], q[1], q[2], q[3], {0, 0, z}, M_METAL, alloy, {0, 0}, {.05f, .05f});
+            }
+            m.tube({ax, r, z * (w + .014f)}, {ax, r, z * (w + .026f)}, r * .69f, r * .66f, sides, M_CAR, alloy);
+            m.tube({ax, r, z * w}, {ax, r, z * (w + .034f)}, r * .17f, r * .14f, 10, M_CAR, alloy, true);
+        }
+    // lamps, plates, grille, mirrors
+    auto patch = [&](float x, float y0, float y1, float z0, float z1, Mat mt, Color c) {
+        const float d = x > 0 ? 1.f : -1.f;
+        auto P = [&](float y, float z) {  // laid on the nose or tail: found by following the skin inwards
+            float q = x;
+            while (std::fabs(q) > .5f && (half(q) * .985f < std::fabs(z) || spline(R, q, &Rib::top) < y))
+                q -= d * .012f;
+            return vec3(q + d * .012f, y, z);
+        };
+        const vec3 a = P(y0, z0), b = P(y0, z1), e = P(y1, z1), f = P(y1, z0);
+        m.quad(a, b, e, f, normalize(vec3(d, .25f, (z0 + z1) * .35f)), mt, c, {.1f, .1f}, {.3f, .3f});
+    };
+    const float fx = x0, bx = x1;
+    for (int s = -1; s <= 1; s += 2) {
+        const float z = float(s), wf = half(fx - .14f);
+        patch(fx, p.lampY, p.lampY + .13f, z * wf * .56f, z * wf * .97f, M_SOLAR, Color(206, 212, 218));
+        const float wb = half(bx + .1f);
+        patch(bx, p.tailY, p.tailY + .2f, z * wb * .72f, z * wb * .99f, M_SOLAR, Color(120, 12, 12));
+        if (lod) continue;
+        const float wm = half(p.cowl - .22f), ym = spline(R, p.cowl - .22f, &Rib::belt) + .06f;
+        m.tube({p.cowl - .2f, ym, z * (wm - .03f)}, {p.cowl - .22f, ym + .03f, z * (wm + .12f)}, .05f, .075f, 8, M_CAR,
+               body, true);
+        m.tube({p.cowl - .26f, ym + .03f, z * (wm + .05f)}, {p.cowl - .26f, ym + .03f, z * (wm + .17f)}, .07f, .065f, 8,
+               M_CAR, body, true);
+        for (float dx : p.doors) {
+            const float w = half(dx) + .003f, yb = spline(R, dx, &Rib::belt);
+            m.quad({dx - .006f, .33f, z * w * .985f}, {dx + .006f, .33f, z * w * .985f},
+                   {dx + .006f, yb, z * w * .968f}, {dx - .006f, yb, z * w * .968f}, {0, 0, z}, M_PLAIN, black, {0, 0},
+                   {.01f, .5f});
+            if (dx < p.doors.front())
+                m.quad({dx + .07f, yb - .11f, z * (w * .985f + .012f)}, {dx + .24f, yb - .11f, z * (w * .985f + .012f)},
+                       {dx + .24f, yb - .08f, z * (w * .985f + .012f)}, {dx + .07f, yb - .08f, z * (w * .985f + .012f)},
+                       {0, 0, z}, M_CAR, body, {.1f, .1f}, {.2f, .2f});
+        }
+        patch(fx, .3f, .4f, z * wf * .55f, z * wf * .86f, M_PLAIN, black);
+    }
+    patch(fx, .33f, .5f, -.5f, .5f, M_PLAIN, black);
+    patch(fx + .012f, .44f, .55f, -.26f, .26f, M_PLAIN, Color(236, 236, 232));
+    patch(bx - .012f, .43f, .54f, -.26f, .26f, M_PLAIN, Color(236, 236, 232));
     return m;
+}
+static Mesh carOf(IT t, int lod) {
+    static const CarPlan hatch{{{2.03f, .56f, .6f, .8f, .5f},
+                                {1.98f, .66f, .73f, .82f, .5f},
+                                {1.78f, .79f, .83f, .86f, .52f},
+                                {1.2f, .92f, .87f, .9f, .56f},
+                                {.92f, .97f, .88f, .91f, .6f},
+                                {.22f, 1.39f, .885f, .92f, .585f},
+                                {-.45f, 1.46f, .885f, .93f, .6f},
+                                {-1.2f, 1.41f, .88f, .95f, .585f},
+                                {-1.72f, 1.08f, .855f, .97f, .6f},
+                                {-1.95f, .86f, .8f, .92f, .56f},
+                                {-2.03f, .56f, .7f, .9f, .5f}},
+                               .92f,
+                               .22f,
+                               -1.22f,
+                               -1.68f,
+                               {-.18f, -1.02f},
+                               {1.25f, -1.28f},
+                               .31f,
+                               {.72f, -.18f, -1.02f},
+                               .63f,
+                               .78f},
+        saloon{{{2.26f, .56f, .62f, .8f, .5f},
+                {2.2f, .66f, .76f, .82f, .5f},
+                {1.98f, .78f, .86f, .86f, .52f},
+                {1.3f, .9f, .89f, .9f, .56f},
+                {.98f, .95f, .9f, .91f, .6f},
+                {.2f, 1.37f, .9f, .92f, .58f},
+                {-.5f, 1.43f, .9f, .93f, .59f},
+                {-1.5f, 1.4f, .895f, .95f, .58f},
+                {-2.05f, 1.06f, .87f, .97f, .6f},
+                {-2.24f, .84f, .82f, .92f, .56f},
+                {-2.3f, .56f, .72f, .9f, .5f}},
+               .98f,
+               .2f,
+               -1.62f,
+               -2.f,
+               {-.2f, -1.06f},
+               {1.36f, -1.36f},
+               .32f,
+               {.78f, -.2f, -1.06f},
+               .62f,
+               .78f},
+        suv{{{2.1f, .62f, .66f, .92f, .52f},
+             {2.05f, .78f, .78f, .95f, .52f},
+             {1.86f, .95f, .88f, .98f, .56f},
+             {1.25f, 1.06f, .91f, 1.02f, .6f},
+             {1.f, 1.1f, .915f, 1.04f, .64f},
+             {.36f, 1.56f, .92f, 1.05f, .63f},
+             {-.35f, 1.63f, .92f, 1.06f, .64f},
+             {-1.4f, 1.6f, .915f, 1.08f, .63f},
+             {-1.86f, 1.22f, .89f, 1.09f, .64f},
+             {-2.06f, .96f, .84f, 1.02f, .6f},
+             {-2.12f, .62f, .74f, 1.f, .54f}},
+            1.f,
+            .36f,
+            -1.5f,
+            -1.84f,
+            {-.12f, -1.f},
+            {1.3f, -1.3f},
+            .35f,
+            {.8f, -.12f, -1.f},
+            .8f,
+            .98f},
+        van{{{2.2f, .6f, .68f, .92f, .56f},
+             {2.14f, .8f, .8f, .96f, .56f},
+             {1.92f, .98f, .9f, 1.f, .6f},
+             {1.62f, 1.08f, .92f, 1.04f, .64f},
+             {1.42f, 1.14f, .925f, 1.06f, .7f},
+             {.82f, 1.74f, .93f, 1.07f, .74f},
+             {.1f, 1.82f, .93f, 1.08f, .76f},
+             {-1.4f, 1.82f, .93f, 1.08f, .77f},
+             {-2.06f, 1.78f, .925f, 1.08f, .77f},
+             {-2.17f, 1.5f, .91f, 1.06f, .76f},
+             {-2.2f, .6f, .88f, 1.04f, .74f}},
+            1.42f,
+            .82f,
+            -9.f,
+            -9.f,
+            {.12f,  -.2f,  -.3f,  -.4f,  -.5f,  -.6f,  -.7f,  -.8f,  -.9f, -1.f, -1.1f,
+             -1.2f, -1.3f, -1.4f, -1.5f, -1.6f, -1.7f, -1.8f, -1.9f, -2.f, -2.1f},
+            {1.42f, -1.38f},
+            .33f,
+            {1.1f, .12f, -1.f},
+            .82f,
+            .8f};
+    return car(t == I_VAN ? van : t == I_SUV ? suv : t == I_SALOON ? saloon : hatch, lod);
 }
 
 Mesh propMesh(IT t, int lod) {
     Mesh m;
     const Color steel(92, 98, 100), conc(196, 192, 182), white(238, 238, 234);
     switch (t) {
-        case I_OAK: return broadleaf(lod, LF_OAK, 2.6f, .27f, {4.2f, 3.7f, 4.2f}, 58, Color(146, 126, 106), 5, 1.32f);
+        case I_PALM: return palm(std::max(0, lod - 1));
+        case I_OAK:
         case I_PLANE:
-            return broadleaf(lod, LF_PLANE, 3.1f, .22f, {3.3f, 4.1f, 3.3f}, 54, Color(190, 182, 160), 8, 1.22f);
-        case I_PINE: return pine(lod);
-        case I_EUCALYPT: return eucalypt(lod);
-        case I_CYPRESS: return cypress(lod);
-        case I_PALM: return palm(lod);
+        case I_LIME:
+        case I_ORANGE:
+        case I_GINKGO:
+        case I_PINE:
+        case I_EUCALYPT:
+        case I_CYPRESS:
         case I_OLIVE:
-            return broadleaf(lod, LF_OLIVE, 1.3f, .15f, {2.0f, 1.75f, 2.0f}, 34, Color(150, 136, 116), 13, .78f);
-        case I_SHRUB: {
-            Rng g(3);
-            for (int k = 0; k < (lod ? 5 : 12); k++) {
-                float a = k * 2.4f, r = .42f * g.f();
-                vec3 p(r * std::cos(a), .3f + .75f * g.f(), r * std::sin(a));
-                puff(m, g, p, .55f * (lod ? 1.3f : 1), 2, {0, .1f, 0}, LF_SHRUB, .5f);
-            }
-            return m;
-        }
+        case I_SHRUB: return grow(planOf(t), lod);
         case I_VINE: {  // one 5 m length of trellis
             Rng g(21);
             for (float x : {-2.5f, 0.f}) bar(m, {x, -.3f, 0}, {x, 1.95f, 0}, .045f, Color(150, 140, 122), M_PLAIN, 4);
@@ -257,23 +506,26 @@ Mesh propMesh(IT t, int lod) {
                 float x = -2 + k * 1.7f;
                 m.tube({x, -.2f, 0}, {x + .1f, 1, .03f}, .04f, .03f, 4, M_BARK, Color(120, 98, 80));
             }
-            for (int k = 0; k < 13; k++) {
-                float x = -2.45f + k * .41f, y = 1.05f + .75f * g.f();
-                vec3 a = onSphere(g), X = normalize(cross(a, {0, 1, .2f})), Y = normalize(cross(X, a));
-                int v = 165 + int(80 * g.f());
-                card(m, {x, y, g.range(-.14f, .14f)}, X * .52f, Y * .5f,
-                     normalize(vec3(g.range(-.4f, .4f), .8f, g.f() < .5f ? -.6f : .6f)),
-                     leafC(Color(v, v, v), LF_VINE));
+            for (int k = 0; k < 46; k++) {
+                const float x = -2.5f + (k + g.f()) * 5 / 46, y = g.range(.95f, 1.8f), z = g.f() < .5f ? -1.f : 1.f;
+                const vec3 a = normalize(vec3(g.range(-.8f, .8f), g.range(-.35f, .9f), z * g.range(.1f, .9f))),
+                           X = normalize(cross(a, {.2f, .1f, z}));
+                card(m, vec3(x, y, .06f * z) + a * .26f, X * .27f, a * .29f,
+                     normalize(vec3(g.range(-.4f, .4f), .75f, z * .7f)),
+                     leafC(Color(150 + int(105 * g.f()), int(g.range(90, 165)), 255), LF_VINE));
             }
             return m;
         }
         case I_HEDGE: {
             m.box({0, 0}, {1, 0}, .82f, .3f, -.2f, 1.32f, M_HEDGE, Color(182, 214, 140));
             Rng g(4);
-            for (int k = 0; k < 7; k++) {
-                int v = 170 + int(60 * g.f());
-                card(m, {g.range(-.7f, .7f), g.range(.5f, 1.38f), g.f() < .5f ? .3f : -.3f}, {.32f, 0, .05f},
-                     {0, .3f, 0}, normalize(vec3(0, .5f, g.f() < .5f ? .8f : -.8f)), leafC(Color(v, v, v), LF_SHRUB));
+            for (int k = 0; k < 34; k++) {
+                const float z = k % 3 == 2 ? 0.f : k & 1 ? 1.f : -1.f;
+                const vec3 a = normalize(vec3(g.range(-.6f, .6f), z == 0 ? 1.f : g.range(.1f, .8f), z * .8f)),
+                           X = normalize(cross(a, {.3f, .2f, z == 0 ? 1.f : z}));
+                card(m, vec3(g.range(-.8f, .8f), z == 0 ? 1.22f : g.range(.2f, 1.2f), z * .24f) + a * .11f, X * .17f,
+                     a * .17f, normalize(a + vec3(0, .4f, 0)),
+                     leafC(Color(150 + int(105 * g.f()), int(g.range(90, 165)), 255), LF_SHRUB));
             }
             return m;
         }
@@ -331,8 +583,10 @@ Mesh propMesh(IT t, int lod) {
             }
             return m;
         }
-        case I_CAR: return car(false);
-        case I_VAN: return car(true);
+        case I_CAR:
+        case I_SALOON:
+        case I_SUV:
+        case I_VAN: return carOf(t, lod);
         case I_BENCH: {
             const Color w(150, 104, 66);
             for (float x : {-.7f, .7f}) {
@@ -392,7 +646,9 @@ float propRange(IT t) {
         case I_POLE: return 1300;
         case I_TOWER: return 2600;
         case I_CAR:
-        case I_VAN: return 900;
+        case I_SALOON:
+        case I_SUV:
+        case I_VAN: return 1100;
         case I_BENCH: return 160;
         case I_BINS: return 420;
         case I_BUSSTOP: return 520;

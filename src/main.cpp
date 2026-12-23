@@ -60,9 +60,11 @@ struct App {
     size_t step = 0;
     bool texDone = false, ready = false, failed = false;
     std::string error, stage = "Opening";
+    bool stats = false;
     bool walk = false, help = false, mini = true, uiOn = true, drag = false, touch = false;
     int labelMode = 0, measure = 0;
     vec3 mA, mB;
+    int samples = 24;  // frames averaged into a saved picture
     float speed = 1, timeS = 0, last = 0, toast = 0, vy = 0, fps = 0, still = 0;
     std::string toastText, street;
     float streetT = 0;
@@ -158,6 +160,7 @@ struct App {
             case GLFW_KEY_H:
             case GLFW_KEY_F1: help = !help; break;
             case GLFW_KEY_M: mini = !mini; break;
+            case GLFW_KEY_G: stats = !stats; break;
             case GLFW_KEY_U: uiOn = !uiOn; break;
             case GLFW_KEY_L:
                 labelMode = (labelMode + 1) % 3;
@@ -436,6 +439,7 @@ struct App {
                                          {"R", "Measure a distance"},
                                          {"V", "Show which outlines are mapped"},
                                          {"M, U", "Minimap, hide all panels"},
+                                         {"G", "Drawing speed"},
                                          {"P", "Save a picture"},
                                          {"Esc", "Quit"}};
             int n = int(sizeof L / sizeof *L) - (page > 0 ? 2 : 0);
@@ -544,18 +548,19 @@ struct App {
             steps[step].run();
             step++;
             stage = step < steps.size() ? steps[step].name : "Preparing the graphics card";
-            if (step == steps.size()) r.upload(world);
             return false;
         }
         if (int k = r.finishPrograms(error)) {
             failed = k < 0;
             return failed;
         }
-        stage = "Mixing materials";
-        if (r.textureStep()) {
-            texCount++;
+        if (stage != "Lighting the town") {
+            stage = "Mixing materials";
+            if (r.textureStep()) texCount++;
+            else stage = "Lighting the town";  // shown first, because this one takes a moment
             return false;
         }
+        r.upload(world);
         ready = true;
         cam = placeCam(1);
         logf(
@@ -596,34 +601,37 @@ struct App {
         }
         move(dt);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        r.draw(world, cam, env, fbW, fbH, timeS, false);
+        r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
+        if (stats) {
+            char t[160];
+            std::snprintf(t, sizeof t, "%.0f pictures a second, %d x %d, %.1f million triangles", double(fps), fbW, fbH,
+                          double(r.trisDrawn) * 1e-6);
+            r.ui.text((float(fbW) - r.text.width(t, 13 * ui)) / 2, 26 * ui, 13 * ui, t, Color(255, 255, 255), .35f);
+        }
         r.flushUi(fbW, fbH);
     }
 #ifndef __EMSCRIPTEN__
-    // Renders one picture of any size into its own multisampled buffer.
+    // Renders one picture of any size, averaged over several frames.
     void save(const std::string& file, int W, int H, bool withUi) {
         GLuint fb[2], rb[2], tx;
-        int samples = 4;
-        GLint mx;
-        glGetIntegerv(GL_MAX_SAMPLES, &mx);
-        samples = std::min(samples, int(mx));
         glGenFramebuffers(2, fb);
         glGenRenderbuffers(2, rb);
         glGenTextures(1, &tx);
         glBindFramebuffer(GL_FRAMEBUFFER, fb[0]);
         glBindRenderbuffer(GL_RENDERBUFFER, rb[0]);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, W, H);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb[0]);
         glBindRenderbuffer(GL_RENDERBUFFER, rb[1]);
-        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, W, H);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, W, H);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rb[1]);
         int ow = fbW, oh = fbH;
         float ou = ui;
         fbW = W;
         fbH = H;
         ui = std::max(1.f, H / 900.f);
-        r.draw(world, cam, env, W, H, timeS, true);
+        r.restart();
+        for (int k = 0; k < samples; k++) r.draw(world, cam, env, W, H, timeS, .016f, true);
         if (withUi) hud(0);
         r.flushUi(W, H);
         fbW = ow;
@@ -764,8 +772,8 @@ static void tick() { app.frame(); }
 static int run(int argc, char** argv);
 extern "C" {
 // The page decides when to begin and how large the picture is, in device pixels.
-EMSCRIPTEN_KEEPALIVE void vv_start(int low, int w, int h, float scale) {
-    if (low) app.r.q = Quality::light();
+EMSCRIPTEN_KEEPALIVE void vv_start(int level, int w, int h, float scale) {
+    app.r.q = Quality::of(level);
     pageW = w;
     pageH = h;
     app.page = scale;
@@ -802,11 +810,12 @@ int main(int argc, char** argv) {
         else if (a == "--source") app.env.source = true;
         else if (a == "--no-ui") noUi = true;
         else if (a == "--fullscreen") full = true;
-        else if (a == "--low") app.r.q = Quality::light();
+        else if (a == "--quality") app.r.q = Quality::of(std::atoi(next().c_str()));
         else if (a == "--batch") batch.push_back(next());
+        else if (a == "--samples") app.samples = clampv(std::atoi(next().c_str()), 1, 1024);
         else {
             logf(
-                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --low                 lighter graphics for modest hardware\n  --fullscreen\n");
+                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards (the usual is 1)\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
@@ -827,7 +836,6 @@ int main(int argc, char** argv) {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, 1);
 #endif
     glfwWindowHint(GLFW_DEPTH_BITS, 24);
-    glfwWindowHint(GLFW_SAMPLES, 4);
 #ifdef __EMSCRIPTEN__
     W = pageW;
     H = pageH;

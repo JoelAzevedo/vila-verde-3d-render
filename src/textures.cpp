@@ -23,12 +23,13 @@ static const Scan SCANS[TEX_LAYERS] = {
     {"bark", 1, .045f, .04f, .4f},      {"concrete", 3, .004f, .08f, .4f}, {"meadow", 2.6f, .05f, .04f, .4f},
     {"forest", 4, .05f, .03f, .4f},     {"soil", 2.4f, .12f, .03f, .3f},   {"gravel", 2, .028f, .07f, .5f},
     {"crop", 2, .16f, .06f, .5f},       {"hedge", 1.5f, .13f, .12f, .6f},  {"rock", 9, .9f, .06f, .4f},
-    {"turf", 2.2f, .03f, .05f, .4f},    {"split", 2.4f, .06f, .06f, .5f},
+    {"turf", 2.2f, .03f, .05f, .4f},    {"split", 2.4f, .06f, .06f, .5f},  {"gtile", 1.2f, .003f, .56f, .1f},
 };
-static const char* const LEAVES[LEAF_LAYERS] = {"oak",     "plane", "pine", "eucalypt", "olive",
-                                                "cypress", "palm",  "vine", "shrub"};
+static const char* const LEAVES[LEAF_LAYERS] = {"oak",  "plane", "pine",  "eucalypt", "olive", "cypress",
+                                                "palm", "vine",  "shrub", "lime",     "ginkgo"};
 
 float texMetres(int layer) { return SCANS[layer].metres; }
+float texRelief(int layer) { return SCANS[layer].depth; }
 
 static float ph(int x, int y, int p, int k) {
     x = ((x % p) + p) % p;
@@ -181,7 +182,8 @@ void makeNoise(int n, std::vector<uint8_t>& o) {
             uint8_t* p = &o[(size_t(j) * n + size_t(i)) * 4];
             p[0] = uint8_t(clampv(pf(u, v, 4, 6, 1), 0.f, 1.f) * 255);
             p[1] = uint8_t(clampv(pf(u, v, 8, 5, 31), 0.f, 1.f) * 255);
-            p[2] = uint8_t(hash2(i, j, 5) * 255);
+            const Cell e = cells(u, v, 9, 171);
+            p[2] = uint8_t(clampv((e.d2 - e.d1) * 1.6f, 0.f, 1.f) * 255);  // zero on the borders of cells: cracks
             p[3] = uint8_t(clampv(c.d1, 0.f, 1.f) * 255);
         }
 }

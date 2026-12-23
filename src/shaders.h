@@ -1,17 +1,31 @@
-// GLSL sources. Written for OpenGL 3.3 core and WebGL 2 alike; the renderer prepends the version line.
+// GLSL for the model itself. Written for OpenGL 3.3 core and WebGL 2 alike; gpu.cpp puts the version line in front.
+//
+// Direct3D sits under WebGL on Windows and does not like picture reads that need neighbouring pixels inside loops or
+// branches: such places use textureLod or textureGrad.
 #pragma once
 namespace vv {
 namespace glsl {
 
-// ---------------------------------------------------------------- shared: sky, sun, shadows, fog, tone
-static const char* COMMON = R"GLSL(
-    uniform vec3 uEye, uSun, uSunCol, uZen, uHor, uAmbSky, uAmbGnd;
-    uniform float uTime, uNight, uFog, uExposure, uCloud;
-    uniform mat4 uShM[3];
-    uniform vec3 uShSplit, uShTexel;
+// ---------------------------------------------------------------- shared: light on a surface
+// Colours leave these shaders as light, not yet as screen colours: post.cpp adds haze, exposure and the tone curve.
+// The second output carries what the later passes need: which way the surface faces, and how much of its light comes
+// from the sky and from the sun.
+inline const char* const COMMON = R"GLSL(
+#define PI 3.14159265
+    uniform vec3 uEye, uSun, uSunCol, uSH[9], uWallE, uProbeC;
+    uniform float uTime, uNight, uFrame, uProbeOn;
+    uniform mat4 uShM[4];
+    uniform vec4 uShTexel;
     uniform sampler2DArrayShadow uShadow;
-    uniform sampler2D uNoise, uAux;  // uAux: street-lamp light, ground height, building provenance
+    uniform sampler2DArray uShadowZ;
+    uniform sampler2D uNoise, uAux, uGndH, uBounce, uCloudSh, uEnv;  // uAux: street-lamp light, -, building provenance
+    uniform sampler3D uSeen;
+    uniform samplerCube uProbe;
     uniform int uMode;
+    vec3 gFace;           // the plain surface normal, without texture relief
+    float gSky, gDirect;  // shares of sky light and of sunlight in the result
+    float gSunlit;        // how much of the sun reaches the point
+    vec3 gLight;          // sky light arriving there
     float sat(float x) { return clamp(x, 0., 1.); }
     float ss(float a, float b, float x) {
         float t = clamp((x - a) / (b - a), 0., 1.);
@@ -22,92 +36,170 @@ static const char* COMMON = R"GLSL(
         p += dot(p, p + 45.32);
         return fract(p.x * p.y);
     }
+    float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+    float grain() {  // even noise over the screen, another pattern in every frame
+        return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(.06711056, .00583715))));
+    }
     vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
-
-    vec3 sky(vec3 d) {
-        float h = max(d.y, 0.);
-        vec3 c = mix(uZen, uHor, pow(1. - h, 3.4));
-        if (d.y < 0.) c = mix(uHor, uHor * vec3(.74, .78, .82), ss(0., -.4, d.y));
-        float s = max(dot(d, uSun), 0.);
-        float up = ss(-.12, .02, uSun.y);
-        return c + uSunCol * up * (pow(s, 5.) * .03 + pow(s, 40.) * .06 + pow(s, 500.) * .3);
-    }
-    // what a window pane mirrors: the sky over a rough skyline of houses
-    vec3 mirrored(vec3 R) {
-        float i = floor(atan(R.x, R.z) * 5.5), top = .02 + .14 * h21(vec2(i, 7.));
-        vec3 houses = (uAmbSky * .4 + uSunCol * .06 * max(uSun.y, 0.)) *
-                      mix(vec3(.6, .56, .5), vec3(.95, .92, .86), h21(vec2(i, 11.)));
-        return mix(houses, sky(R), ss(top - .012, top + .012, R.y));
-    }
-    float shadowAt(vec3 P, vec3 N) {
-        float d = distance(P, uEye);
-        int c = d < uShSplit.x ? 0 : (d < uShSplit.y ? 1 : (d < uShSplit.z ? 2 : 3));
-        if (c > 2) return 1.;
-        float tx = c == 0 ? uShTexel.x : (c == 1 ? uShTexel.y : uShTexel.z);
-        vec3 p = P + N * tx * 1.7 + uSun * tx * .8;
-        mat4 M = c == 0 ? uShM[0] : (c == 1 ? uShM[1] : uShM[2]);
-        vec3 s = (M * vec4(p, 1.)).xyz * .5 + .5;
-        if (s.z > 1.) return 1.;
-        float e = 1. / float(textureSize(uShadow, 0).x), r = 0.;
-        float a = h21(gl_FragCoord.xy) * 6.283;
-        mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
-        for (int i = 0; i < 5; i++) {
-            vec2 o = i == 4 ? vec2(0) : vec2((i & 1) == 0 ? -1. : 1., (i & 2) == 0 ? -1. : 1.) * .95;
-            r += texture(uShadow, vec4(s.xy + R * o * e, float(c), s.z));
-        }
-        r *= .2;
-        return c == 2 ? mix(r, 1., ss(uShSplit.z * .82, uShSplit.z, d)) : r;
-    }
     vec2 mapUV(vec3 P) { return (vec2(P.x, -P.z) + 2048.) / 4096.; }
+
+    // ---- sunlight
+    float litAt(vec3 s, float layer) { return textureGrad(uShadow, vec4(s.xy, layer, s.z), vec2(0), vec2(0)); }
+    float sunlit(vec3 P) {
+        float nl = dot(gFace, uSun);
+        vec3 s = vec3(0);
+        int c = 4;
+        float edge = .985 - .06 * grain();
+        for (int i = 0; i < 4; i++) {
+            s = (uShM[i] * vec4(P, 1.)).xyz;
+            if (max(abs(s.x), abs(s.y)) < edge) {
+                c = i;
+                break;
+            }
+        }
+        if (c > 3) return 1.;
+        float texel = c == 0 ? uShTexel.x : c == 1 ? uShTexel.y : c == 2 ? uShTexel.z : uShTexel.w, layer = float(c);
+        vec3 q = P + gFace * texel * (1.1 + 1.6 * (1. - sat(nl))) + uSun * texel * .6;
+        s = (uShM[c] * vec4(q, 1.)).xyz * .5 + .5;
+        if (s.z >= 1.) return 1.;
+        float size = float(textureSize(uShadowZ, 0).x), a = grain() * 2. * PI, r = 1.5;
+        vec2 R = vec2(cos(a), sin(a));
+#ifdef SOFT
+        if (c < 2) {  // how far above is what casts the shadow? The sun is a disc: the farther, the softer.
+            float zscale = 1. / length(vec3(uShM[c][0][2], uShM[c][1][2], uShM[c][2][2])) * 2.;
+            float look = clamp(.35 / texel, 2., 14.), sum = 0., n = 0.;
+            for (int i = 0; i < 8; i++) {
+                float f = float(i), t = f * 2.399963, l = sqrt((f + .5) / 8.) * look;
+                vec2 o = vec2(cos(t), sin(t)) * l;
+                float z = textureLod(uShadowZ,
+                                     vec3(s.xy + vec2(o.x * R.x - o.y * R.y, o.x * R.y + o.y * R.x) / size, layer), 0.)
+                              .r;
+                if (z < s.z - .0004) {
+                    sum += z;
+                    n += 1.;
+                }
+            }
+            if (n < .5) return 1.;
+            r = clamp((s.z - sum / n) * zscale * .0085 / texel, 1.1, look);
+        }
+#endif
+        float v = 0.;
+        const int TAPS =
+#ifdef SOFT
+            12;
+#else
+            5;
+#endif
+        for (int i = 0; i < TAPS; i++) {
+            float f = float(i), t = f * 2.399963, l = sqrt((f + .5) / float(TAPS)) * r;
+            vec2 o = vec2(cos(t), sin(t)) * l;
+            v += litAt(vec3(s.xy + vec2(o.x * R.x - o.y * R.y, o.x * R.y + o.y * R.x) / size, s.z), layer);
+        }
+        return v / float(TAPS);
+    }
+    float cloudShade(vec3 P) {
+        vec3 q = P - uSun * ((P.y - 60.) / max(uSun.y, .09));
+        return textureLod(uCloudSh, q.xz / 6400. + .5, 0.).r;
+    }
+
+    // ---- sky light: the open sky, what houses and trees leave of it, and light thrown back by the ground
+    vec3 skyE(vec3 n) {
+        return max(vec3(0), uSH[0] + uSH[1] * n.y + uSH[2] * n.z + uSH[3] * n.x + uSH[4] * (n.x * n.y) +
+                                uSH[5] * (n.y * n.z) + uSH[6] * (3. * n.z * n.z - 1.) + uSH[7] * (n.x * n.z) +
+                                uSH[8] * (n.x * n.x - n.y * n.y));
+    }
+    float overGround(vec3 P) { return P.y - textureLod(uGndH, mapUV(P), 0.).r; }
+    float openness(vec3 P, vec3 N) {  // share of the sky light that reaches a surface with this normal
+        vec3 q = P + gFace * 3.;
+        float h = max(overGround(q) - .5, 0.), k = 7. * pow(min(h / 33.5, 1.), .5263);
+        vec4 v = textureLod(uSeen, vec3(mapUV(q), (k + .5) / 8.), 0.);
+        v.rgb /= max(v.a, .004);
+        float side = sat(v.r + 1.5708 * dot((v.gb - .5) / 1.5, vec2(N.x, -N.z))), up = pow(sat(v.r), .38), u = sat(N.y);
+        return mix(mix(side, up, u * u), 1., ss(20., 60., h));
+    }
+    vec3 bounced(vec3 P, vec3 N) {
+        vec3 q = P + N * vec3(5., 0., 5.);
+        float h = max(overGround(P), 0.);
+        vec4 b = textureLod(uBounce, mapUV(q), .6 + log2(1. + h * .35));
+        return b.rgb / max(b.a, .004) * (.5 - .5 * N.y);
+    }
+    vec3 ambient(vec3 P, vec3 N, float open) {
+        return skyE(N) * open + uWallE * (1. - open) * (.65 + .35 * sat(N.y)) + bounced(P, N);
+    }
     vec3 lampLight(vec3 P, vec3 N) {
         if (uNight < .01) return vec3(0);
-        vec3 a = texture(uAux, mapUV(P)).rgb;
-        float h = P.y - a.g * 255.;
-        return vec3(1., .66, .36) * a.r * uNight * 1.15 * ss(12., 3.5, h) * (.45 + .55 * sat(N.y * .7 + .3));
+        float a = textureLod(uAux, mapUV(P), 0.).r;
+        return vec3(1., .62, .31) * a * uNight * .15 * ss(12., 3.5, overGround(P)) * (.45 + .55 * sat(N.y * .7 + .3));
+    }
+
+    // ---- mirrored surroundings
+    vec3 mirrored(vec3 P, vec3 R, float rough) {
+        vec2 uv = vec2(fract(atan(R.x, -R.z) / (2. * PI)), asin(clamp(R.y, -1., 1.)) / PI + .5);
+        vec3 far = textureLod(uEnv, uv, rough * 6.).rgb;
+#ifdef PROBE
+        if (uProbeOn > 0.) {  // picture of the surroundings taken from the eye, moved to where the ray would meet them
+            vec3 d = P + R * 24. - uProbeC;
+            far = mix(far, textureLod(uProbe, d, rough * 5.).rgb, uProbeOn);
+        }
+#endif
+        return far;
     }
 
     vec3 shade(vec3 P, vec3 N, vec3 V, vec3 alb, float gloss, float f0, float ao, float trans) {
-        float nl = dot(N, uSun), sh = uSunCol.r > .001 ? shadowAt(P, N) : 0.;
-        vec3 L = uSunCol * sh;
-        vec3 c = alb * (L * max(nl, 0.) + L * trans * max(-nl, 0.) * .6);
-        float up = N.y * .5 + .5;
-        vec3 amb = mix(uAmbGnd, uAmbSky, up * up * .35 + up * .65);
-        c += alb * amb * ao;
-        vec3 H = normalize(V + uSun);
-        float p = exp2(1. + 10. * gloss);
-        float D = (p + 2.) * .125 * pow(max(dot(N, H), 0.), p), F = f0 + (1. - f0) * pow(1. - max(dot(V, H), 0.), 5.);
-        c += L * max(nl, 0.) * D * F * (.2 + .8 * gloss);
-        if (gloss > .35) {
-            float f = f0 + (1. - f0) * pow(1. - sat(dot(N, V)), 5.);
-            c += sky(reflect(-V, N)) * f * ao * gloss;
+        float nl = dot(N, uSun), nv = max(dot(N, V), 1e-3), open = openness(P, N), face = dot(gFace, uSun);
+        float a = clamp(sqrt(2. / (exp2(1. + 10. * gloss) + 2.)), .012, 1.), rough = sqrt(a);
+        vec3 S = vec3(0);
+        gSunlit = 0.;
+        if (uSunCol.g > .0004 && (face > 0. || trans > 0.)) {
+            gSunlit = sunlit(P) * cloudShade(P);
+            vec3 L = uSunCol * gSunlit;
+            S = alb * L * max(nl, 0.);
+            if (trans > 0.) {  // leaves and grass glow when the sun is behind them
+                float back = pow(sat(dot(-V, uSun)), 3.);
+                S += alb * vec3(1.25, 1.3, .5) * L * trans * (max(-nl, 0.) * .6 + .3 * max(nl, 0.) + back * .9);
+            }
+            if (nl > 0.) {
+                vec3 H = normalize(V + uSun);
+                float nh = max(dot(N, H), 0.), k = nh * nh * (a * a - 1.) + 1., D = a * a / max(PI * k * k, 1e-6),
+                      vis = .25 / mix(nl * nv, 1., .5 * a + .1), F = f0 + (1. - f0) * pow(1. - max(dot(V, H), 0.), 5.);
+                S += L * min(PI * D * vis * F, 60.) * nl;
+            }
         }
-        return c + alb * lampLight(P, N);
+        if (trans > 0.) open = open * .5 + .5;  // light comes through the leaves from all sides
+        gLight = ambient(P, N, open);
+        vec3 A = alb * gLight * ao;
+        // mirror image of the surroundings, weaker where they are hidden
+        vec4 r4 = rough * vec4(-1, -.0275, -.572, .022) + vec4(1, .0425, 1.04, -.04);
+        float a4 = min(r4.x * r4.x, exp2(-9.28 * nv)) * r4.x + r4.y;
+        vec2 ab = vec2(-1.04, 1.04) * a4 + r4.zw;
+        vec3 R = reflect(-V, N);
+        float so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao) * mix(1., open, ss(.15, .5, rough));
+        vec3 M = mirrored(P, R, rough) * (f0 * ab.x + ab.y * sat(50. * f0)) * so;
+        vec3 X = alb * lampLight(P, N), c = S + A + M + X;
+        float t = max(lum(c), 1e-5);
+        gSky = lum(A + M) / t;
+        gDirect = lum(S) / t;
+        return c;
     }
-    vec3 tone(vec3 c) {  // Khronos PBR neutral curve: keeps wall and roof colours true
-        c *= .6;
-        float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04;
-        c -= o * .6;
-        float p = max(c.r, max(c.g, c.b));
-        if (p > .76) {
-            float n = 1. - .0576 / (p - .52);
-            c *= n / p;
-            c = mix(c, vec3(n), 1. - 1. / (.15 * (p - n) + 1.));
-        }
-        return pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+    vec2 octa(vec3 n) {
+        n /= abs(n.x) + abs(n.y) + abs(n.z);
+        vec2 o = n.y >= 0. ? n.xz : (1. - abs(n.zx)) * vec2(n.x >= 0. ? 1. : -1., n.z >= 0. ? 1. : -1.);
+        return o * .5 + .5;
     }
-    vec3 finish(vec3 c, vec3 P) {
-        vec3 v = P - uEye;
-        float d = length(v);
-        v /= max(d, 1e-4);
-        float a = 1. - exp(-d * uFog);
-        vec3 F = mix(uHor, sky(normalize(vec3(v.x, max(v.y, .015), v.z))), .6);
-        c = mix(c, F, a);
-        return tone(c * uExposure);
+    layout(location = 0) out vec4 oC;
+#ifndef ONE
+    layout(location = 1) out vec4 oG;
+#endif
+    void put(vec3 c, vec3 N) {
+        oC = vec4(min(c, vec3(4000.)), 1);
+#ifndef ONE
+        oG = vec4(octa(N), gSky, gDirect);
+#endif
     }
 )GLSL";
 
 // ---------------------------------------------------------------- buildings, streets, props (static or instanced)
-static const char* OBJ_VS = R"GLSL(
+inline const char* const OBJ_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
     layout(location = 1) in vec3 aN;
     layout(location = 2) in uint aM;
@@ -164,8 +256,7 @@ static const char* OBJ_VS = R"GLSL(
         vN = n;
         gl_Position = uVP * vec4(p, 1);
     })GLSL";
-
-static const char* OBJ_FS = R"GLSL(
+inline const char* const OBJ_FS = R"GLSL(
     in vec3 vP;
     in vec3 vN;
     in vec2 vUV;
@@ -176,9 +267,7 @@ static const char* OBJ_FS = R"GLSL(
     uniform int uKind;
 #endif
     uniform sampler2DArray uAlb, uNrm, uLeaf;
-    uniform float uTexM[TEXN];
-    uniform float uHighlight;
-    layout(location = 0) out vec4 oC;
+    uniform float uTexM[TEXN], uRelief[TEXN];
 #ifdef BAKE
     layout(location = 1) out vec4 oN;
     uniform mat3 uBake;
@@ -195,54 +284,120 @@ static const char* OBJ_FS = R"GLSL(
                : t < .86 ? vec3(.05, .14, .1)
                          : vec3(.62, .63, .64);
     }
+    bool is(int a, int b) { return vM == a || vM == b; }
     void main() {
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
         vec3 dp1 = dFdx(P), dp2 = dFdy(P);
         vec2 d1 = dFdx(vUV), d2 = dFdy(vUV);
         vec2 fw = abs(d1) + abs(d2);
+        float eye = distance(P, uEye);
+        gFace = dot(N, V) < 0. ? -N : N;
+        gSky = 0.;
+        gDirect = 0.;
         vec3 col = lin(vC.rgb);
-        float a8 = floor(vC.a * 255. + .5), rb = floor(vC.b * 255. + .5) / 255., gloss = .1, f0 = .03, ao = 1.,
+        float a8 = floor(vC.a * 255. + .5), rb = floor(vC.b * 255. + .5) / 255., gloss = .1, f0 = .04, ao = 1.,
               alpha = 1., trans = 0.;
         vec3 alb = col, emi = vec3(0);
-        bool raw = false;
-        vec3 outc;
+        // panes: how much of the pixel is glass, what the room behind it returns of sky light and sunlight, its lamps,
+        // the way the pane faces and how blurred it mirrors
+        float pane = 0., blur = .03;
+        vec3 inSky = vec3(0), inSun = vec3(0), inLamp = vec3(0), G = N;
+        // directions in which the texture coordinates grow
+        vec3 p2 = cross(dp2, N), p1 = cross(N, dp1), T = p2 * d1.x + p1 * d2.x, B = p2 * d1.y + p1 * d2.y;
+        float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-14));
+        bool framed = dot(T, T) > 1e-12;
         if (vM < TEXN) {
-            vec2 uv = vUV / uTexM[vM];
-            vec4 t = texture(uAlb, vec3(uv, float(vM))), b = texture(uNrm, vec3(uv, float(vM)));
+            float m1 = 1. / uTexM[vM], layer = float(vM);
+            vec2 uv = vUV * m1, gx = d1 * m1, gy = d2 * m1;
+            float dug = 0.;  // how deep the seen point lies in the relief, 0..1
+#ifdef RELIEF
+            float deep = uRelief[vM] * m1;
+            if (framed && uRelief[vM] > .007 && eye < 26.) {  // follow the view ray down into the relief
+                vec3 q = vec3(dot(V, T * inv), dot(V, B * inv), max(dot(V, N), .2));
+                vec2 along = -q.xy / q.z * deep * ss(26., 16., eye);
+                float n = mix(15., 7., q.z), h = 1., was = 1., got = 1.;
+                vec2 at = uv, before = uv;
+                for (int i = 0; i < 16; i++) {
+                    got = textureGrad(uAlb, vec3(at, layer), gx, gy).a;
+                    if (got >= h || float(i) > n) break;
+                    was = got - h;
+                    before = at;
+                    h -= 1. / n;
+                    at += along / n;
+                }
+                float over = got - h, k = sat(over / max(over - was, 1e-4));
+                uv = mix(at, before, k);
+                dug = 1. - got;
+            }
+#endif
+            vec4 t = textureGrad(uAlb, vec3(uv, layer), gx, gy), b = textureGrad(uNrm, vec3(uv, layer), gx, gy);
+            float n1 = textureLod(uNoise, vUV * .013, 0.).r, n2 = textureLod(uNoise, vUV * .047 + .3, 0.).g,
+                  n3 = textureLod(uNoise, vUV * .19 + .71, 0.).r;
+            bool upright = abs(vN.y) < .35;
+            if (vM == 0 || vM == 4 || is(13, 14) || is(15, 16) || is(17, 21)) {
+                // a turned copy in patches breaks up the repeats
+                vec2 u2 = vec2(uv.y, -uv.x) * .87 + .37, x2 = vec2(gx.y, -gx.x) * .87, y2 = vec2(gy.y, -gy.x) * .87;
+                float k = ss(.4, .6, textureLod(uNoise, vUV * .11, 0.).g);
+                vec4 t2 = textureGrad(uAlb, vec3(u2, layer), x2, y2), b2 = textureGrad(uNrm, vec3(u2, layer), x2, y2);
+                b2.xy = vec2(1. - b2.y, b2.x);
+                t = mix(t, t2, k);
+                b = mix(b, b2, k);
+            }
             alb = t.rgb * col;
             gloss = b.a;
             ao = b.b;
-            if (vM == 4 || vM == 5 || vM == 6 || vM == 7 || vM == 14 || vM == 21 || vM == 17) {
-                float g = texture(uNoise, vUV * .013).r * .6 + texture(uNoise, vUV * .047 + .3).g * .4;
-                alb *= .72 + .56 * g;
+            float hollow = 1. - t.a;
+            if (vM >= 4 && vM <= 7 || is(14, 21) || vM == 17) alb *= .7 + .6 * (n1 * .6 + n2 * .4);
+            if (vM == 5 || vM == 6) {  // dust, moss and grass live in the joints
+                float w = ss(.45, .75, hollow) * ss(.42, .66, n2 * .6 + n3 * .4);
+                alb = mix(alb, vec3(.075, .1, .032), w * .75);
+                alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
+            }
+            if (vM == 4) {  // asphalt: cracks, mended patches, oil
+                vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
+                float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
+                alb *= 1. - .55 * ss(.012 + w * .1, .004, c) * ss(.5, .62, n1) * ss(60., 20., eye);
+                alb *= mix(1., .72, step(.76, h21(floor(vUV / 3.7) + 5.)) * step(.55, n1));
+                alb *= 1. - .3 * ss(.72, .86, n3);
+            }
+            if (vM == 3) {  // clay tiles: no two alike, lichen on the old ones
+                vec2 cell = floor(uv * vec2(13., 8.));
+                float r = h21(cell), old = ss(.42, .68, n1 * .55 + n3 * .45);
+                alb *= mix(1., .72 + .56 * r, ss(90., 30., eye));
+                alb = mix(alb, vec3(.17, .155, .12) * (.6 + t.r * 1.5), old * (.28 + .3 * n2));
+            }
+            if (upright && (vM < 4 || is(10, 13) || vM == 22)) {  // rain and splashes on walls
+                float h = overGround(P + gFace * .8), y = vUV.y;
+                float run = textureLod(uNoise, vec2(vUV.x * .31, y * .017), 0.).g * .6 +
+                            textureLod(uNoise, vec2(vUV.x * .87 + .4, y * .031), 0.).r * .4;
+                float streak = ss(.5, .74, run) * (.45 + .55 * n1), foot = ss(1.15, .0, h + (n3 - .5) * 1.1);
+                alb *= mix(vec3(1), vec3(.8, .78, .73), streak * .6);
+                alb *= mix(vec3(1), vec3(.62, .6, .52), foot * .62);
+                alb *= .93 + .14 * n2;
             }
             if (vM == 21) {
-                float an = a8 / 255. * 3.14159265;
-                vec2 q = vUV;
-                alb *= 1. + .09 * (step(.5, fract((q.x * cos(an) + q.y * sin(an)) / 11.)) * 2. - 1.);
+                float an = a8 / 255. * PI;
+                alb *= 1. + .09 * (step(.5, fract((vUV.x * cos(an) + vUV.y * sin(an)) / 11.)) * 2. - 1.);
             }
             if (vM == 20 && dot(N, V) < 0.) discard;
             if (vM == 20) {  // cut face of the model
-                float y = vUV.y + 1.6 * (texture(uNoise, vec2(vUV.x * .004, .3)).r - .5) * 6. * ss(0., -6., vUV.y);
+                float y = vUV.y + 1.6 * (textureLod(uNoise, vec2(vUV.x * .004, .3), 0.).r - .5) * 6. * ss(0., -6., vUV.y);
                 vec3 top = vec3(.055, .036, .022), sub = vec3(.21, .125, .06), wea = vec3(.27, .2, .13),
-                     rock = vec3(.2, .19, .18);
-                vec3 s = mix(top, sub, ss(-.5, -1.1, y));
+                     rock = vec3(.2, .19, .18), s = mix(top, sub, ss(-.5, -1.1, y));
                 s = mix(s, wea, ss(-5., -10., y));
                 s = mix(s, rock, ss(-16., -30., y));
                 alb = s * (.55 + .9 * dot(t.rgb, vec3(.4)));
-                alb *= .8 + .4 * texture(uNoise, vUV * vec2(.01, .06)).g;
+                alb *= .8 + .4 * textureLod(uNoise, vUV * vec2(.01, .06), 0.).g;
             }
-            vec3 p2 = cross(dp2, N), p1 = cross(N, dp1);
-            vec2 u1 = d1, u2 = d2;
-            vec3 T = p2 * u1.x + p1 * u2.x, B = p2 * u1.y + p1 * u2.y;
-            float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-14));
             vec3 m = b.xyz * 2. - 1.;
             m.z = sqrt(max(0., 1. - dot(m.xy, m.xy)));
-            if (dot(T, T) > 1e-12) N = normalize(T * inv * m.x + B * inv * m.y + N * m.z);
-#ifdef INST
-            if (uKind == 3) {
-                alb *= mix(vec3(1.05, .95, .8), vec3(.86, 1.04, .86), vI.x);
+            if (framed) N = normalize(T * inv * m.x + B * inv * m.y + N * m.z);
+            if (vM == 8) {
+                f0 = .16;
+                gloss *= .7;
             }
+#ifdef INST
+            if (uKind == 3) alb *= mix(vec3(1.05, .95, .8), vec3(.86, 1.04, .86), vI.x);
 #endif
         } else if (vM == 33) {  // windows
             vec2 sz = vC.rg * 4., p = vUV;
@@ -258,219 +413,234 @@ static const char* OBJ_FS = R"GLSL(
             float cur = rnd > .42 ? ss(.2, .34, cx) * .8 + .12 : .0;
             cur *= .8 + .2 * sin(p.x * 60. + rnd * 9.);
             vec3 frame = dk ? vec3(.05, .055, .06) : (rnd > .8 ? vec3(.19, .09, .045) : vec3(.72));
-            vec3 in0 = mix(vec3(.012, .014, .017) * (1. + 1.5 * p.y / sz.y), vec3(.34, .33, .3), cur);
-            vec3 R = reflect(-V, N);
-            float f = .055 + .945 * pow(1. - sat(dot(N, V)), 5.);
-            vec3 refl = mirrored(R);
-            float lit = step(fract(rnd * 7.31), .4 * uNight);
-            vec3 glass = in0 * (uAmbSky * .7 + uSunCol * .1 * max(dot(N, uSun), 0.)) + refl * f * 1.25 +
-                         vec3(1., .63, .31) * lit * (.55 + .9 * cur) * (.75 + .5 * fract(rnd * 3.7));
-            vec3 sl = (dk          ? vec3(.1, .105, .11)
-                       : rnd > .62 ? vec3(.62, .6, .56)
-                       : rnd > .3  ? vec3(.7)
-                                   : vec3(.2, .115, .065)) *
-                      mix(.9, .74 + .26 * ss(.0, .3, fract(p.y / .05)), sat(1.4 - fw.y * 34.));
-            vec3 solid = mix(frame, sl, sh * (1. - step(.5, fr) * .0));
-            float so = max(fr, sh);
-            outc = mix(glass, shade(P, N, V, solid, .3, .04, .9, 0.), so);
-            raw = true;
+            vec3 room = mix(vec3(.02, .022, .026) * (1. + 1.5 * p.y / sz.y), vec3(.34, .33, .3), cur);
+            if (framed) {  // never quite flat
+                vec2 q = textureLod(uNoise, p * .11 + rnd * 3., 0.).rg - .5;
+                G = normalize(N + (T * q.x + B * q.y) * inv * .035);
+            }
+            vec3 slats = (dk          ? vec3(.1, .105, .11)
+                          : rnd > .62 ? vec3(.62, .6, .56)
+                          : rnd > .3  ? vec3(.7)
+                                      : vec3(.2, .115, .065)) *
+                         mix(.9, .74 + .26 * ss(.0, .3, fract(p.y / .05)), sat(1.4 - fw.y * 34.));
+            alb = mix(frame, slats, sh);
+            gloss = .3;
+            ao = .85;
+            pane = 1. - max(fr, sh);
+            inSky = room * .6;
+            inSun = room * .1;
+            inLamp = vec3(1., .6, .28) * step(fract(rnd * 7.31), .4 * uNight) * (.55 + .9 * cur) *
+                     (.75 + .5 * fract(rnd * 3.7)) * .13;
         } else if (vM == 46) {  // tinted band windows
             float s = a8 * .02, w = max(fw.x, .004),
                   fr = ss(s * .5 - .035 - w, s * .5 - .035 + w, abs(mod(vUV.x, s) - s * .5));
-            float f = .09 + .91 * pow(1. - sat(dot(N, V)), 5.);
-            vec3 g = vC.rgb * vC.rgb * (uAmbSky * .55 + uSunCol * .16 * max(dot(N, uSun), 0.)) +
-                     mirrored(reflect(-V, N)) * f * 1.15 + vec3(.8, .95, .62) * uNight * .16;
-            outc = mix(g, shade(P, N, V, vec3(.36, .4, .38), .3, .04, .9, 0.), fr);
-            raw = true;
-        } else if (vM == 34) {  // shop fronts: the view ray is followed into a room behind the glass
-            float bw = max(vC.r * 4., 1.), hh = max(vC.g * 4., 1.), w = max(fw.x, .004);
-            float x = mod(vUV.x, bw), e = min(x, bw - x);
-            float fr = 1. - ss(.05 - w, .05 + w, e);
-            if (a8 > 200.) fr = max(fr, 1. - ss(.05 - w, .05 + w, min(vUV.y, hh - vUV.y)));
-            vec3 T = normalize((dp1 * d2.y - dp2 * d1.y) * (d1.x * d2.y - d1.y * d2.x < 0. ? -1. : 1.));
-            vec3 O = vec3(vUV, 0.), D = vec3(-dot(V, T), -V.y, max(dot(V, N), .04));
-            if (abs(D.x) < 1e-3) D.x = 1e-3;
-            if (abs(D.y) < 1e-3) D.y = 1e-3;
-            float left = floor(vUV.x / 6.5) * 6.5;
-            vec3 hit = (vec3(D.x > 0. ? left + 6.5 : left, D.y > 0. ? hh + .3 : -.4, 4.2) - O) / D;
-            float t = min(hit.x, min(hit.y, hit.z)), away = sat(w * 16.);
-            vec3 q = O + D * t, room, lamp = rb < .3 ? vec3(1., .8, .56) : vec3(1., .94, .85);
-            float open = step(.14, rb), on = .13 + .36 * uNight * step(.3, rb), strip = 0.;
-            if (t == hit.y) {
-                room = D.y > 0. ? vec3(.6)
-                                : vec3(.42, .38, .33) * (.86 + .14 * step(.5, fract(dot(floor(q.xz / .5), vec2(.5)))));
-                if (D.y > 0.) strip = step(abs(fract(q.z / 1.5) - .5), .07) * step(abs(fract(q.x / 2.2) - .5), .36);
-            } else {  // shelves
-                vec2 a = t == hit.z ? q.xy : vec2(q.z + 3.1, q.y);
-                vec2 cell = vec2(floor(a.x / .34), floor(a.y / .52)), in1 = fract(a / vec2(.34, .52));
-                float r1 = h21(cell + floor(rb * 91.)), r2 = h21(cell.yx + 5.);
-                vec3 goods = r1 < .3    ? vec3(.42, .37, .3)
-                             : r1 < .52 ? vec3(.27, .3, .33)
-                             : r1 < .66 ? vec3(.38, .27, .22)
-                             : r1 < .88 ? vec3(.48, .46, .42)
-                                        : vec3(.27, .32, .28);
-                room = mix(vec3(.2, .18, .155), goods, step(in1.y, .35 + .45 * r2) * step(.1, in1.x) * step(.2, r2));
-                room = mix(room, vec3(.34, .25, .16), step(.92, in1.y));
-                room = mix(room, vec3(.29, .26, .22), away);
-            }
-            vec3 inside =
-                room * (uAmbSky * .5 * exp(-q.z * .5) + lamp * on) + lamp * strip * (.35 + 1.2 * uNight * step(.3, rb));
-            float f = .06 + .94 * pow(1. - sat(dot(N, V)), 5.);
-            vec3 glass = inside + mirrored(reflect(-V, N)) * f * 1.1;
-            vec3 slats = vec3(.46, .47, .48) * mix(.87, .74 + .26 * ss(0., .4, fract(vUV.y / .11)), sat(1.4 - fw.y * 18.));
-            fr = max(fr, 1. - open);
-            outc = mix(glass, shade(P, N, V, open > .5 ? vec3(.09, .095, .1) : slats, .4, .05, 1., 0.), fr);
-            raw = true;
-        } else if (vM == 35) {  // distant facade, windows painted on
-            vec2 c = fract(vUV), id = floor(vUV);
-            float st = floor(a8 / 64.), va = fract(a8 / 64.);
-            vec2 w = fwidth(vUV) * .75 + 1e-4;
-            float hw = st < .5 ? .21 : (st < 1.5 ? .26 : .36), y0 = st < 1.5 ? .31 : .27, y1 = st < 1.5 ? .76 : .84;
-            float r = h21(id + va * 57.);
-            vec3 T = normalize(vec3(N.z, 0, -N.x));
-            vec2 wu = vec2(dot(P, T), P.y) / 4.;
-            alb = texture(uAlb, vec3(wu, 0.)).rgb * col;
-            float win = ss(hw + w.x, hw - w.x, abs(c.x - .5)) * ss(y0 - w.y, y0 + w.y, c.y) * ss(y1 + w.y, y1 - w.y, c.y);
-            win = mix(win, 2. * hw * (y1 - y0), sat(max(w.x, w.y) * 1.6 - .35));
-            vec3 R = reflect(-V, N);
-            float f = .06 + .94 * pow(1. - sat(dot(N, V)), 5.);
-            float shut = r > .55 ? ss(y1 - (r - .5) * .9 * (y1 - y0) - w.y, y1 - (r - .5) * .9 * (y1 - y0) + w.y, c.y) : 0.;
-            vec3 g = vec3(.03, .034, .04) * uAmbSky + mirrored(R) * f;
-            g += vec3(1., .63, .31) * step(fract(r * 7.3), .4 * uNight) * .8;
-            if (st > .5 && st < 1.5) {
-                float r2 = h21(vec2(id.x, va * 31.));
-                if (r2 < .5) {
-                    float b = ss(.02 - w.y, .02 + w.y, c.y) * ss(.36 + w.y, .36 - w.y, c.y) *
-                              ss(.45 + w.x, .45 - w.x, abs(c.x - .5));
-                    alb = mix(alb, alb * .62, b * .8);
-                }
-            }
-            outc = mix(shade(P, N, V, alb, .06, .03, .95, 0.),
-                       mix(g, shade(P, N, V, vec3(.6, .58, .54), .2, .04, .9, 0.), shut), win);
-            raw = true;
-        } else if (vM == 36) {
-            vec2 p = vUV;
-            vec2 q = abs(fract(p * vec2(1.9, 1.05)) - .5);
-            float g = ss(.40, .43, max(q.x, q.y));
-            alb = col * (1. - .35 * g);
+            alb = vec3(.36, .4, .38);
             gloss = .3;
-            if (p.x < .06) alb *= .6;
-        } else if (vM == 37) {
-            if (a8 < 100.) {
-                alpha = .42;
-                gloss = .8;
-                f0 = .08;
-                alb = col * .5;
-            } else {
-                float w = fw.x * 1.2, b = abs(fract(vUV.x / .115) - .5) * .115;
-                float c = 1. - ss(.0085 - w * .5, .0085 + w * .5, b);
-                alpha = max(c, min(.3, w * 4.));
-                alb = col;
-                gloss = .35;
-            }
-        } else if (vM == 38 || vM == 42) {  // water
-            bool pool = vM == 42;
-            vec2 q = vec2(P.x, -P.z);
-            float t = uTime * (pool ? .35 : .8);
-            vec2 fl = pool ? vec2(.02, .03) : vec2(1, 0);
-            vec2 u = pool ? q : vUV;
-            vec2 n1 = texture(uNoise, u * .11 - fl * t * .05).rg - .5,
-                 n2 = texture(uNoise, u * .31 + vec2(.3, .7) * t * .04 - fl * t * .09).gr - .5;
-            N = normalize(vec3((n1.x + n2.x) * (pool ? .09 : .16), 1., (n1.y + n2.y) * (pool ? .09 : .16)));
-            vec3 R = reflect(-V, N);
-            R.y = abs(R.y);
-            float f = .02 + .98 * pow(1. - sat(dot(N, V)), 5.);
-            vec3 deep = pool ? vec3(.08, .42, .5) * (1. + .35 * (texture(uNoise, q * .4 + n1 * .4 + t * .03).a))
-                             : col * mix(.55, 1.1, texture(uNoise, u * .05).r);
-            float sh = shadowAt(P, vec3(0, 1, 0));
-            vec3 H = normalize(V + uSun);
-            outc = deep * (uAmbSky * .8 + uSunCol * sh * .45 * max(uSun.y, 0.)) + sky(R) * f +
-                   uSunCol * sh * pow(max(dot(N, H), 0.), 420.) * 6.;
-            if (pool) outc += vec3(.02, .4, .5) * uNight * .8;
-            outc += deep * lampLight(P, N);
-            raw = true;
-        } else if (vM == 39) {
-            alb = vec3(.7);
-            emi = vec3(1., .68, .36) * uNight * 5.;
-        } else if (vM == 40) {
-#ifdef INST
-            alb = carPaint(vI.x) * col;
-#endif
-            gloss = .72;
-            f0 = .06;
-        } else if (vM == 41) {
-            vec2 g = abs(fract(vUV / vec2(1., 1.65)) - .5);
-            float l = ss(.475, .49, max(g.x, g.y));
-            alb = mix(col, vec3(.4), l * step(.5, vUV.x));
-            gloss = .88;
-            f0 = .06;
-        } else if (vM == 43) {
-            vec2 q0 = vUV * vec2(2.6, 2.2) + .3 * sin(vUV.yx * 4.);
-            vec2 g = floor(q0), e = abs(fract(q0) - .5);
-            float q = h21(g + floor(rb * 37.)), far = sat(max(fw.x, fw.y) * 3. - .25), l = ss(.43, .47, max(e.x, e.y));
-            vec3 k = q < .34   ? vec3(.05, .09, .24)
-                     : q < .52 ? vec3(.2, .045, .05)
-                     : q < .72 ? vec3(.26, .19, .06)
-                               : vec3(.06, .16, .11);
-            k = mix(k, vec3(.1, .11, .14), far);
-            alb = mix(k * .8, vec3(.03), l * (1. - far));
-            gloss = .6;
-            f0 = .05;
-            emi = k * uNight * 1.6 * (1. - l);
-        } else if (vM == 44) {  // leaves
-            vec4 t = texture(uLeaf, vec3(vUV, floor(a8 + .5)));
-            vec2 ts = vUV * float(textureSize(uLeaf, 0).x);
-            vec2 g1 = dFdx(ts), g2 = dFdy(ts);
-            float mip = max(0., .5 * log2(max(dot(g1, g1), dot(g2, g2))));
-            alpha = t.a * (1. + mip * .28);
-            alpha = (alpha - .42) / max(fwidth(alpha), 1e-3) + .5;
-            if (alpha < .12) discard;
-            alpha = sat(alpha);
-            alb = t.rgb * col;
-            if (!gl_FrontFacing) N = N;
-            trans = .5;
-            gloss = .12;
-#ifdef INST
-            alb *= mix(vec3(1.16, 1.02, .78), vec3(.86, .98, .92), vI.x) * (.84 + .32 * fract(vI.x * 13.7));
-#endif
-            ao = .55 + .45 * sat(length(vC.rgb));
-        } else if (vM == 45) {
-            vec2 g = abs(fract(vec2(vUV.x + vUV.y, vUV.x - vUV.y) / .09) - .5) * .09;
-            float w = max(fw.x, fw.y);
-            float c = 1. - ss(.003, .003 + w, min(g.x, g.y));
-            alpha = max(c, .16);
-            alpha = mix(alpha, .24, sat(w * 14.));
-            alb = col * .7;
+            pane = 1. - fr;
+            inSky = vC.rgb * vC.rgb * .5;
+            inSun = vC.rgb * vC.rgb * .16;
+            inLamp = vec3(.8, .95, .62) * uNight * .03;
+)GLSL"
+                                  R"GLSL(
+    }
+    else if (vM == 34) {  // shop fronts: the view ray is followed into a room behind the glass
+        float bw = max(vC.r * 4., 1.), hh = max(vC.g * 4., 1.), w = max(fw.x, .004);
+        float x = mod(vUV.x, bw), e = min(x, bw - x);
+        float fr = 1. - ss(.05 - w, .05 + w, e);
+        if (a8 > 200.) fr = max(fr, 1. - ss(.05 - w, .05 + w, min(vUV.y, hh - vUV.y)));
+        vec3 Tx = normalize((dp1 * d2.y - dp2 * d1.y) * (d1.x * d2.y - d1.y * d2.x < 0. ? -1. : 1.));
+        vec3 O = vec3(vUV, 0.), D = vec3(-dot(V, Tx), -V.y, max(dot(V, N), .04));
+        if (abs(D.x) < 1e-3) D.x = 1e-3;
+        if (abs(D.y) < 1e-3) D.y = 1e-3;
+        float left = floor(vUV.x / 6.5) * 6.5;
+        vec3 hit = (vec3(D.x > 0. ? left + 6.5 : left, D.y > 0. ? hh + .3 : -.4, 4.2) - O) / D;
+        float t = min(hit.x, min(hit.y, hit.z)), away = sat(w * 16.);
+        vec3 q = O + D * t, room, lamp = rb < .3 ? vec3(1., .8, .56) : vec3(1., .94, .85);
+        float open = step(.14, rb), on = .1 + .02 * uNight * step(.3, rb), strip = 0.;
+        if (t == hit.y) {
+            room = D.y > 0. ? vec3(.6)
+                            : vec3(.42, .38, .33) * (.86 + .14 * step(.5, fract(dot(floor(q.xz / .5), vec2(.5)))));
+            if (D.y > 0.) strip = step(abs(fract(q.z / 1.5) - .5), .07) * step(abs(fract(q.x / 2.2) - .5), .36);
+        } else {  // shelves
+            vec2 a = t == hit.z ? q.xy : vec2(q.z + 3.1, q.y);
+            vec2 cell = vec2(floor(a.x / .34), floor(a.y / .52)), in1 = fract(a / vec2(.34, .52));
+            float r1 = h21(cell + floor(rb * 91.)), r2 = h21(cell.yx + 5.);
+            vec3 goods = r1 < .3    ? vec3(.42, .37, .3)
+                         : r1 < .52 ? vec3(.27, .3, .33)
+                         : r1 < .66 ? vec3(.38, .27, .22)
+                         : r1 < .88 ? vec3(.48, .46, .42)
+                                    : vec3(.27, .32, .28);
+            room = mix(vec3(.2, .18, .155), goods, step(in1.y, .35 + .45 * r2) * step(.1, in1.x) * step(.2, r2));
+            room = mix(room, vec3(.34, .25, .16), step(.92, in1.y));
+            room = mix(room, vec3(.29, .26, .22), away);
         }
+        alb = open > .5
+                  ? vec3(.09, .095, .1)
+                  : vec3(.46, .47, .48) * mix(.87, .74 + .26 * ss(0., .4, fract(vUV.y / .11)), sat(1.4 - fw.y * 18.));
+        gloss = .4;
+        pane = 1. - max(fr, 1. - open);
+        inSky = room * .55 * exp(-q.z * .5);
+        inLamp = room * lamp * on + lamp * strip * (.3 + .1 * uNight * step(.3, rb));
+    }
+    else if (vM == 35) {  // distant facade, windows painted on
+        vec2 c = fract(vUV), id = floor(vUV);
+        float st = floor(a8 / 64.), va = fract(a8 / 64.);
+        vec2 w = fw * .75 + 1e-4;
+        float hw = st < .5 ? .21 : (st < 1.5 ? .26 : .36), y0 = st < 1.5 ? .31 : .27, y1 = st < 1.5 ? .76 : .84;
+        float r = h21(id + va * 57.);
+        vec3 Tx = normalize(vec3(N.z, 0, -N.x));
+        vec2 wu = vec2(dot(P, Tx), P.y) / 4.;
+        alb = textureLod(uAlb, vec3(wu, 0.), 4.).rgb * col;
+        float run = textureLod(uNoise, vec2(wu.x * 1.24, wu.y * .068), 0.).g;
+        alb *= mix(1., .8, ss(.5, .74, run) * .55);
+        float win = ss(hw + w.x, hw - w.x, abs(c.x - .5)) * ss(y0 - w.y, y0 + w.y, c.y) * ss(y1 + w.y, y1 - w.y, c.y);
+        win = mix(win, 2. * hw * (y1 - y0), sat(max(w.x, w.y) * 1.6 - .35));
+        float shut = r > .55 ? ss(y1 - (r - .5) * .9 * (y1 - y0) - w.y, y1 - (r - .5) * .9 * (y1 - y0) + w.y, c.y) : 0.;
+        if (st > .5 && st < 1.5) {
+            float r2 = h21(vec2(id.x, va * 31.));
+            if (r2 < .5) {
+                float b = ss(.02 - w.y, .02 + w.y, c.y) * ss(.36 + w.y, .36 - w.y, c.y) *
+                          ss(.45 + w.x, .45 - w.x, abs(c.x - .5));
+                alb = mix(alb, alb * .62, b * .8);
+            }
+        }
+        alb = mix(alb, vec3(.6, .58, .54), win * shut);
+        gloss = .08;
+        ao = .95;
+        pane = win * (1. - shut);
+        blur = .2;
+        inSky = vec3(.02);
+        inLamp = vec3(1., .6, .28) * step(fract(r * 7.3), .4 * uNight) * .1;
+    }
+    else if (vM == 36) {
+        vec2 p = vUV;
+        vec2 q = abs(fract(p * vec2(1.9, 1.05)) - .5);
+        float g = ss(.40, .43, max(q.x, q.y));
+        alb = col * (1. - .35 * g);
+        gloss = .3;
+        if (p.x < .06) alb *= .6;
+    }
+    else if (vM == 37) {
+        if (a8 < 100.) {
+            alpha = .42;
+            gloss = .8;
+            f0 = .08;
+            alb = col * .5;
+        } else {
+            float w = fw.x * 1.2, b = abs(fract(vUV.x / .115) - .5) * .115;
+            float c = 1. - ss(.0085 - w * .5, .0085 + w * .5, b);
+            alpha = max(c, min(.3, w * 4.));
+            alb = col;
+            gloss = .35;
+        }
+    }
+    else if (vM == 38 || vM == 42) {  // water
+        bool pool = vM == 42;
+        vec2 q = vec2(P.x, -P.z);
+        float t = uTime * (pool ? .35 : .8);
+        vec2 fl = pool ? vec2(.02, .03) : vec2(1, 0);
+        vec2 u = pool ? q : vUV;
+        vec2 n1 = textureLod(uNoise, u * .11 - fl * t * .05, 0.).rg - .5,
+             n2 = textureLod(uNoise, u * .31 + vec2(.3, .7) * t * .04 - fl * t * .09, 0.).gr - .5,
+             n3 = textureLod(uNoise, u * .97 - fl * t * .21 + n1 * .1, 0.).rg - .5;
+        vec2 k = (n1 + n2 + n3 * .5) * (pool ? .1 : .17) * ss(400., 20., eye);
+        N = normalize(vec3(k.x, 1., k.y));
+        alb = pool ? vec3(.08, .42, .5) * (1. + .35 * (textureLod(uNoise, q * .4 + n1 * .4 + t * .03, 0.).a))
+                   : col * mix(.55, 1.1, textureLod(uNoise, u * .05, 0.).r);
+        gloss = 1.1;
+        f0 = .02;
+        if (pool) emi = vec3(.02, .4, .5) * uNight * .1;
+    }
+    else if (vM == 39) {
+        alb = vec3(.7);
+        emi = vec3(1., .66, .33) * uNight * 1.6;
+    }
+    else if (vM == 40) {
+#ifdef INST
+        alb = carPaint(vI.x) * col;
+#endif
+        gloss = .8;
+        f0 = .05;
+    }
+    else if (vM == 41) {
+        vec2 g = abs(fract(vUV / vec2(1., 1.65)) - .5);
+        float l = ss(.475, .49, max(g.x, g.y));
+        alb = mix(col, vec3(.4), l * step(.5, vUV.x));
+        gloss = .92;
+        f0 = .05;
+    }
+    else if (vM == 43) {
+        vec2 q0 = vUV * vec2(2.6, 2.2) + .3 * sin(vUV.yx * 4.);
+        vec2 g = floor(q0), e = abs(fract(q0) - .5);
+        float q = h21(g + floor(rb * 37.)), far = sat(max(fw.x, fw.y) * 3. - .25), l = ss(.43, .47, max(e.x, e.y));
+        vec3 k = q < .34   ? vec3(.05, .09, .24)
+                 : q < .52 ? vec3(.2, .045, .05)
+                 : q < .72 ? vec3(.26, .19, .06)
+                           : vec3(.06, .16, .11);
+        k = mix(k, vec3(.1, .11, .14), far);
+        alb = mix(k * .8, vec3(.03), l * (1. - far));
+        gloss = .6;
+        f0 = .05;
+        emi = k * uNight * .3 * (1. - l);
+    }
+    else if (vM == 44) {  // leaves
+        float leaf = floor(a8 + .5);
+        vec4 t = textureGrad(uLeaf, vec3(vUV, leaf), d1, d2);
+        float size = float(textureSize(uLeaf, 0).x), mip = max(0., .5 * log2(max(dot(d1, d1), dot(d2, d2)) * size * size));
+        alpha = t.a * (1. + mip * .13);
+        alpha = sat((alpha - .42) / max(fwidth(alpha), 1e-3) + .5);
+        if (alpha < .1) discard;
+        alb = t.rgb * mix(vec3(1.16, 1.03, .8), vec3(.88, .98, .95), vC.g) * (.72 + .28 * vC.r);
+        trans = 1.15;
+        vec3 q = textureLod(uNoise, vUV * .31 + vC.g * 7.3, 0.).rgb - .5;  // the leaves of a twig do not lie flat
+        N = normalize(N + q * vec3(2.4, 1.6, 2.4) * ss(90., 12., eye));
+        gloss = .3;
+        f0 = .035;
+#ifdef INST
+        alb *= mix(vec3(1.16, 1.02, .78), vec3(.86, .98, .92), vI.x) * (.86 + .28 * fract(vI.x * 13.7));
+#endif
+        ao = vC.r;
+    }
+    else if (vM == 45) {
+        vec2 g = abs(fract(vec2(vUV.x + vUV.y, vUV.x - vUV.y) / .09) - .5) * .09;
+        float w = max(fw.x, fw.y);
+        float c = 1. - ss(.003, .003 + w, min(g.x, g.y));
+        alpha = max(c, .16);
+        alpha = mix(alpha, .24, sat(w * 14.));
+        alb = col * .7;
+    }
 #ifdef BAKE
-        if (alpha < .5) discard;
-        vec3 bn = uBake * N;
-        oC = vec4(sqrt(clamp(alb * ao, 0., 1.)), 1.);
-        oN = vec4(bn * .5 + .5, 1.);
-        return;
+    if (alpha < .5) discard;
+    vec3 bn = uBake * N;
+    oC = vec4(sqrt(clamp(alb * ao, 0., 1.)), 1.);
+    oN = vec4(bn * .5 + .5, 1.);
+    return;
 #else
-        if (dot(N, V) < 0. && vM != 44) N = normalize(N - V * dot(N, V) * 1.02);
-        if (!raw) outc = shade(P, N, V, alb, gloss, f0, ao, trans) + emi;
-        if (uMode == 1) {
-            ivec2 q = ivec2((vec2(P.x - vN.x * 1.3, -(P.z - vN.z * 1.3)) + 2048.) * .5);
-            float pr = texelFetch(uAux, clamp(q, ivec2(0), ivec2(2047)), 0).b;
-            float l = .25 + .75 * sat(dot(outc, vec3(.4)) * 1.1);
-            vec3 k = pr > .75 ? vec3(.05, .42, .62) : pr > .25 ? vec3(.95, .42, .1) : vec3(-1);
-            if (k.x >= 0. && vM != 44) outc = k * l;
-            else {
-                float g = dot(outc, vec3(.33));
-                outc = mix(outc, vec3(g), .75);
-            }
-        }
-#ifdef NOMSAA
-        if (alpha < .45) discard;
-#endif
-        oC = vec4(finish(outc, P), alpha);
+    // see-through things are drawn as a pattern of dots that the frame blending turns into a veil
+    if (alpha < .999 && alpha <= grain() * .98 + .01) discard;
+    if (dot(N, V) < 0. && vM != 44) N = normalize(N - V * dot(N, V) * 1.02);
+    vec3 outc = shade(P, N, V, alb, gloss, f0, ao, trans) + emi;
+    if (pane > 0.) {
+        vec3 g = inSky * gLight + inSun * uSunCol * max(dot(gFace, uSun), 0.) * gSunlit + inLamp +
+                 mirrored(P, reflect(-V, G), blur) * (.05 + .95 * pow(1. - sat(dot(G, V)), 5.));
+        outc = mix(outc, g, pane);
+        gSky *= 1. - pane;
+        gDirect *= 1. - pane;
+    }
+    if (uMode == 1) {
+        ivec2 q = ivec2((vec2(P.x - vN.x * 1.3, -(P.z - vN.z * 1.3)) + 2048.) * .5);
+        float pr = texelFetch(uAux, clamp(q, ivec2(0), ivec2(2047)), 0).b;
+        float l = .25 + .75 * sat(lum(outc) * .7);
+        vec3 k = pr > .75 ? vec3(.05, .42, .62) : pr > .25 ? vec3(.95, .42, .1) : vec3(-1);
+        if (k.x >= 0. && vM != 44) outc = k * l * 1.6;
+        else outc = mix(outc, vec3(lum(outc)), .75);
+    }
+    put(outc, N);
 #endif
     })GLSL";
 
 // ---------------------------------------------------------------- ground
-static const char* TER_VS = R"GLSL(
+inline const char* const TER_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
     layout(location = 1) in vec3 aN;
     uniform mat4 uVP;
@@ -481,66 +651,87 @@ static const char* TER_VS = R"GLSL(
         vN = aN;
         gl_Position = uVP * vec4(aP, 1);
     })GLSL";
-static const char* TER_FS = R"GLSL(
+inline const char* const TER_FS = R"GLSL(
     in vec3 vP;
     in vec3 vN;
     uniform sampler2D uGround, uClass;
     uniform sampler2DArray uAlb, uNrm;
     uniform float uTexM[TEXN];
     uniform vec3 uTexAvg[TEXN];
-    layout(location = 0) out vec4 oC;
     void main() {
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
-        vec2 g = vec2(P.x, -P.z);
+        gFace = N;
+        vec2 g = vec2(P.x, -P.z), dx = dFdx(g), dy = dFdy(g);
+        float dist = distance(P, uEye), near = ss(900., 60., dist);
         vec4 base = texture(uGround, (g + 2048.) / 4096.);
-        vec3 alb = base.rgb;
-        float ao = base.a, dist = distance(P, uEye);
-        vec2 dx = dFdx(g), dy = dFdy(g);
-        vec2 j = (texture(uNoise, g * .09).rg - .5) * 5. + (texture(uNoise, g * .6).gr - .5) * 1.6;
-        vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
-        int c = int(cl.r * 255. + .5);
-        if (c > 127) c -= 128;
-        int l = c == 3 ? 15 : c == 4 ? 16 : c == 5 ? 18 : c == 6 ? 17 : c == 7 ? 7 : 14;
-        float an = (c == 4 || c == 5 || c == 8) ? cl.g * 3.14159265 : 0.;
-        mat2 R = mat2(cos(an), -sin(an), sin(an), cos(an));
-        float s = 1. / uTexM[l];
-        vec2 uv = R * g * s;
-        vec4 t = textureGrad(uAlb, vec3(uv, float(l)), R * dx * s, R * dy * s),
-             b = textureGrad(uNrm, vec3(uv, float(l)), R * dx * s, R * dy * s);
-        vec3 k = t.rgb / uTexAvg[l];
-        float near = ss(900., 60., dist);
-        alb *= mix(vec3(1), k, .35 + .6 * near);
-        float m = texture(uNoise, g * .0047).r * .55 + texture(uNoise, g * .021).g * .45;
-        alb *= .74 + .52 * m;
-        if (c == 0 || c == 8 || c == 9)
-            alb = mix(alb, alb * vec3(1.16, 1.02, .72), ss(.5, .72, texture(uNoise, g * .011 + .4).r) * .6);
-        vec3 mn = b.xyz * 2. - 1.;
-        mn.xy = mn.xy * R;
-        vec3 T = normalize(vec3(1, 0, 0) - N * N.x), B = cross(T, N);
-        N = normalize(T * mn.x * near - B * mn.y * near * -1. + N * max(.4, mn.z));
-        ao *= mix(1., b.z, near);
-        vec3 o = shade(P, N, V, alb, .04, .02, ao, 0.);
-        if (uMode == 1) {
-            float q = dot(o, vec3(.33));
-            o = mix(o, vec3(q), .75);
+        vec3 a = textureLod(uNoise, g * .09, 0.).rgb - .5, b = textureLod(uNoise, g * .6, 0.).rgb - .5;
+        // The kind of ground is looked up at two spots close by. Where they differ, the one whose relief stands higher
+        // shows, so borders fray like real ones.
+        vec3 tint = vec3(1), n = vec3(0, 0, 1);
+        float hollow = 1., best = 0.;
+        int kind = 0;
+        int here = int(texelFetch(uClass, clamp(ivec2((g + 2048.) * .5), ivec2(0), ivec2(2047)), 0).r * 255. + .5);
+        bool hard = here == 7 || here == 135;  // paving ends in a line
+        for (int i = 0; i < 2; i++) {
+            vec2 j = hard ? vec2(0) : i == 0 ? a.rg * 5. + b.gr * 1.6 : a.gr * 4.2 - b.rg * 2.4;
+            vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
+            int c = int(cl.r * 255. + .5);
+            if ((c == 7 || c == 135) && !hard) {
+                cl = texelFetch(uClass, clamp(ivec2((g + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
+                c = here;
+            }
+            if (c > 127) c -= 128;
+            int l = c == 1              ? 21
+                    : c == 3 || c == 10 ? 15
+                    : c == 4 || c == 12 ? 16
+                    : c == 5 || c == 11 ? 18
+                    : c == 6            ? 17
+                    : c == 7            ? 7
+                                        : 14;
+            bool rows = c == 4 || c == 5 || c == 8 || c == 11 || c == 12 || c == 13;
+            float an = rows ? cl.g * PI : (h21(vec2(float(c), 3.)) * 6.), s = 1. / uTexM[l];
+            mat2 R = mat2(cos(an), -sin(an), sin(an), cos(an));
+            vec2 uv = R * g * s;
+            vec4 t = textureGrad(uAlb, vec3(uv, float(l)), R * dx * s, R * dy * s),
+                 m = textureGrad(uNrm, vec3(uv, float(l)), R * dx * s, R * dy * s);
+            float w = max(t.a + (i == 0 ? .06 + a.b * .3 : -a.b * .3), .01);
+            w *= w;
+            w *= w;
+            vec3 k = t.rgb / uTexAvg[l], q = m.xyz * 2. - 1.;
+            q = vec3(q.xy * R, m.z);
+            if (w > best) kind = c;
+            float x = w / (w + best);
+            tint = mix(tint, k, x);
+            n.xy = mix(n.xy, q.xy, x);
+            hollow = mix(hollow, q.z, x);
+            best = max(best, w);
         }
-        oC = vec4(finish(o, P), 1);
+        float big = textureLod(uNoise, g * .0047, 0.).r * .55 + textureLod(uNoise, g * .021, 0.).g * .45;
+        vec3 alb = base.rgb * mix(vec3(1), tint, .4 + .6 * near) * (.72 + .56 * big);
+        if (kind == 0 || kind == 8 || kind == 9 || kind == 13)  // drier patches
+            alb = mix(alb, alb * vec3(1.2, 1.02, .68), ss(.5, .72, textureLod(uNoise, g * .011 + .4, 0.).r) * .7);
+        float worn = ss(.6, .78, textureLod(uNoise, g * .037 + .2, 0.).g) * ss(.45, .7, a.r + .5);
+        if (kind == 0 || kind == 1 || kind == 2) alb = mix(alb, vec3(.13, .1, .062) * (.6 + .7 * lum(tint)), worn * .45);
+        vec3 T = normalize(vec3(1, 0, 0) - N * N.x), B = cross(T, N);
+        n.xy *= near;
+        N = normalize(T * n.x + B * n.y + N * sqrt(max(.05, 1. - dot(n.xy, n.xy))));
+        vec3 o = shade(P, N, V, alb, .06, .035, base.a * mix(1., hollow, near), 0.);
+        if (uMode == 1) o = mix(o, vec3(lum(o)), .75);
+        put(o, N);
     })GLSL";
 
-// ---------------------------------------------------------------- grass around the walker: one star of blades per grid
-// cell, placed on the ground by the GPU
-static const char* GRA_VS = R"GLSL(
+// ---------------------------------------------------------------- grass around the walker: every blade is a bent
+// strip, placed on the ground by the graphics card
+inline const char* const GRA_VS = R"GLSL(
     uniform mat4 uVP;
     uniform vec3 uEyeV;
     uniform float uTimeV;
-    uniform sampler2D uHgt, uClassV, uGroundV;
-    uniform int uSide;
-    uniform float uStep;
+    uniform sampler2D uHgt, uClassV, uGroundV, uNoiseV;
+    uniform int uSide, uBlades;  // plants along one edge of the field, blades per plant
+    uniform vec4 uField;         // distance between plants, where the field begins and ends, width of a blade
     out vec3 vP;
     out vec3 vN;
-    out vec2 vUV;
-    out vec3 vCol;
-    flat out float vK;
+    out vec4 vCol;
     float r1(vec2 p) {
         p = fract(p * vec2(123.34, 456.21));
         p += dot(p, p + 45.32);
@@ -551,81 +742,84 @@ static const char* GRA_VS = R"GLSL(
         return (b.r * 255. + b.g * 65280.) / 200.;
     }
     void main() {
-        vec2 cell = floor(vec2(uEyeV.x, -uEyeV.z) / uStep) +
-                    vec2(float(gl_InstanceID % uSide), float(gl_InstanceID / uSide)) - float(uSide / 2);
-        float a = r1(cell), b = r1(cell + 17.3), c = r1(cell + 41.7);
-        vec2 g = (cell + vec2(a, b)) * uStep;
+        vec2 here = vec2(uEyeV.x, -uEyeV.z), cell = floor(here / uField.x) +
+                                                    vec2(float(gl_InstanceID % uSide), float(gl_InstanceID / uSide)) -
+                                                    float(uSide / 2);
+        int blade = gl_VertexID / 15, v = gl_VertexID % 15;
+        float a = r1(cell), b = r1(cell + 17.3), f = float(blade);
+        float c = r1(cell + 41.7 + f * 3.1), e = r1(cell + 71.9 + f * 5.3), k0 = r1(cell + 7.7 + f * 1.7);
+        vec2 g = (cell + vec2(a, b)) * uField.x;
+        gl_Position = vec4(2, 2, 2, 1);
+        vP = vec3(0);
+        vN = vec3(0, 1, 0);
+        vCol = vec4(0);
+        float d = distance(g, here);
+        if (d > uField.z || d < uField.y || length(g) > 1998.) return;
         vec4 k = texelFetch(uClassV, clamp(ivec2((g + 2048.) * .5), ivec2(0), ivec2(2047)), 0);
         int cl = int(k.r * 255. + .5);
-        float d = distance(g, vec2(uEyeV.x, -uEyeV.z)), R = float(uSide / 2) * uStep;
-        float h = cl == 0 ? .34 : cl == 1 ? .09 : cl == 2 ? .4 : cl == 9 ? .5 : cl == 3 ? .2 : cl == 8 ? .16 : 0.;
-        vec3 kc = vec3(1);
-        if (cl == 5) {
-            float an = k.g * 3.14159265;
-            float v = (g.x * sin(an) + g.y * cos(an)) * .5;
-            if (abs(sin(v * 9.424778)) > .8) {
-                h = .62;
-                kc = vec3(.92, 1.1, .74);
-            }
+        float clump = textureLod(uNoiseV, g * .043, 0.).g, dry = textureLod(uNoiseV, g * .017 + .4, 0.).r;
+        float h = cl == 0               ? .1 + .5 * clump
+                  : cl == 1             ? .055
+                  : cl == 2             ? .16 + .4 * clump
+                  : cl == 9 || cl == 10 ? .3 + .5 * clump
+                  : cl == 3             ? .22 * step(.55, clump)
+                  : cl == 8 || cl == 13 ? .16
+                                        : 0.;
+        vec3 hue = cl == 2 ? vec3(1.3, 1.12, .8) : vec3(1);
+        float wide = 1.;
+        if (cl == 5 || cl == 11) {  // young crops and maize stand in rows
+            float an = k.g * 3.14159265, gap = cl == 11 ? .75 : .6667;
+            vec2 u = vec2(cos(an), -sin(an)), w = vec2(-u.y, u.x);
+            float q = dot(g, w), row = (floor(q / gap) + .5) * gap;
+            g += w * (row - q + (b - .5) * .1);
+            h = cl == 11 ? 1.9 + .5 * a : .34 + .3 * a;
+            hue = cl == 11 ? vec3(.8, 1.25, .62) : vec3(.9, 1.2, .75);
+            wide = cl == 11 ? 7. : 3.;
         }
-        h *= (.55 + .9 * c) * clamp((R - d) / (R * .3), 0., 1.);
-        if (h < .02 || length(g) > 1998.) {
-            gl_Position = vec4(2, 2, 2, 1);
-            vP = vec3(0);
-            vN = vec3(0, 1, 0);
-            vUV = vec2(0);
-            vCol = vec3(0);
-            vK = 0.;
-            return;
-        }
+        h *= .55 + .75 * c;
+        h *= clamp((uField.z - d) / (uField.z * .25), 0., 1.) *
+             clamp((d - uField.y) / 2. + 1. - step(.01, uField.y), 0., 1.);
+        if (h < .015) return;
+        g += (vec2(c, e) - .5) * uField.x * (wide > 1. ? .35 : 1.5);
         vec2 q = (g + 2030.) / 5.;
         ivec2 i = ivec2(floor(q));
-        vec2 f = q - vec2(i);
+        vec2 z = q - vec2(i);
         float y0 = H(i), y3 = H(i + ivec2(1, 1));
-        float y = f.x >= f.y ? y0 + (H(i + ivec2(1, 0)) - y0) * f.x + (y3 - H(i + ivec2(1, 0))) * f.y
-                             : y0 + (H(i + ivec2(0, 1)) - y0) * f.y + (y3 - H(i + ivec2(0, 1))) * f.x;
-        int v = gl_VertexID % 6, s = gl_VertexID / 6;
-        vec2 e = vec2((v == 1 || v == 2 || v == 4) ? 1. : 0., (v == 2 || v == 4 || v == 5) ? 1. : 0.);
-        float an = a * 6.283 + float(s) * 1.047;
-        vec2 dr = vec2(cos(an), sin(an));
-        float w = .2 + .16 * b;
-        vec2 off = dr * (e.x - .5) * w * 2.;
-        float sw = e.y * h * .22 * sin(uTimeV * 1.7 + g.x * .35 + g.y * .27);
-        vec2 m = g + off + vec2(sw, sw * .6) + vec2(b - .5, c - .5) * e.y * h * .5;
-        vP = vec3(m.x, y + e.y * h - .02, -m.y);
-        vN = vec3(0, 1, 0);
-        vUV = e * vec2(1., 1.) + vec2(floor(c * 4.), 0.);
+        float y = z.x >= z.y ? y0 + (H(i + ivec2(1, 0)) - y0) * z.x + (y3 - H(i + ivec2(1, 0))) * z.y
+                             : y0 + (H(i + ivec2(0, 1)) - y0) * z.y + (y3 - H(i + ivec2(0, 1))) * z.x;
+        // two quads and a tip
+        int s = v / 6, w = v % 6;
+        float side = v < 12 ? ((w == 1 || w == 2 || w == 4) ? 1. : -1.) : (v == 12 ? -1. : v == 13 ? 1. : 0.);
+        float t = v < 12 ? (float(s) + ((w == 2 || w == 4 || w == 5) ? 1. : 0.)) * .38 : (v == 14 ? 1. : .76);
+        float an = k0 * 6.2832, bend = (.25 + .75 * e) * h * .8;
+        vec2 dr = vec2(cos(an), sin(an)), across = vec2(-dr.y, dr.x);
+        float gust = textureLod(uNoiseV, g * .021 - vec2(uTimeV * .06, uTimeV * .023), 0.).r - .4;
+        vec2 wind = vec2(.8, .5) * (gust * .5 + .06 * sin(uTimeV * 2.3 + g.x * 1.7 + g.y * 1.3 + e * 6.)) * h;
+        float reach = max(uField.w * wide * (.7 + .6 * e), d * .0011) * (1. - .62 * t) * (v == 14 ? 0. : 1.);
+        vec2 off = (dr * bend + wind) * t * t + across * side * reach;
+        vP = vec3(g.x + off.x, y + h * t * (1. - .18 * t * bend / h) - .01, -(g.y + off.y));
+        vec3 up = normalize(vec3(-dr.x * bend * t, h * .55, dr.y * bend * t));
+        vN = normalize(up + vec3(across.x, 0, -across.y) * side * .55 + vec3(0, .5, 0));
         vec3 gc = texture(uGroundV, (g + 2048.) / 4096.).rgb;
-        vCol = gc * mix(.62, 1.32, e.y) * (.8 + .45 * b) * (cl == 2 ? vec3(1.12, 1.04, .86) : kc);
-        vK = c;
+        vec3 tint = mix(vec3(1), vec3(1.35, 1.12, .55), smoothstep(.5, .75, dry + (e - .5) * .3));
+        vCol = vec4(gc * hue * tint * mix(.5, 1.45, t) * (.8 + .4 * c), t);
+        if (cl != 1 && wide < 2. && r1(cell + 99.1) > .982 && blade == 0 && v > 11)
+            vCol.rgb = a > .5 ? vec3(.75, .74, .7) : vec3(.72, .52, .04);
         gl_Position = uVP * vec4(vP, 1);
     })GLSL";
-static const char* GRA_FS = R"GLSL(
+inline const char* const GRA_FS = R"GLSL(
     in vec3 vP;
     in vec3 vN;
-    in vec2 vUV;
-    in vec3 vCol;
-    flat in float vK;
-    layout(location = 0) out vec4 oC;
+    in vec4 vCol;
     void main() {
-        float x = vUV.x * 7., i = floor(x), f = fract(x) - .5;
-        float r = h21(vec2(i, floor(vK * 31.)));
-        float top = .45 + .55 * r;
-        float w = .42 * (1. - vUV.y / top);
-        float lean = (r - .5) * .9 * vUV.y;
-        float a = w - abs(f - lean * .6);
-        float e = fwidth(x);
-        if (vUV.y > top) discard;
-        float al = clamp(a / max(e, .02) + .5, 0., 1.);
-        if (al < .2) discard;
-        vec3 o = shade(vP, normalize(vec3((r - .5) * .5, 1., (vK - .5) * .5)), normalize(uEye - vP), vCol, .05, .02,
-                       .55 + .45 * vUV.y, .4);
-        oC = vec4(finish(o, vP), al);
+        vec3 N = normalize(vN), V = normalize(uEye - vP);
+        gFace = vec3(0, 1, 0);
+        put(shade(vP, N, V, vCol.rgb, .25, .035, .35 + .65 * vCol.a, .55), N);
     })GLSL";
 
 // ---------------------------------------------------------------- far trees: camera-facing quads baked from the 3D
 // models
-static const char* IMP_VS = R"GLSL(
+inline const char* const IMP_VS = R"GLSL(
     layout(location = 5) in vec4 iA;
     layout(location = 6) in vec4 iB;
     uniform mat4 uVP;
@@ -657,7 +851,7 @@ static const char* IMP_VS = R"GLSL(
         gl_Position = uVP * vec4(vP, 1);
         if (d < uLod.x || d >= uLod.y) gl_Position = vec4(2, 2, 2, 1);
     })GLSL";
-static const char* IMP_FS = R"GLSL(
+inline const char* const IMP_FS = R"GLSL(
     in vec3 vP;
     in vec3 vT;
     flat in vec3 vR;
@@ -665,24 +859,20 @@ static const char* IMP_FS = R"GLSL(
     flat in vec3 vF;
     flat in float vI;
     uniform sampler2DArray uImpA, uImpN;
-    layout(location = 0) out vec4 oC;
     void main() {
         vec4 t = texture(uImpA, vT);
-        if (t.a < .35) discard;
+        if (t.a < .3 || (t.a < .7 && t.a - .3 < grain() * .4)) discard;
         vec3 n = texture(uImpN, vT).xyz * 2. - 1.;
         vec3 N = normalize(vR * n.x + vU * n.y + vF * max(n.z, .05));
         vec3 V = normalize(uEye - vP);
         vec3 alb = t.rgb * t.rgb * mix(vec3(1.12, 1., .8), vec3(.86, .98, .92), vI) * (.84 + .32 * fract(vI * 13.7));
-        vec3 o = shade(vP, N, V, alb, .05, .02, .9, .35);
-        if (uMode == 1) {
-            float q = dot(o, vec3(.33));
-            o = mix(o, vec3(q), .75);
-        }
-        oC = vec4(finish(o, vP), sat((t.a - .35) * 3. + .35));
+        gFace = normalize(mix(vF, vec3(0, 1, 0), .4));
+        vec3 o = shade(vP, N, V, alb, .2, .03, .95, .6);
+        if (uMode == 1) o = mix(o, vec3(lum(o)), .75);
+        put(o, N);
     })GLSL";
-
 // ---------------------------------------------------------------- depth-only versions
-static const char* SHA_VS = R"GLSL(
+inline const char* const SHA_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
     layout(location = 2) in uint aM;
     layout(location = 3) in vec2 aUV;
@@ -718,7 +908,7 @@ static const char* SHA_VS = R"GLSL(
 #endif
         gl_Position = uVP * vec4(p, 1);
     })GLSL";
-static const char* SHA_FS = R"GLSL(
+inline const char* const SHA_FS = R"GLSL(
     in vec2 vUV;
     flat in int vM;
     flat in float vA;
@@ -728,7 +918,7 @@ static const char* SHA_FS = R"GLSL(
         if (vM == 37 && vA > 100. && abs(fract(vUV.x / .115) - .5) > .12 && vUV.y < .93) discard;
         if (vM == 45) discard;
     })GLSL";
-static const char* SHI_FS = R"GLSL(
+inline const char* const SHI_FS = R"GLSL(
     in vec3 vP;
     in vec3 vT;
     flat in vec3 vR;
@@ -739,46 +929,8 @@ static const char* SHI_FS = R"GLSL(
     void main() {
         if (texture(uImpA, vT).a < .4) discard;
     })GLSL";
-
-// ---------------------------------------------------------------- sky, wires, lamp glow, street names, interface
-static const char* SKY_VS = R"GLSL(
-    out vec2 vQ;
-    void main() {
-        vQ = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2. - 1.;
-        gl_Position = vec4(vQ, 1., 1.);
-    })GLSL";
-static const char* SKY_FS = R"GLSL(
-    in vec2 vQ;
-    uniform mat4 uInv;
-    layout(location = 0) out vec4 oC;
-    void main() {
-        vec4 a = uInv * vec4(vQ, 1, 1), e = uInv * vec4(vQ, -1, 1);
-        vec3 d = normalize(a.xyz / a.w - e.xyz / e.w);
-        vec3 c = sky(d);
-        float s = dot(d, uSun);
-        if (d.y > .0 && uCloud > 0.) {
-            vec2 p = d.xz / (d.y + .16);
-            vec2 w = vec2(uTime * .0011, uTime * .0004);
-            float n = texture(uNoise, p * .07 + w).r * .62 + texture(uNoise, p * .19 + w * 1.7 + .3).g * .26 +
-                      texture(uNoise, p * .55 + w * 2.6).r * .12;
-            vec2 ls = normalize(uSun.xz + 1e-4) * .028;
-            float n2 = texture(uNoise, (p * .07 + w) + ls).r * .62 +
-                       texture(uNoise, (p * .19 + w * 1.7 + .3) + ls * 2.).g * .26 +
-                       texture(uNoise, p * .55 + w * 2.6).r * .12;
-            float k = ss(.62 - .2 * uCloud, .8 - .16 * uCloud, n) * ss(.02, .2, d.y);
-            float lit = sat(.62 + (n - n2) * 4.5);
-            vec3 cc = uAmbSky * 1.05 + uSunCol * (.09 + .2 * lit) * (1. + .9 * pow(max(s, 0.), 6.));
-            c = mix(c, cc, k * .86);
-            c += uSunCol * ss(.999972, .999988, s) * 40. * (1. - k);
-        } else c += uSunCol * ss(.999972, .999988, s) * 40. * step(0., d.y);
-        if (uNight > .2 && d.y > .02) {
-            vec2 u = vec2(atan(d.x, d.z) * 190., d.y * 230.), q = floor(u);
-            float dot0 = ss(.3, .04, length(fract(u) - .5));  // small and round
-            c += vec3(.9, .95, 1.) * step(.9945, h21(q)) * dot0 * (.04 + .4 * h21(q + 3.)) * uNight * ss(.02, .3, d.y);
-        }
-        oC = vec4(tone(c * uExposure) + (h21(gl_FragCoord.xy) - .5) / 255., 1);
-    })GLSL";
-static const char* WIRE_VS = R"GLSL(
+// ---------------------------------------------------------------- wires, lamp glow, street names, interface
+inline const char* const WIRE_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
     uniform mat4 uVP;
     out vec3 vP;
@@ -786,15 +938,16 @@ static const char* WIRE_VS = R"GLSL(
         vP = aP;
         gl_Position = uVP * vec4(aP, 1);
     })GLSL";
-static const char* WIRE_FS = R"GLSL(
+inline const char* const WIRE_FS = R"GLSL(
     in vec3 vP;
+    uniform vec3 uEyeV, uTint;
     uniform float uPix;
     layout(location = 0) out vec4 oC;
     void main() {
-        float d = distance(vP, uEye), w = .022 / (d * uPix);
-        oC = vec4(finish(vec3(.03) * uAmbSky + vec3(.004), vP), clamp(w, .08, 1.) * ss(900., 500., d));
+        float d = distance(vP, uEyeV), w = .022 / (d * uPix);
+        oC = vec4(uTint, clamp(w, .08, 1.) * clamp((900. - d) / 400., 0., 1.));
     })GLSL";
-static const char* GLOW_VS = R"GLSL(
+inline const char* const GLOW_VS = R"GLSL(
     layout(location = 5) in vec4 iA;
     layout(location = 6) in vec4 iB;
     uniform mat4 uVP;
@@ -812,16 +965,16 @@ static const char* GLOW_VS = R"GLSL(
         vQ = q;
         gl_Position = uVP * vec4(vP, 1);
     })GLSL";
-static const char* GLOW_FS = R"GLSL(
+inline const char* const GLOW_FS = R"GLSL(
     in vec2 vQ;
     in vec3 vP;
+    uniform float uNight;
     layout(location = 0) out vec4 oC;
     void main() {
-        float r = length(vQ);
-        float a = pow(max(0., 1. - r), 2.6) * .55 + pow(max(0., 1. - r * 3.2), 1.5) * .9;
-        oC = vec4(vec3(1., .72, .42) * a * uNight * exp(-distance(vP, uEye) * uFog), 1.);
+        float r = length(vQ), a = pow(max(0., 1. - r), 2.6) * .4 + pow(max(0., 1. - r * 3.2), 1.5) * .9;
+        oC = vec4(vec3(1., .68, .36) * a * uNight * .22, 1.);
     })GLSL";
-static const char* GTXT_VS = R"GLSL(
+inline const char* const GTXT_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
     layout(location = 1) in vec2 aT;
     uniform mat4 uVP;
@@ -832,21 +985,38 @@ static const char* GTXT_VS = R"GLSL(
         vP = aP;
         gl_Position = uVP * vec4(aP, 1);
     })GLSL";
-static const char* GTXT_FS = R"GLSL(
+inline const char* const GTXT_FS = R"GLSL(
     in vec2 vT;
     in vec3 vP;
     uniform sampler2D uFont;
-    uniform float uFade;
+    uniform float uFade, uWhite;  // uWhite: light that ends up white on the screen
+    uniform vec3 uEyeV;
+    float ss(float a, float b, float x) {
+        float t = clamp((x - a) / (b - a), 0., 1.);
+        return t * t * (3. - 2. * t);
+    }
     layout(location = 0) out vec4 oC;
     void main() {
         float d = texture(uFont, vT).r, w = max(fwidth(d) * .75, .004);
         float a = ss(.5 - w, .5 + w, d), o = ss(.5 - .24 - w, .5 - .24 + w, d);
-        float r = distance(vP, uEye);
+        float r = distance(vP, uEyeV);
         float k = uFade * ss(1500., 900., r);
         if (o * k < .02) discard;
-        oC = vec4(mix(vec3(.08, .1, .11), vec3(1), a), max(a, o * .72) * k);
+        oC = vec4(mix(vec3(.02, .028, .032), vec3(1), a) * uWhite, max(a, o * .72) * k);
     })GLSL";
-static const char* UI_VS = R"GLSL(
+inline const char* const SIGN_FS = R"GLSL(
+    in vec2 vT;
+    in vec3 vP;
+    uniform sampler2D uFont;
+    uniform vec3 uEyeV, uTint;
+    layout(location = 0) out vec4 oC;
+    void main() {
+        float d = texture(uFont, vT).r, w = max(fwidth(d) * .75, .004), r = distance(vP, uEyeV);
+        float a = clamp((d - .5) / (2. * w) + .5, 0., 1.) * clamp((260. - r) / 60., 0., 1.);
+        if (a < .01) discard;
+        oC = vec4(uTint, a);
+    })GLSL";
+inline const char* const UI_VS = R"GLSL(
     layout(location = 0) in vec2 aP;
     layout(location = 1) in vec2 aT;
     layout(location = 2) in vec4 aC;
@@ -861,7 +1031,7 @@ static const char* UI_VS = R"GLSL(
         vK = aK;
         gl_Position = vec4(aP.x / uRes.x * 2. - 1., 1. - aP.y / uRes.y * 2., 0, 1);
     })GLSL";
-static const char* UI_FS = R"GLSL(
+inline const char* const UI_FS = R"GLSL(
     float ss(float a, float b, float x) {
         float t = clamp((x - a) / (b - a), 0., 1.);
         return t * t * (3. - 2. * t);
@@ -904,6 +1074,5 @@ static const char* UI_FS = R"GLSL(
             oC = vec4(vC.rgb, vC.a * clamp(vK.y - r + .5, 0., 1.) * clamp(r - vK.z + .5, 0., 1.));
         }
     })GLSL";
-
 }  // namespace glsl
 }  // namespace vv

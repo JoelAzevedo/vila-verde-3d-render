@@ -1,6 +1,9 @@
 #pragma once
 #include "models.h"
+#include "post.h"
+#include "sky.h"
 #include "sun.h"
+#include "surround.h"
 #include "text.h"
 
 namespace vv {
@@ -13,50 +16,57 @@ struct Camera {
 struct Env {
     int month = 6, day = 13;
     float hours = 10.6f;
-    float clouds = .55f;
+    float clouds = .42f;
     bool streetNames = true, source = false;
 };
 struct Quality {
     int shadow = 2048, tex = 1024, impostor = 256;
-    float detail = 230;
-    float treeNear = 62, treeMid = 210;
-    bool msaa = true;
-    int grass = 220;
+    float detail = 230;                                  // metres within which buildings are drawn with real windows
+    float treeClose = 20, treeNear = 62, treeMid = 200;  // where simpler models of a tree take over
+    bool grass = true, soft = true, relief = true, probe = true;
+    int skyW = 3072, skyH = 640, skySteps = 64, seen = 1024;
+    PostSettings post;
+    int level = 1;  // 0 modest hardware, 1 usual, 2 fast graphics cards
+    static Quality ultra() {
+        Quality q;
+        q.level = 2;
+        q.shadow = 3072;
+        q.impostor = 384;
+        q.detail = 340;
+        q.treeClose = 48;
+        q.treeNear = 150;
+        q.treeMid = 380;
+        q.skyW = 4096;
+        q.skyH = 832;
+        q.skySteps = 80;
+        q.post.aoSlices = 3;
+        q.post.aoSteps = 6;
+        q.post.beams = 20;
+        q.post.touch = 14;
+        return q;
+    }
+    static Quality of(int level) { return level < 1 ? light() : level > 1 ? ultra() : Quality(); }
     static Quality light() {
         Quality q;
+        q.level = 0;
         q.shadow = 1024;
         q.tex = 512;
         q.impostor = 128;
         q.detail = 140;
-        q.treeNear = 32;
-        q.treeMid = 120;
-        q.grass = 0;
+        q.treeClose = 0;
+        q.treeNear = 28;
+        q.treeMid = 110;
+        q.grass = q.soft = q.relief = q.probe = false;
+        q.skyW = 1280;
+        q.skyH = 256;
+        q.skySteps = 36;
+        q.seen = 512;
+        q.post.aoSlices = 1;
+        q.post.aoSteps = 4;
+        q.post.beams = 0;
+        q.post.touch = 0;
         return q;
     }
-};
-
-class Program {
-public:
-    GLuint id = 0;
-    void start(const char* vs, const char* fs, const std::string& defs, bool common);  // compiles in the background
-    bool done() const;                                                                 // finish() will not have to wait
-    bool finish(std::string& err);
-    void use() const { glUseProgram(id); }
-    GLint loc(const char* n) const;
-    void set(const char* n, int v) const { glUniform1i(loc(n), v); }
-    void set(const char* n, float v) const { glUniform1f(loc(n), v); }
-    void set(const char* n, vec2 v) const { glUniform2f(loc(n), v.x, v.y); }
-    void set(const char* n, vec3 v) const { glUniform3f(loc(n), v.x, v.y, v.z); }
-    void set(const char* n, const mat4& m) const { glUniformMatrix4fv(loc(n), 1, GL_FALSE, m.m); }
-
-private:
-    GLuint part[2] = {0, 0};
-    mutable std::unordered_map<std::string, GLint> cache;
-};
-struct GpuMesh {
-    GLuint vao = 0, vbo = 0, ibo = 0;
-    GLsizei count = 0;
-    uint64_t used = 0;
 };
 
 class Renderer {
@@ -72,30 +82,53 @@ public:
     int finishPrograms(std::string& err);  // 1 while some still compile, 0 when all are ready, -1 on an error
     bool textureStep();                    // makes one texture per call, true while there is more to do
     void upload(World& w);                 // moves the generated town to the GPU and frees the CPU copies
-    void draw(const World& w, const Camera& c, const Env& e, int W, int H, float time, bool finishDetail);
+    // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
+    void draw(const World& w, const Camera& c, const Env& e, int W, int H, float time, float dt, bool offline);
     void flushUi(int W, int H);
+    void restart() { post.forget(); }
     mat4 viewProj;
     SunInfo sun;
-    Light light;
 
 private:
-    Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pSky, pWire, pGlow, pGtxt, pUi, pBake, pGrass;
+    Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
+        pImpP;
+    std::vector<Program*> waiting;
     GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tNoise = 0, tAux = 0, tGround = 0, tClass = 0, tMini = 0, tImpA = 0,
-           tImpN = 0, tShadow = 0, tHgt = 0, fShadow = 0, vEmpty = 0;
-    int texStep = 0, progStart = 0, progDone = 0;
+           tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0, dCube = 0, vEmpty = 0, plainRead = 0;
+    int texStep = 0, progStart = 0;
     vec3 texAvg[TEX_LAYERS];
-    GpuMesh gTer, gSurf, gStat, gWater, gWire, gText, gUi;
+    GpuMesh gTer, gSurf, gStat, gWater, gWire, gText, gSign, gUi;
+    GLsizei boards = 0;  // corners of gSign that belong to names on boards, which come first
     GLuint bInst = 0;
     struct Prop {
-        GpuMesh lod[2];
+        GpuMesh lod[3];
         vec2 box;
+        float tall = 0, wide = 0;
     };
     Prop props[I_COUNT];
     std::unordered_map<int, GpuMesh> detail;
-    uint64_t frame = 0;
-    mat4 shM[3];
-    vec3 shSplit, shTexel;
-    void common(const Program& p, const Camera& c, const Env& e, float time) const;
+    uint64_t frame = 0, detailStamp = 1;
+
+    Post post;
+    Sky sky;
+    Surround around;
+    Sunlight light;
+    float night = 0;
+    // Shadows in four squares around the camera, each about four times as wide as the one before. They are kept and
+    // only drawn again when the camera has moved a part of their width, or the sun has moved.
+    struct Square {
+        float radius = 0;
+        vec3 centre, sun;
+        uint64_t stamp = 0;
+    };
+    Square squares[4];
+    mat4 shM[4];
+    float shTexel[4] = {1, 1, 1, 1};
+    // Mirror picture of the surroundings, one side of a cube per frame.
+    int cubeSide = 0, cubeDone = 0;
+    vec3 cubeEye, cubeSun;
+
+    void common(const Program& p, const mat4& vp, vec3 eye, const Env& e, float time, float number) const;
     void bindTextures() const;
     void bakeImpostors();
     struct Planes {
@@ -105,8 +138,11 @@ private:
     static Planes planesOf(const mat4& m);
     void instances(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, bool shadow, float maxDist);
     void impostors(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, float from);
-    void shadows(const World& w, const Camera& c, float aspect, float ground);
+    void shadows(const World& w, const Camera& c, float ground, bool all);
+    void mirror(const World& w, const Camera& c, const Env& e, float time, bool all);
     void updateDetail(const World& w, vec3 eye, float ground, bool all);
+    void solid(const World& w, const Camera& c, const Env& e, const View& v, float time, float height, float number);
+    void veils(const World& w, const Camera& c, const Env& e, const View& v, int H, float time, float height);
 };
 
 }  // namespace vv

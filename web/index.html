@@ -56,10 +56,13 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,cv=$('canvas'),K={F:70,L:76,V:86,R:82};
-const touch=matchMedia('(pointer:coarse)').matches,low=touch||(navigator.hardwareConcurrency||8)<=4;
+const touch=matchMedia('(pointer:coarse)').matches;
 let up=false;                                 // true once the program can be called
 const fail=t=>{$('note').textContent=t;root.classList.remove('run','on')};
-const gl=document.createElement('canvas').getContext('webgl2');
+const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'});
+// 0 for phones and small machines, 2 for graphics cards made for games
+const level=(()=>{if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
+  return/RTX|RX\s?[5-9]\d{3}|GTX 1[06][6-9]0|Arc.*[AB]\d{3}|Apple M\d+ (Pro|Max|Ultra)/i.test(n)?2:/SwiftShader|llvmpipe|Basic Render/i.test(n)?0:1})(),low=level<1;
 let sharp=1;                                  // lowered when the device cannot keep up
 const size=()=>{const d=Math.min(devicePixelRatio||1,low?1.5:2)*sharp;return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
@@ -68,7 +71,7 @@ var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
     if(touch){root.classList.add('touch');Module._vv_touch(1)}
     requestAnimationFrame(()=>setTimeout(()=>{        // the message is on screen before the program takes over
       up=true;
-      try{Module._vv_start(low?1:0,...size())}catch(e){if(e!=='unwind')return fail('The 3D view could not start: '+e)}
+      try{Module._vv_start(level,...size())}catch(e){if(e!=='unwind')return fail('The 3D view could not start: '+e)}
       requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add('run')));
     },20));
   }};
@@ -79,7 +82,7 @@ addEventListener('resize',()=>{if(up)Module._vv_resize(...size())});
 let frames=0,since=0,slow=0;
 document.addEventListener('visibilitychange',()=>{frames=since=0});
 requestAnimationFrame(function watch(t){
-  if(up&&root.classList.contains('on')){since=since||t;frames++;if(t-since>3000){slow=frames/(t-since)*1000<20?slow+1:0;if(slow>1&&sharp>.5){slow=0;sharp=Math.max(.5,sharp*.75);Module._vv_resize(...size())}frames=0;since=t}}
+  if(up&&root.classList.contains('on')){since=since||t;frames++;if(t-since>3000){slow=frames/(t-since)*1000<(low?22:36)?slow+1:0;if(slow>1&&sharp>.45){slow=0;sharp=Math.max(.45,sharp*.82);Module._vv_resize(...size())}frames=0;since=t}}
   requestAnimationFrame(watch)});
 cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.'));
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys

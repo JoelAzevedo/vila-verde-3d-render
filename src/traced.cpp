@@ -119,6 +119,30 @@ void World::drawnBuildings() {
             b.wall = colourOf(f.get("wall_colour"));
             b.wallSet = true;
         }
+        if (const std::string& front = f.get("front"); !front.empty()) {  // seen from the street
+            static const std::map<std::string, Skin> SKIN = {{"plaster", Skin::Plaster},   {"granite", Skin::Granite},
+                                                             {"azulejo", Skin::Azulejo},   {"gtile", Skin::Tiles},
+                                                             {"brick", Skin::Brick},       {"bands", Skin::Bands},
+                                                             {"mosaic", Skin::Mosaic},     {"panels", Skin::Panels},
+                                                             {"concrete", Skin::Concrete}, {"metal", Skin::Metal}};
+            static const std::map<std::string, Balcony> BALCONY = {{"iron", Balcony::Iron},
+                                                                   {"slab", Balcony::Slab},
+                                                                   {"box", Balcony::Box},
+                                                                   {"round", Balcony::Round},
+                                                                   {"glass", Balcony::Glass}};
+            auto skin = [&](const std::string& n) {
+                auto i = SKIN.find(n);
+                return i == SKIN.end() ? Skin::Plaster : i->second;
+            };
+            b.frontSet = true;
+            b.skin = skin(front);
+            if (auto i = BALCONY.find(f.get("balcony")); i != BALCONY.end()) b.balcony = i->second;
+            b.accent = f.get("accent").empty() ? mix(b.wall, Color(240, 239, 235), .5f) : colourOf(f.get("accent"));
+            b.groundSkin = f.get("ground").empty() ? b.skin : skin(f.get("ground"));
+            b.ground = f.get("ground_colour").empty() ? b.wall : colourOf(f.get("ground_colour"));
+            if (f.is("trim", "granite")) b.flags |= BF_QUOINS | BF_OLD;
+            if (b.skin == Skin::Granite) b.flags |= BF_STONE | BF_OLD;
+        }
         const int units = use == "terrace" ? std::max(1, int(f.num("units", 1))) : 1;
         if (units > 1 && d.r.size() == 4) {  // a row of equal houses, each with a roof of its own shade
             Ring q = d.r;
@@ -142,6 +166,9 @@ void World::drawnBuildings() {
         const float A = areaOf(b.fp);
         bool twice = false;  // seen in two neighbouring views
         for (auto& t : taken) twice |= std::fabs(Clipper2Lib::Area(intersect(t, {toPath(b.fp)}))) > A * .45e6;
+        for (auto& o : buildings)  // the church, the library and the like have models of their own
+            if (o.landmark && length(o.c - centroid(b.fp)) < o.rad + 20)
+                twice |= std::fabs(Clipper2Lib::Area(intersect({toPath(o.fp)}, {toPath(b.fp)}))) > A * .3e6;
         if (twice || A < 5) continue;
         taken.push_back({toPath(b.fp)});
         add.push_back(b);

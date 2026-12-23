@@ -1,0 +1,161 @@
+#include "surround.h"
+
+#include "shaders_sky.h"
+
+namespace vv {
+
+void Surround::start() {
+    pSeen.start(glsl::FULL_VS, glsl::SEEN_FS);
+    pBounce.start(glsl::FULL_VS, glsl::BOUNCE_FS);
+}
+
+void Surround::build(const World& w, const float* tall, const float* wide, int size) {
+    n = size;
+    constexpr int T = 2048, G = 1024;
+    std::vector<float> h(size_t(T) * T * 2), g(size_t(G) * G);
+    auto at = [](int i, float cell) { return (i + .5f) * cell - 2048; };
+    for (int j = 0; j < G; j++)
+        for (int i = 0; i < G; i++) g[size_t(j) * G + size_t(i)] = w.ter.at({at(i, 4), at(j, 4)});
+    for (int j = 0; j < T; j++)
+        for (int i = 0; i < T; i++) {
+            float* p = &h[(size_t(j) * T + size_t(i)) * 2];
+            p[0] = p[1] = w.ter.at({at(i, 2), at(j, 2)});
+        }
+    Raster<float> roof(T, 2.f, 0);
+    for (auto& b : w.buildings) {
+        const float z = b.eave() + (b.roof == RK::Flat ? .6f : std::min(2.f, b.rad * .22f));
+        if (b.kind == BK::Canopy || b.kind == BK::Ruin) continue;
+        Poly p;
+        p.outer = b.fp;
+        roof.fill(p, [&](float& c, int, int) { c = std::max(c, z); });
+    }
+    for (size_t k = 0; k < roof.d.size(); k++)
+        if (roof.d[k] > 0) h[k * 2] = h[k * 2 + 1] = std::max(h[k * 2], roof.d[k]);
+    for (int t = 0; t < I_TREES; t++)
+        for (auto& c : w.chunks) {
+            const Range& r = c.inst[size_t(t)];
+            for (uint32_t k = r.first; k < r.first + r.count; k++) {
+                const Inst& q = w.inst[k];
+                const float R = wide[t] * q.s * .85f, z = q.p.y + tall[t] * q.s * .92f;
+                const vec2 m = toMap(q.p);
+                const int i0 = int((m.x - R + 2048) / 2), i1 = int((m.x + R + 2048) / 2),
+                          j0 = int((m.y - R + 2048) / 2), j1 = int((m.y + R + 2048) / 2);
+                for (int j = std::max(0, j0); j <= std::min(T - 1, j1); j++)
+                    for (int i = std::max(0, i0); i <= std::min(T - 1, i1); i++) {
+                        const vec2 d = vec2(at(i, 2), at(j, 2)) - m;
+                        const float e = dot(d, d) / (R * R + 1);
+                        if (e < 1) {
+                            float& o = h[(size_t(j) * T + size_t(i)) * 2 + 1];
+                            o = std::max(o, z - e * tall[t] * q.s * .3f);
+                        }
+                    }
+            }
+        }
+    // colour of the ground, a square root of it for the eight bits
+    std::vector<uint8_t> c(size_t(G) * G * 4);
+    auto linear = [](uint8_t v) { return std::pow(v / 255.f, 2.2f); };
+    for (int j = 0; j < G; j++)
+        for (int i = 0; i < G; i++) {
+            vec3 s(0, 0, 0);
+            float open = 0;
+            for (int b = 0; b < 2; b++)
+                for (int a = 0; a < 2; a++) {
+                    const vec2 m(at(i * 2 + a, 2), at(j * 2 + b, 2));
+                    const uint8_t o = w.occ.get(m);
+                    if (o & OC_BUILD) continue;
+                    vec3 k;
+                    if (o & OC_ROAD) k = {.17f, .165f, .155f};
+                    else if (o & (OC_WALK | OC_PATH)) k = {.33f, .31f, .28f};
+                    else if (o & OC_AREA) k = {.27f, .26f, .23f};
+                    else {
+                        const uint8_t* q = &w.groundRGBA[(size_t(j * 2 + b) * World::GROUND_N + size_t(i * 2 + a)) * 4];
+                        k = {linear(q[0]), linear(q[1]), linear(q[2])};
+                    }
+                    s += k;
+                    open += 1;
+                }
+            uint8_t* p = &c[(size_t(j) * G + size_t(i)) * 4];
+            const float f = open > 0 ? 1 / open : 0;
+            p[0] = uint8_t(std::sqrt(clampv(s.x * f, 0.f, 1.f)) * 255);
+            p[1] = uint8_t(std::sqrt(clampv(s.y * f, 0.f, 1.f)) * 255);
+            p[2] = uint8_t(std::sqrt(clampv(s.z * f, 0.f, 1.f)) * 255);
+            p[3] = uint8_t(open / 4 * 255);
+        }
+
+    GLint old, vp[4];
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &old);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glActiveTexture(GL_TEXTURE0);
+    top = tex2D({GL_RG16F, GL_RG, GL_FLOAT}, T, T, h.data());
+    ground = tex2D({GL_R16F, GL_RED, GL_FLOAT}, G, G, g.data());
+    albedo = tex2D(RGBA8, G, G, c.data());
+    seen = texLayers(GL_TEXTURE_3D, RGBA8, n, n, 8);
+    TexSpec m = HDR;
+    m.mips = true;
+    bounce = tex2D(m, G / 2, G / 2);
+    fBounce = frameFor(bounce);
+    glGenVertexArrays(1, &vEmpty);
+    glBindVertexArray(vEmpty);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    GLuint f;
+    glGenFramebuffers(1, &f);
+    glBindFramebuffer(GL_FRAMEBUFFER, f);
+    pSeen.use();
+    bindTex(1, GL_TEXTURE_2D, top);
+    bindTex(2, GL_TEXTURE_2D, ground);
+    bindTex(0, GL_TEXTURE_3D, 0);
+    pSeen.set("uTop", 1);
+    pSeen.set("uGndH", 2);
+    const GLenum bufs[4] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3};
+    for (int half = 0; half < 2; half++) {
+        float z[4];
+        for (int k = 0; k < 4; k++) {
+            z[k] = .5f + 33.5f * std::pow((half * 4 + k) / 7.f, 1.9f);
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, bufs[k], seen, 0, half * 4 + k);
+        }
+        glDrawBuffers(4, bufs);
+        glViewport(0, 0, n, n);
+        pSeen.set("uStorey", vec4{z[0], z[1], z[2], z[3]});
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, GLuint(old));
+    glDeleteFramebuffers(1, &f);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+    glBindVertexArray(0);
+    last = {0, 0, 0};
+}
+
+void Surround::light(vec3 sun, vec3 sunCol, vec3 skyE) {
+    if (!seen || dot(sun, last) > .99999f) return;
+    last = sun;
+    GLint old, vp[4];
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &old);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glBindVertexArray(vEmpty);
+    glBindFramebuffer(GL_FRAMEBUFFER, fBounce);
+    glViewport(0, 0, 512, 512);
+    pBounce.use();
+    bindTex(1, GL_TEXTURE_2D, top);
+    bindTex(2, GL_TEXTURE_2D, ground);
+    bindTex(3, GL_TEXTURE_2D, albedo);
+    bindTex(4, GL_TEXTURE_3D, seen);
+    pBounce.set("uTop", 1);
+    pBounce.set("uGndH", 2);
+    pBounce.set("uAlbedo", 3);
+    pBounce.set("uVis", 4);
+    pBounce.set("uSun", sun);
+    pBounce.set("uSunCol", sunCol);
+    pBounce.set("uSkyE", skyE);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    bindTex(0, GL_TEXTURE_2D, bounce);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindFramebuffer(GL_FRAMEBUFFER, GLuint(old));
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+    glEnable(GL_DEPTH_TEST);
+    glBindVertexArray(0);
+}
+
+}  // namespace vv

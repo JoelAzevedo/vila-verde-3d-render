@@ -928,6 +928,7 @@ std::vector<World::Step> World::steps() {
         {"Naming places",
          [this] {
              labelsPass();
+             shopSigns();
              minimap();
          }},
         {"Packing geometry", [this] { pack(); }},

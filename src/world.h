@@ -122,6 +122,9 @@ enum : uint16_t {
     BF_SHEET = 2048,  // roof of metal sheets
     BF_GLASS = 4096   // glazed fronts
 };
+// What a wall is faced with, and the kinds of balcony.
+enum class Skin : uint8_t { Plaster, Granite, Azulejo, Tiles, Brick, Bands, Mosaic, Panels, Concrete, Metal };
+enum class Balcony : uint8_t { None, Iron, Slab, Box, Round, Glass };
 struct Building {
     Ring fp;
     BK kind = BK::House;
@@ -140,7 +143,11 @@ struct Building {
     int chunk = 0;
     int landmark = 0;
     bool traced = false, wallSet = false, roofSet = false;  // from traced.geojson; colours that must stay
-    std::vector<std::pair<Ring, Color>> boxes;              // rooms and plant on top of the roof
+    Skin skin = Skin::Plaster, groundSkin = Skin::Plaster;
+    Balcony balcony = Balcony::None;
+    Color ground, accent;                       // walls of the ground floor; bands, panels and balcony fronts
+    bool frontSet = false;                      // skin, balconies and accent come from the traced file
+    std::vector<std::pair<Ring, Color>> boxes;  // rooms and plant on top of the roof
     float eave() const { return base + levels * levelH; }
 };
 struct Lot {
@@ -167,6 +174,12 @@ struct Label {
     int kind = 0;
     float prio = 0;
 };  // 0 landmark, 1 place, 2 business, 3 water
+struct Sign {  // name of a shop on its front
+    std::string text;
+    vec3 p, along;  // middle of the board; reading direction
+    float width = 3, height = .5f;
+    bool board = true;  // on a coloured board, else on the bare wall
+};
 struct StreetLabel {
     std::string text;
     vec2 p, dir;
@@ -182,6 +195,9 @@ enum IT : int {
     I_OLIVE,
     I_CYPRESS,
     I_PALM,
+    I_LIME,    // limes, maples: dense, egg-shaped
+    I_ORANGE,  // small round street trees
+    I_GINKGO,
     I_SHRUB,
     I_TREES,
     I_VINE = I_TREES,
@@ -190,6 +206,8 @@ enum IT : int {
     I_POLE,
     I_TOWER,
     I_CAR,
+    I_SALOON,
+    I_SUV,
     I_VAN,
     I_BENCH,
     I_BINS,
@@ -199,6 +217,7 @@ enum IT : int {
     I_TOMB,
     I_COUNT
 };
+inline bool isCar(IT t) { return t >= I_CAR && t <= I_VAN; }
 struct Inst {
     vec3 p;
     float s = 1;
@@ -340,6 +359,7 @@ public:
     std::vector<Yard> yards;
     std::vector<Label> labels;
     std::vector<StreetLabel> streetLabels;
+    std::vector<Sign> signs;
     Poly town;
     Ring plaza, square;
     std::vector<Chunk> chunks;
@@ -399,6 +419,7 @@ private:
     void sports();
     void cemeteries();
     void labelsPass();
+    void shopSigns();
     void minimap();
     void buildFar();
     void pack();
@@ -408,6 +429,7 @@ private:
 void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail);
 bool garagePosition(const Building& b, vec2& p,
                     vec2& out);  // middle of the garage door (or front door) and the outward direction
+bool signPlace(const World& w, const Building& b, vec2 near, Sign& s);  // where a shop close to a point has its name
 void meshLandmark(const World& w, const Building& b, Mesh& m);
 void meshLot(const World& w, const Lot& l, Mesh& m, bool detail);
 void hipRoof(Mesh& m, const Ring& fp, float overhang, float zEave, float pitch, float maxRise, Color tile,

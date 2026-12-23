@@ -88,6 +88,8 @@ void World::parseRoads() {
                      : r.cls == RC::Foot || r.cls == RC::Path              ? Surf::Paver
                      : r.cls == RC::Living                                 ? Surf::Sett
                                                                            : Surf::Asphalt;
+        for (int64_t id : {136141858, 1532331466, 135475072})  // untagged, seen in street pictures
+            if (w.id == id) r.surf = Surf::Sett;
         bool noWalk = t.is("sidewalk", "no") || t.is("sidewalk", "none") || t.is("sidewalk:both", "no"),
              tagged = t.is("sidewalk", "both") || t.is("sidewalk", "right") || t.is("sidewalk", "left") ||
                       t.is("sidewalk:both", "yes") || t.is("sidewalk:right", "yes") || t.is("sidewalk:left", "yes");
@@ -462,7 +464,7 @@ void World::surfaces() {
     cut(slabs);
     cut(pIsland);
     drapeAll(asphalt, cSurf, M_ASPHALT, Color(255, 255, 255));
-    drapeAll(sett, cSurf, M_SETT, Color(236, 232, 226));
+    drapeAll(sett, cSurf, M_SETT, Color(212, 210, 206));
     drapeAll(pPark, cSurf, M_ASPHALT, Color(238, 238, 242));
     drapeAll(stony, cSurf, M_SETT, Color(230, 214, 206));
     drapeAll(sandy, cSurf, M_GRAVEL, Color(240, 224, 200));
@@ -470,15 +472,19 @@ void World::surfaces() {
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
     drapeAll(foot, cSurf, M_PAVER, Color(232, 228, 220), .02f);
     drapeAll(trail, cSurf, M_GRAVEL, Color(214, 196, 166));
-    drapeAll(cycle, cSurf, M_ASPHALT, Color(255, 150, 118), .01f);
+    drapeAll(cycle, cSurf, M_ASPHALT, Color(206, 208, 214), .01f);
     const float KERB = .13f;
     const Color kerb(205, 202, 196);
     perChunk(walk, [&](int k, const Polys& v) {
         vec2 c(CH0 + (k % NCH + .5f) * CH, CH0 + (k / NCH + .5f) * CH);
         bool centre = length(c) < 330;
-        for (auto& q : v)
-            ter.drape(q, cSurf[size_t(k)], centre ? M_CALCADA : M_PAVER,
-                      centre ? Color(236, 232, 224) : Color(222, 219, 212), KERB);
+        for (auto& q : v) {
+            Mesh& m = cSurf[size_t(k)];
+            const size_t from = m.v.size();
+            ter.drape(q, m, centre ? M_SETT : M_PAVER, centre ? Color(252, 246, 234) : Color(222, 219, 212), KERB);
+            if (centre)  // smaller stones than on the carriageway
+                for (size_t i = from; i < m.v.size(); i++) m.v[i].u *= 1.45f, m.v[i].v *= 1.45f;
+        }
     });
     drapeAll(pIsland, cSurf, M_GRASS, Color(142, 160, 104), .22f);
     auto edges = [&](const Paths& p, float h, Color c) {
@@ -597,6 +603,30 @@ void World::markings() {
                     float o = r.hw - .28f;
                     paint({a + na * (o - .06f), b + nb * (o - .06f), b + nb * (o + .06f), a + na * (o + .06f)});
                 }
+    }
+    // cycle paths: white along both edges, a broken line in the middle
+    {
+        Paths lines;
+        for (auto& r : roads) {
+            if (r.cls != RC::Cycle || r.bridge) continue;
+            for (float s = 0; s < r.len; s += 2) {
+                vec2 d0, d1;
+                const vec2 a = roadPoint(r, s, &d0), b = roadPoint(r, std::min(r.len, s + 2.03f), &d1);
+                if (length(a) > 1990) continue;
+                for (float side : {-1.f, 0.f, 1.f}) {
+                    if (side == 0 && (r.hw < 1 || int(s / 2) % 3)) continue;
+                    const vec2 na = perpL(d0), nb = perpL(d1);
+                    const float o = side * (r.hw - .09f), t = .045f;
+                    Ring q = {a + na * (o - t), b + nb * (o - t), b + nb * (o + t), a + na * (o + t)};
+                    makeCCW(q);
+                    lines.push_back(toPath(q));
+                }
+            }
+        }
+        lines = intersect(unite(lines), pCycle);
+        perChunk(lines, [&](int k, const Polys& v) {
+            for (auto& q : v) ter.drape(q, cOver[size_t(k)], M_PLAIN, white, .012f);
+        });
     }
     // parking bays: rows of 2.5 x 5 m along the longer side of each car park
     for (auto& a : areas)
