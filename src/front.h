@@ -15,7 +15,8 @@
 // clang-format on
 //
 // A number after a letter is its width in metres; <1.3,2.9,.9> gives width, height and height above the floor.
-// ' makes the head round, ^ puts a stone cornice over an opening, ~ a stone panel under it.
+// ' makes the head round, ^ puts a stone cornice over an opening, ~ a stone panel under it, ! a tray of concrete over a
+// balcony.
 #pragma once
 #include "facade.h"
 
@@ -56,7 +57,7 @@ enum Eave { E_TILES, E_SLAB, E_STONE, E_PARAPET, E_WOOD };
 struct Cell {
     char k = '.';
     float w = 0, h = 0, z = 0;
-    bool arch = false, crown = false, apron = false;
+    bool arch = false, crown = false, apron = false, hood = false;
     float u0 = 0, u1 = 0;
 };
 struct Row {

@@ -13,6 +13,7 @@ Every material becomes two pictures, 1024 x 1024, that repeat without a seam:
 Leaves become a colour picture, a mask, and a picture of which way each leaf of the twig faces (red: to the right,
 green: up) and how much light comes through it (blue).
 """
+
 import os
 import sys
 
@@ -151,8 +152,7 @@ def step(a, b, x):
 
 def look_up(im, x, y):  # im at x, y (pixels), wrapping
     h, w = im.shape[:2]
-    return cv2.remap(im, (x % w).astype(np.float32), (y % h).astype(np.float32), cv2.INTER_LINEAR,
-                     borderMode=cv2.BORDER_WRAP)
+    return cv2.remap(im, (x % w).astype(np.float32), (y % h).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
 
 
 XY = None
@@ -397,8 +397,7 @@ def voronoi(cells, jitter):
     p[:, 0] += 0.5 * (np.arange(len(p)) // cells % 2)
     p = (p + rng.uniform(-jitter, jitter, p.shape)) % cells
     x, y = grid()
-    d, k = cKDTree(p, boxsize=cells).query(np.stack([x * cells, y * cells], -1).reshape(-1, 2) % cells, 2,
-                                           p=4, workers=2)
+    d, k = cKDTree(p, boxsize=cells).query(np.stack([x * cells, y * cells], -1).reshape(-1, 2) % cells, 2, p=4, workers=2)
     return (k[:, 0].reshape(N, N), (d[:, 1] - d[:, 0]).reshape(N, N).astype(np.float32), len(p))
 
 
@@ -523,8 +522,7 @@ def litter():  # forest floor
     k = step(0.5, 0.72, noise(6, 4))
     c = c / c.mean((0, 1)) * np.array([1.0, 1.0, 1.0], np.float32)
     g = g / g.mean((0, 1)) * np.array([0.72, 1.3, 0.8], np.float32)
-    return c * (1 - 0.7 * k[..., None]) + g * 0.7 * k[..., None], 0.7 * height_of("Ground042") + 0.3 * height_of(
-        "Ground003")
+    return c * (1 - 0.7 * k[..., None]) + g * 0.7 * k[..., None], 0.7 * height_of("Ground042") + 0.3 * height_of("Ground003")
 
 
 def furrows():  # ploughed soil, 4 furrows
@@ -577,8 +575,7 @@ class Sheet:
         self.wood = np.zeros((n, n), np.float32)
         self.n = n
 
-    def put(self, c, a, centre, size, angle, shade=1.0, stretch=1.0, wrap=False, z=0.0, anchor=(0.5, 0.5), face=None,
-            tilt=(0.0, 0.0)):
+    def put(self, c, a, centre, size, angle, shade=1.0, stretch=1.0, wrap=False, z=0.0, anchor=(0.5, 0.5), face=None, tilt=(0.0, 0.0)):
         """Lays a cut-out down: size is its height on the sheet, in pixels; angle 0 points up."""
         h, w = a.shape
         s = size / h
@@ -675,13 +672,11 @@ def leaf_heart(n=256):
     """Heart-shaped, finely toothed: lime trees."""
     v, u = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, n), indexing="ij")
     y = 1 - v
-    w = np.where(y > 0.3, 0.8 * np.clip(1 - np.clip((y - 0.3) / 0.7, 0, 1) ** 1.6, 0, 1) ** 0.85,
-                 0.8 * np.sqrt(np.clip(1 - ((0.3 - y) / 0.3) ** 2, 0, 1))) + 0.02 * np.abs(np.sin(y * 60))
+    w = np.where(y > 0.3, 0.8 * np.clip(1 - np.clip((y - 0.3) / 0.7, 0, 1) ** 1.6, 0, 1) ** 0.85, 0.8 * np.sqrt(np.clip(1 - ((0.3 - y) / 0.3) ** 2, 0, 1))) + 0.02 * np.abs(np.sin(y * 60))
     d = w - np.abs(u)
     a = step(-0.02, 0.05, d).astype(np.float32)
     rib = np.minimum(np.abs(u), np.abs(np.sin((y - np.abs(u) * 0.55) * 14)) * 0.5)
-    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib)).astype(np.float32), a, faces(
-        0.3 * np.abs(u) + 0.07 * np.minimum(rib, 0.3))
+    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib)).astype(np.float32), a, faces(0.3 * np.abs(u) + 0.07 * np.minimum(rib, 0.3))
 
 
 def leaf_fan(n=256):
@@ -700,10 +695,18 @@ def spray(kind):
     """One leafy branchlet. It grows out of the middle of the lower edge and fills the picture loosely."""
     n = OUT
     s = Sheet(n)
-    green = {"oak": (0.085, 0.13, 0.03), "plane": (0.125, 0.185, 0.045), "pine": (0.045, 0.07, 0.025),
-             "eucalypt": (0.12, 0.165, 0.085), "olive": (0.125, 0.15, 0.085), "cypress": (0.03, 0.05, 0.02),
-             "vine": (0.125, 0.19, 0.04), "shrub": (0.06, 0.11, 0.025), "lime": (0.095, 0.155, 0.032),
-             "ginkgo": (0.17, 0.235, 0.05)}
+    green = {
+        "oak": (0.085, 0.13, 0.03),
+        "plane": (0.125, 0.185, 0.045),
+        "pine": (0.045, 0.07, 0.025),
+        "eucalypt": (0.12, 0.165, 0.085),
+        "olive": (0.125, 0.15, 0.085),
+        "cypress": (0.03, 0.05, 0.02),
+        "vine": (0.125, 0.19, 0.04),
+        "shrub": (0.06, 0.11, 0.025),
+        "lime": (0.095, 0.155, 0.032),
+        "ginkgo": (0.17, 0.235, 0.05),
+    }
 
     if kind == "palm":
         g, a, face = one_leaf("lance")
@@ -714,20 +717,36 @@ def spray(kind):
                 l = 0.47 * np.sin(np.pi * min(1.0, 0.12 + t * 0.86))
                 o = ((0.03 + t * 0.92) * n, mid)
                 ang = np.pi / 2 - sd * (1.12 - 0.55 * t)
-                s.put(g[..., None] * np.array([0.075, 0.115, 0.03], np.float32) * rng.uniform(0.7, 1.25), a, o,
-                      max(l, 0.05) * n, ang, 1.0, 0.017 / max(l, 0.08), anchor=(0.5, 0.99), face=face * 1.4,
-                      tilt=(0.15 * (k % 3 - 1), 0.35 * sd))
+                s.put(
+                    g[..., None] * np.array([0.075, 0.115, 0.03], np.float32) * rng.uniform(0.7, 1.25),
+                    a,
+                    o,
+                    max(l, 0.05) * n,
+                    ang,
+                    1.0,
+                    0.017 / max(l, 0.08),
+                    anchor=(0.5, 0.99),
+                    face=face * 1.4,
+                    tilt=(0.15 * (k % 3 - 1), 0.35 * sd),
+                )
         cv2.line(s.c, (0, int(mid)), (int(0.97 * n), int(mid)), (0.22, 0.25, 0.08), 9)
         cv2.line(s.a, (0, int(mid)), (int(0.97 * n), int(mid)), 1.0, 9)
         return solid_edges(s)
 
     # the twigs: a bent stem with side shoots left and right in turn
     #            side shoots, their length, angle off the stem, leaves per shoot, leaf length, leaf width, droop
-    plan = {"oak": (8, 0.4, 1.0, 3, 0.21, 1.0, 0.0), "plane": (8, 0.44, 1.1, 4, 0.15, 1.0, 0.1),
-            "pine": (10, 0.36, 0.85, 2, 0.26, 1.0, 0.0), "eucalypt": (9, 0.46, 0.95, 7, 0.19, 0.34, 0.65),
-            "olive": (13, 0.44, 0.95, 12, 0.095, 0.3, 0.0), "cypress": (16, 0.36, 0.6, 3, 0.26, 0.7, 0.0),
-            "vine": (7, 0.4, 1.1, 3, 0.21, 1.0, 0.2), "shrub": (11, 0.44, 0.95, 3, 0.19, 1.0, 0.0),
-            "lime": (8, 0.5, 1.15, 5, 0.1, 0.95, 0.3), "ginkgo": (10, 0.44, 1.2, 6, 0.085, 1.0, 0.1)}[kind]
+    plan = {
+        "oak": (8, 0.4, 1.0, 3, 0.21, 1.0, 0.0),
+        "plane": (8, 0.44, 1.1, 4, 0.15, 1.0, 0.1),
+        "pine": (10, 0.36, 0.85, 2, 0.26, 1.0, 0.0),
+        "eucalypt": (9, 0.46, 0.95, 7, 0.19, 0.34, 0.65),
+        "olive": (13, 0.44, 0.95, 12, 0.095, 0.3, 0.0),
+        "cypress": (16, 0.36, 0.6, 3, 0.26, 0.7, 0.0),
+        "vine": (7, 0.4, 1.1, 3, 0.21, 1.0, 0.2),
+        "shrub": (11, 0.44, 0.95, 3, 0.19, 1.0, 0.0),
+        "lime": (8, 0.5, 1.15, 5, 0.1, 0.95, 0.3),
+        "ginkgo": (10, 0.44, 1.2, 6, 0.085, 1.0, 0.1),
+    }[kind]
     shoots, length, off, leaves, size, wide, droop = plan
     if kind in ("oak", "pine", "cypress", "shrub"):
         name = {"cypress": "pine", "shrub": "ash"}.get(kind, kind)
@@ -738,8 +757,14 @@ def spray(kind):
         cut = [(recolour(c, a, green[kind], 0.4), a, {"oak": (0.3, 0.97), "ash": (0.42, 0.98)}.get(name, (0.5, 0.98)), face)]
         cut.append((cut[0][0][:, ::-1], a[:, ::-1], (1 - cut[0][2][0], cut[0][2][1]), face[:, ::-1] * np.float32([-1, 1])))
     else:
-        g, a, face = {"plane": lambda: one_leaf("lobed"), "vine": lambda: one_leaf("lobed"), "lime": leaf_heart,
-                "ginkgo": leaf_fan, "eucalypt": lambda: one_leaf("sickle"), "olive": lambda: one_leaf("lance")}[kind]()
+        g, a, face = {
+            "plane": lambda: one_leaf("lobed"),
+            "vine": lambda: one_leaf("lobed"),
+            "lime": leaf_heart,
+            "ginkgo": leaf_fan,
+            "eucalypt": lambda: one_leaf("sickle"),
+            "olive": lambda: one_leaf("lance"),
+        }[kind]()
         cut = [(g[..., None] * np.array(green[kind], np.float32), a, (0.5, 0.98), face)]
     wood = np.array((0.11, 0.085, 0.05) if kind != "ginkgo" else (0.16, 0.14, 0.1), np.float32)
     down = np.pi  # angle 0 points up
@@ -759,8 +784,9 @@ def spray(kind):
         ang = ang + turn * droop * rng.uniform(0.6, 1.0)
         tone = shade * rng.choice([0.62, 0.8, 1.0, 1.0, 1.22, 1.42]) ** 0.55 * rng.uniform(0.92, 1.08)  # old and young ones
         hue = np.array([1.35, 1.1, 0.75], np.float32) if rng.random() < 0.08 else np.array([rng.uniform(0.92, 1.1), 1, 1], np.float32)
-        s.put(c * hue, a, (p[0] * n, p[1] * n), size * n * k * rng.uniform(0.75, 1.15), ang, tone,
-              wide * rng.uniform(0.6, 1.0), anchor=foot, face=face, tilt=np.clip(lean.normal(0, 0.36, 2), -0.8, 0.8))
+        s.put(
+            c * hue, a, (p[0] * n, p[1] * n), size * n * k * rng.uniform(0.75, 1.15), ang, tone, wide * rng.uniform(0.6, 1.0), anchor=foot, face=face, tilt=np.clip(lean.normal(0, 0.36, 2), -0.8, 0.8)
+        )
 
     stem_at = lambda t: (0.5 + 0.05 * np.sin(t * 3.1), 0.99 - 0.76 * t)
     for depth in (0, 1):  # shoots pointing away from the viewer first, darker
@@ -817,8 +843,7 @@ def foliage(times, seeds, rgb):
     c = recolour(c, a, rgb, 0.4)
     for k in range(seeds):
         z = k / seeds
-        s.put(c, a, rng.random(2) * OUT, OUT * times * rng.uniform(0.8, 1.2), rng.random() * 2 * np.pi,
-              0.3 + 0.8 * z * rng.uniform(0.85, 1.15), 1.0, True, z)
+        s.put(c, a, rng.random(2) * OUT, OUT * times * rng.uniform(0.8, 1.2), rng.random() * 2 * np.pi, 0.3 + 0.8 * z * rng.uniform(0.85, 1.15), 1.0, True, z)
     return s
 
 
@@ -841,8 +866,7 @@ def crop():  # rows of a leafy crop over soil
         row = rng.integers(0, 3)
         y = (row + 0.5) / 3 + rng.normal(0, 0.055)
         w, a = (q, m) if rng.random() < 0.6 else (e, f)
-        s.put(w, a, (rng.random() * OUT, (y % 1) * OUT), OUT * 0.15 * rng.uniform(0.7, 1.2),
-              rng.random() * 2 * np.pi, 0.45 + 0.65 * k / 520, 1.0, True, 0.5 + 0.5 * k / 520)
+        s.put(w, a, (rng.random() * OUT, (y % 1) * OUT), OUT * 0.15 * rng.uniform(0.7, 1.2), rng.random() * 2 * np.pi, 0.45 + 0.65 * k / 520, 1.0, True, 0.5 + 0.5 * k / 520)
     al = np.clip(s.a, 0, 1)[..., None]
     return fit(c * (1 - al) + s.c), fit(h * 0.35 * (1 - al[..., 0]) + s.h * al[..., 0])
 

@@ -194,6 +194,57 @@ void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const st
                   const std::function<float(vec2)>& z, float twigs) {
     hedge(m, g, a, b, half, h, plantOf(plant), z, twigs);
 }
+void clippedField(Mesh& m, Rng& g, const Ring& ring, float h, const std::string& plant,
+                  const std::function<float(vec2)>& z, float twigs) {
+    const Plant& t = plantOf(plant);
+    Ring r = ring;
+    makeCCW(r);
+    const float in = std::min(.08f, h * .22f), CELL = 1.6f;  // rounded shoulders; the top follows the ground
+    vec2 lo, hi;
+    bounds(r, lo, hi);
+    const Paths all = {toPath(r)}, top = inflate(all, -in);
+    for (float x = lo.x; x < hi.x; x += CELL)
+        for (float y = lo.y; y < hi.y; y += CELL)
+            for (auto& p : toPolys(clipRect(top, {x, y}, {x + CELL, y + CELL}))) {
+                Ring v;
+                std::vector<uint32_t> ix;
+                triangulate(p, v, ix);
+                const uint32_t f = uint32_t(m.v.size());
+                for (vec2 q : v) m.vert(toWorld(q, z(q) + h), {0, 1, 0}, M_HEDGE, q.x, q.y, t.box);
+                for (uint32_t i : ix) m.i.push_back(f + i);
+            }
+    float round_ = 0;
+    for (size_t i = 0; i < r.size(); i++) {
+        const vec2 a = r[i], b = r[(i + 1) % r.size()], d = normalize(b - a), n = perpR(d);
+        const float L = length(b - a);
+        if (L < .01f) continue;
+        const int K = std::max(1, int(std::ceil(L / 2)));
+        for (int k = 0; k < K; k++) {
+            const vec2 p = mix(a, b, float(k) / float(K)), q = mix(a, b, float(k + 1) / float(K)), o = n * -in;
+            const float zp = z(p), zq = z(q), u = round_ + L * float(k) / float(K), l = L / float(K);
+            const vec3 N(n.x, 0, -n.y);
+            m.quad(toWorld(p, zp - .2f), toWorld(q, zq - .2f), toWorld(q, zq + h - in), toWorld(p, zp + h - in), N,
+                   M_HEDGE, t.box, {u, 0}, {u + l, h});
+            m.quad(toWorld(p, zp + h - in), toWorld(q, zq + h - in), toWorld(q + o, zq + h), toWorld(p + o, zp + h),
+                   normalize(N + vec3(0, 1, 0)), M_HEDGE, t.box, {u, h}, {u + l, h + in});
+        }
+        const float fine = std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs)));
+        for (int k = int(L * h * twigs); k > 0; k--) {
+            const vec2 p = a + d * (g.f() * L) - n * .03f;
+            const float up = g.f() * h;
+            twig(m, g, toWorld(p, z(p) + up), normalize(vec3(n.x, .25f, -n.y)), (g.range(.12f, .17f) + t.loose) * fine,
+                 t.leaf, .6f + .4f * clampv(up / h, 0.f, 1.f));
+        }
+        round_ += L;
+    }
+    const float fine = std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs)));
+    for (int k = int((hi.x - lo.x) * (hi.y - lo.y) * twigs); k > 0; k--) {
+        const vec2 p(g.range(lo.x, hi.x), g.range(lo.y, hi.y));
+        if (!inside(r, p)) continue;
+        twig(m, g, toWorld(p, z(p) + h - .04f), {0, 1, 0}, (g.range(.12f, .17f) + t.loose) * fine,
+             t.bloom >= 0 && g.f() < .4f ? t.bloom : t.leaf, 1);
+    }
+}
 void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count,
           float size) {  // a clipped or loose round bush
     static const Color CORE[16] = {{120, 62, 54},  {150, 150, 74}, {150, 104, 62}, {118, 130, 104},

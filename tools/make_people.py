@@ -107,11 +107,7 @@ def tris(F):
     return np.array(T)
 
 
-BONES = (
-    ['pelvis', 'waist', 'chest', 'neck', 'head']
-    + [x + s for s in 'LR' for x in ('clav', 'arm', 'fore', 'fore2', 'hand')]
-    + [x + s for s in 'LR' for x in ('thigh', 'shin', 'foot', 'toe')]
-)
+BONES = ['pelvis', 'waist', 'chest', 'neck', 'head'] + [x + s for s in 'LR' for x in ('clav', 'arm', 'fore', 'fore2', 'hand')] + [x + s for s in 'LR' for x in ('thigh', 'shin', 'foot', 'toe')]
 BI = {b: i for i, b in enumerate(BONES)}
 SKIN, HAIR, TOP, BOTTOM, SHOE, SOLE, EYE, IRIS, LIPS, BLACK, BAG = range(11)
 
@@ -251,10 +247,7 @@ class Part:
         rim[u[c == 1].ravel()] = True
         a = np.where(rim, 0, k) if where is None else np.where(rim, 0, k) * where
         for _ in range(n):
-            m = (
-                np.stack([np.bincount(i[:, 0], s.V[i[:, 1], j], len(s.V)) for j in range(3)], 1)
-                / np.maximum(d, 1)[:, None]
-            )
+            m = np.stack([np.bincount(i[:, 0], s.V[i[:, 1], j], len(s.V)) for j in range(3)], 1) / np.maximum(d, 1)[:, None]
             s.V = s.V + (m - s.V) * a[:, None]
         return s
 
@@ -451,9 +444,7 @@ class Hang:
         i, j = u.astype(int), a.astype(int) % len(PHI)
         fu, fa = u - i, a - np.floor(a)
         j1 = (j + 1) % len(PHI)
-        return (s.r[i, j] * (1 - fa) + s.r[i, j1] * fa) * (1 - fu) + (
-            s.r[i + 1, j] * (1 - fa) + s.r[i + 1, j1] * fa
-        ) * fu
+        return (s.r[i, j] * (1 - fa) + s.r[i, j1] * fa) * (1 - fu) + (s.r[i + 1, j] * (1 - fa) + s.r[i + 1, j1] * fa) * fu
 
     def centre(s, y):
         u = np.clip((s.y[0] - y) / s.dy, 0, len(s.y) - 1.001)
@@ -488,9 +479,7 @@ class Dresser:
         s.torso_e = (V, E[(col(W, *ARMS)[E] < 0.35).all(1)])
         s.P = B.P
         s.hip = B.P['thighL'][1]
-        s.crotch = min(
-            V[i, 1] for i in np.unique(T_BODY) if abs(V[i, 0]) < 0.012 and s.hip - 0.16 * s.k < V[i, 1] < s.hip + 0.1
-        )
+        s.crotch = min(V[i, 1] for i in np.unique(T_BODY) if abs(V[i, 0]) < 0.012 and s.hip - 0.16 * s.k < V[i, 1] < s.hip + 0.1)
         ys = np.arange(0, B.height, 0.02)
         zc = []
         for y in ys:
@@ -522,13 +511,7 @@ class Dresser:
         yn = s.P['neck'][1] + neck * k
         # the neckline is lower in front
         q = p.V
-        line = (
-            yn
-            + 0.012 * k
-            - 0.055 * k * ss(-0.02, 0.09, q[:, 2] - s.P['neck'][2])
-            - v * k * ss(0.07, 0.0, np.abs(q[:, 0])) * (q[:, 2] > 0)
-            + 0.02 * k * ss(0.03, 0.1, np.abs(q[:, 0]))
-        )
+        line = yn + 0.012 * k - 0.055 * k * ss(-0.02, 0.09, q[:, 2] - s.P['neck'][2]) - v * k * ss(0.07, 0.0, np.abs(q[:, 0])) * (q[:, 2] > 0) + 0.02 * k * ss(0.03, 0.1, np.abs(q[:, 0]))
         f = np.minimum(
             np.minimum((q[:, 1] - y0) / 0.02, (line - q[:, 1]) / 0.02 + 9 * ss(0.1 * k, 0.14 * k, np.abs(q[:, 0]))),
             np.where(a > 0.5, (sleeve - t) * 8, 9),
@@ -558,11 +541,7 @@ class Dresser:
             leg = (B.V, E[((B.V[E][:, :, 0] * sg > 0) & (B.V[E][:, :, 1] < s.crotch + 0.03)).all(1)])
 
             def centre(y):
-                q = (
-                    lerp(h, kn, (h[1] - y) / (h[1] - kn[1]))
-                    if y > kn[1]
-                    else lerp(kn, an, (kn[1] - y) / (kn[1] - an[1]))
-                )
+                q = lerp(h, kn, (h[1] - y) / (h[1] - kn[1])) if y > kn[1] else lerp(kn, an, (kn[1] - y) / (kn[1] - an[1]))
                 return np.array([q[0], q[2] - 0.012 * k * (y < kn[1])])
 
             H = Hang(
@@ -594,11 +573,7 @@ class Dresser:
             phi = np.linspace(0, 2 * np.pi, n, False)
             r = H.at(phi, np.full(n, max(y, yh)))
             d = max(0, yh - y)
-            r = (
-                r
-                + flare * d
-                + folds * d * 0.07 * (np.cos(phi * 9 + 1.3 * np.sin(phi * 2)) + 0.4 * np.cos(phi * 14 + 1))
-            )
+            r = r + flare * d + folds * d * 0.07 * (np.cos(phi * 9 + 1.3 * np.sin(phi * 2)) + 0.4 * np.cos(phi * 14 + 1))
             c = s.zc(max(y, s.hip - 0.1 * k))
             V.append(np.stack([c[0] + np.sin(phi) * r, np.full(n, y), c[1] + np.cos(phi) * r], 1))
             f = ss(s.hip + 0.03 * k, s.hip - 0.22 * k, y) * 0.97
@@ -697,17 +672,13 @@ class Dresser:
             y = y1 - i * (y1 - y_end) / rows
             Q = level(P, body, y)
             Q = Q[np.linalg.norm(Q - c(y), axis=1) < 0.24 * k]
-            r0 = np.interp(
-                phi, np.append(PHI, 2 * np.pi), np.append(hull_r(Q, c(y)), hull_r(Q, c(y))[0])
-            ) + volume * k * (1 - taper * i / rows)
+            r0 = np.interp(phi, np.append(PHI, 2 * np.pi), np.append(hull_r(Q, c(y)), hull_r(Q, c(y))[0])) + volume * k * (1 - taper * i / rows)
             r = r0 if before is None else np.maximum(r0, before - 0.02 * k)
             before = r
             t = i / rows
             r = r - 0.022 * k * ss(5, 0, i) + 0.02 * k * ss(s.P['neck'][1] + 0.03 * k, s.P['neck'][1] - 0.04 * k, y)
             rr = r + wave * k * np.sin(phi * 23 + np.sin(phi * 5) * 2 + t * 2) * ss(0, 0.4, t)
-            V.append(
-                np.stack([np.sin(phi) * rr, np.full(n, y + 0.01 * np.sin(phi * 31) * t), c(y)[1] + np.cos(phi) * rr], 1)
-            )
+            V.append(np.stack([np.sin(phi) * rr, np.full(n, y + 0.01 * np.sin(phi * 31) * t), c(y)[1] + np.cos(phi) * rr], 1))
             m = ss(s.P['neck'][1] + 0.05 * k, s.P['neck'][1] - 0.05 * k, y)
             q2 = np.zeros((n, len(BONES)))
             q2[:, BI['head']] = 1 - m
@@ -771,9 +742,7 @@ class Dresser:
         def lips(V):
             return 0.072 * H - np.sqrt(((V[:, 0]) / 2.9) ** 2 + ((V[:, 1] - s.mouth) * (1.05)) ** 2)
 
-        p = p.split(
-            lambda V: (np.abs(V[:, 0]) < 0.034 * k) & (np.abs(V[:, 1] - s.mouth) < 0.015 * k) & (V[:, 2] > e[2]), 1
-        )
+        p = p.split(lambda V: (np.abs(V[:, 0]) < 0.034 * k) & (np.abs(V[:, 1] - s.mouth) < 0.015 * k) & (V[:, 2] > e[2]), 1)
         f = np.where(p.V[:, 2] > e[2] - 0.01, lips(p.V), -1.0)
         L = p.clip(f)
         L.r = LIPS
@@ -1197,8 +1166,7 @@ def outfits(B):
             d.tube(
                 pts,
                 np.array([0.012, 0.02, 0.027, 0.026, 0.02, 0.004]) * k,
-                [{'head': 1}] * 3
-                + [{'head': 0.8, 'chest': 0.2}, {'head': 0.6, 'chest': 0.4}, {'head': 0.5, 'chest': 0.5}],
+                [{'head': 1}] * 3 + [{'head': 0.8, 'chest': 0.2}, {'head': 0.6, 'chest': 0.4}, {'head': 0.5, 'chest': 0.5}],
                 HAIR,
             ),
         ]
@@ -1254,9 +1222,7 @@ def outfits(B):
                     [
                         c + np.array([x * 0.085, 0.16, 0.04]) * k,
                         np.array([x * 0.1 * k, d.P['armL'][1] + 0.068 * k, d.P['armL'][2]]),
-                        np.array(
-                            [x * 0.115 * k, d.P['chest'][1] + 0.13 * k, d.zc(d.P['chest'][1] + 0.13 * k)[1] + 0.135 * k]
-                        ),
+                        np.array([x * 0.115 * k, d.P['chest'][1] + 0.13 * k, d.zc(d.P['chest'][1] + 0.13 * k)[1] + 0.135 * k]),
                         np.array([x * 0.15 * k, d.P['chest'][1] - 0.02 * k, c[2] + 0.12 * k]),
                     ],
                     [0.011 * k] * 4,
@@ -1284,9 +1250,7 @@ def outfits(B):
         for f, dr, dy in ((0, -0.012, 0.014), (0.5, 0.03, 0.004), (1, 0.055, -0.012)):
             rr = r + (dr if f == 0 else dr * np.cos(u) ** 0.8) * k
             V.append(np.stack([np.sin(u) * rr * 0.82, np.full(13, e + dy * k), c + np.cos(u) * rr], 1))
-        T = [(i * 13 + j, (i + 1) * 13 + j, (i + 1) * 13 + j + 1) for i in range(2) for j in range(12)] + [
-            (i * 13 + j, (i + 1) * 13 + j + 1, i * 13 + j + 1) for i in range(2) for j in range(12)
-        ]
+        T = [(i * 13 + j, (i + 1) * 13 + j, (i + 1) * 13 + j + 1) for i in range(2) for j in range(12)] + [(i * 13 + j, (i + 1) * 13 + j + 1, i * 13 + j + 1) for i in range(2) for j in range(12)]
         q = np.zeros((39, len(BONES)))
         q[:, BI['head']] = 1
         return [p, Part(np.vstack(V), T, q, BOTTOM)]
@@ -1296,52 +1260,32 @@ def outfits(B):
     add(
         'shirt and chinos',
         'man',
-        lambda d: head(d, 1, 1.86)
-        + [d.top(sleeve=1.95, wide=0.004, hem=0.0), d.trousers(slope=0.24)]
-        + short(d, seed=5, front=0.78)
-        + d.shoes()
-        + pack(d),
+        lambda d: head(d, 1, 1.86) + [d.top(sleeve=1.95, wide=0.004, hem=0.0), d.trousers(slope=0.24)] + short(d, seed=5, front=0.78) + d.shoes() + pack(d),
     )
     add(
         'tee and shorts',
         'man',
-        lambda d: head(d, 1, 0.5, 0.56)
-        + [d.top(slope=0.1), d.trousers(hem=0.5, least=0.092, slope=0.05)]
-        + short(d, seed=9, thick=0.02)
-        + d.shoes(),
+        lambda d: head(d, 1, 0.5, 0.56) + [d.top(slope=0.1), d.trousers(hem=0.5, least=0.092, slope=0.05)] + short(d, seed=9, thick=0.02) + d.shoes(),
     )
     add(
         'polo',
         'father',
-        lambda d: head(d, 1.1, 0.5)
-        + [d.top(sleeve=0.7, v=0.02, slope=0.1), d.trousers()]
-        + short(d, front=0.86, temple=0.6)
-        + d.shoes(),
+        lambda d: head(d, 1.1, 0.5) + [d.top(sleeve=0.7, v=0.02, slope=0.1), d.trousers()] + short(d, front=0.86, temple=0.6) + d.shoes(),
     )
     add(
         'shirt',
         'father',
-        lambda d: head(d, 1.1, 1.86)
-        + [d.top(sleeve=1.95, wide=0.006, slope=0.1, hem=0.01), d.trousers()]
-        + short(d, front=0.8, seed=4)
-        + d.shoes(),
+        lambda d: head(d, 1.1, 1.86) + [d.top(sleeve=1.95, wide=0.006, slope=0.1, hem=0.01), d.trousers()] + short(d, front=0.8, seed=4) + d.shoes(),
     )
     add(
         'shirt and cap',
         'grandfather',
-        lambda d: head(d, 1.2, 1.86)
-        + [d.top(sleeve=1.95, wide=0.006, hem=0.0), d.trousers(least=0.068)]
-        + short(d, **bald)
-        + cap(d)
-        + d.shoes(),
+        lambda d: head(d, 1.2, 1.86) + [d.top(sleeve=1.95, wide=0.006, hem=0.0), d.trousers(least=0.068)] + short(d, **bald) + cap(d) + d.shoes(),
     )
     add(
         'short sleeves',
         'grandfather',
-        lambda d: head(d, 1.2, 0.55)
-        + [d.top(sleeve=0.75, hem=0.0), d.trousers(least=0.068)]
-        + short(d, **bald)
-        + d.shoes(),
+        lambda d: head(d, 1.2, 0.55) + [d.top(sleeve=0.75, hem=0.0), d.trousers(least=0.068)] + short(d, **bald) + d.shoes(),
     )
     add(
         'tee and jeans',
@@ -1380,11 +1324,7 @@ def outfits(B):
     add(
         'blouse and trousers',
         'mother',
-        lambda d: head(d, 0.8, 1.3)
-        + [d.top(sleeve=1.4, wide=0.012, slope=0.2, hem=-0.01, v=0.03), d.trousers(slope=0.3)]
-        + long_(d, 0.02, volume=0.026)
-        + d.shoes(0.07)
-        + bag(d),
+        lambda d: head(d, 0.8, 1.3) + [d.top(sleeve=1.4, wide=0.012, slope=0.2, hem=-0.01, v=0.03), d.trousers(slope=0.3)] + long_(d, 0.02, volume=0.026) + d.shoes(0.07) + bag(d),
     )
     add(
         'dress',
@@ -1400,11 +1340,7 @@ def outfits(B):
     add(
         'blouse and skirt',
         'grandmother',
-        lambda d: head(d, 0.7, 1.86, 0.4)
-        + [d.top(sleeve=1.95, wide=0.008, slope=0.15, hem=0.0), d.skirt(0.385, flare=0.1)]
-        + bun(d)
-        + d.shoes(0.07)
-        + bag(d, 1),
+        lambda d: head(d, 0.7, 1.86, 0.4) + [d.top(sleeve=1.95, wide=0.008, slope=0.15, hem=0.0), d.skirt(0.385, flare=0.1)] + bun(d) + d.shoes(0.07) + bag(d, 1),
     )
     add(
         'blouse and trousers',
@@ -1417,18 +1353,12 @@ def outfits(B):
     add(
         'tee and shorts',
         'boy',
-        lambda d: head(d, 0.9, 0.5, 0.44)
-        + [d.top(slope=0.1), d.trousers(hem=0.38 / d.k, least=0.09, slope=0.05)]
-        + short(d, thick=0.018, seed=2)
-        + d.shoes(),
+        lambda d: head(d, 0.9, 0.5, 0.44) + [d.top(slope=0.1), d.trousers(hem=0.38 / d.k, least=0.09, slope=0.05)] + short(d, thick=0.018, seed=2) + d.shoes(),
     )
     add(
         'tee and leggings',
         'girl',
-        lambda d: head(d, 0.7, 0.4)
-        + [d.top(sleeve=0.5, slope=0.25, hem=-0.03), d.trousers(slope=0.45, least=0.05, ease=0.005)]
-        + tail(d)
-        + d.shoes(0.08),
+        lambda d: head(d, 0.7, 0.4) + [d.top(sleeve=0.5, slope=0.25, hem=-0.03), d.trousers(slope=0.45, least=0.05, ease=0.005)] + tail(d) + d.shoes(0.08),
     )
     return O
 

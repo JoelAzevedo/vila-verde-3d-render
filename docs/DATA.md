@@ -77,8 +77,8 @@ Outside the model the areas are only painted onto the relief, one colour for eac
 
 ## Traced by eye on the aerial photo of 2025
 
-`data/traced.geojson` has 4,128 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
-Direção-Geral do Território publishes under CC BY 4.0: 1,120 building outlines with their roofs, 1,389 single trees, car
+`data/traced.geojson` has 5,934 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,118 building outlines with their roofs, 1,417 single trees, car
 parks, lawns, fields, vineyards, pools, solar panels, garden walls, and the beds, walls and paving strips of Praça do
 Município. The photo itself was not copied into the repository.
 
@@ -94,7 +94,7 @@ the changes at the next start. Useful properties of a building:
 
 ### House fronts
 
-419 buildings carry notes, opening by opening. 306 of them come from street pictures; the other 113 stand where no street sees
+419 buildings carry notes, opening by opening. 307 of them come from street pictures; the other 112 stand where no street sees
 them, are marked `unseen` and have plain walls. `src/front.h` explains the notation. An example:
 
 ```json
@@ -119,6 +119,9 @@ share one long balcony of iron scrolls, and another tall window.
 | `louvres` | Flat sunshades over the windows: colour and depth |
 | `unseen` | `1` if no street has a view of the building |
 | `wear` | 0 for a new wall, 1 for one that loses its paint |
+| `lift`, `under`, `low0` … | Metres the ground floor stands higher than the ground before the front; height of a storey below it, on the side where the ground falls away, and its pattern on that side |
+
+A balcony written as `B5!` has a tray of concrete above it, the shape of the balcony once more.
 
 ### Streets and gardens
 
@@ -134,10 +137,10 @@ share one long balcony of iron scrolls, and another tall window.
 | `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
 | `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `post box` and others at the end of `src/park.cpp` and `src/station.cpp` |
-| `hedge`, `shrubs`, `lilies` | Clipped hedges, loose bushes and beds of flowers |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box` and others at the end of `src/park.cpp`, `src/street.cpp` and `src/station.cpp` |
+| `hedge`, `shrubs`, `lilies`, `flowers` | Clipped hedges, along a line or over a whole area; loose bushes; beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
-| `noway`, `nosign` | No street, or no sign, is put here by the program |
+| `noway`, `nosign` | No street, or no sign and no bus stop, is put here by the program |
 | `node` | Moves a point of the map |
 
 A building with the property `landmark` is drawn by a model of its own instead of its notes: `wayside` is the chapel of Senhor
@@ -158,7 +161,8 @@ row with equal steps, between the ends that the photo shows, after two pictures 
 ### Junctions
 
 The map gives a street as a line. Where two lines meet, the program rounds the corners, and that is often not what is there. The
-junctions along the avenue were therefore drawn by hand, on the aerial photo of 2025 at 25 cm a point. Where trees or shadows
+junctions of the centre were therefore drawn by hand, some forty of them, on the aerial photo of 2025 at 25 cm a point, and so
+were the N101 from the southern crossroads to the town hall and the streets behind it. Where trees or shadows
 hide the ground, street pictures of 2024 and 2026 were used. The place where such a picture says it was taken is off by one or
 two metres; it was corrected with kerbs and stripes that the photo from the air shows as well. What is hidden on both was
 continued in line with what can be seen. The error is about 30 cm in the open and up to a metre under the trees.
@@ -171,7 +175,7 @@ price board and the smaller things around them were placed from the same picture
 
 ## Ground
 
-`data/heights.csv` has 907 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
+`data/heights.csv` has 956 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
 map they come from. 889 were read by eye from the public planning documents of the town council:
 
 - **787 at 1:1,000.** Survey by Infoportugal, approved by the Direção-Geral do Território on 16 June 2017, on the plans of the
@@ -180,8 +184,9 @@ map they come from. 889 were read by eye from the public planning documents of t
 - **102 at 1:10,000**, from the municipal map on page 8 of the same document, for the parts the survey does not reach. Its
   heights are given to half a metre.
 
-The other 18, marked with the scale 5000, lie round the chapel of Santo António. They were judged on street pictures, because
-the ground there rises by a metre and a half between two points of the survey.
+The other 67, marked with the scale 5000, were judged on street pictures. 18 lie round the chapel of Santo António, where the
+ground rises by a metre and a half between two points of the survey. 49 lie round the green with the old gateway, which the
+survey does not reach: seen from Rua Dr. João Macedo da Cunha, the foot of the gateway is three metres higher than the street.
 
 Around each spot of the ground the program lays a small plane through the nearest points, with less weight for the coarser map.
 Between 60 and 150 m from the nearest point it goes over to the satellite heights. It then levels the streets and pitches a
@@ -281,6 +286,9 @@ metres on the towers.
 | Chapel of Santo António | White front between granite corners with pinnacles and a cross, broken pediment with its volutes, four-lobed openings, nave and lower chancel in rubble granite; the raised yard with its walls, stone balls and fan of six steps. Every corner of the outline was seen in street pictures under the right angle to a few centimetres | The side towards the houses |
 | Chapel of Senhor do Ribeiro | Porch on six granite columns, window and door behind it, bell gable with the bell, iron cross, small curved niche on the roof, annexe with its door, street walls and gates; sizes from three pictures of 2024 that agree to about 30 cm | The rear, the inside |
 | Music academy, the old jail | Yellow panels in granite, portal with its round pediment, two barred round windows, coat of arms, the roof that comes down at its left end, the street wall with its square holes and purple gate | What the worn arms show; the sides and the halls behind |
+| Old gateway | Place, length 6.7 m and height 5.3 m from the bearings of two pictures of June 2026; frame, sweeping walls, lintel, crest with six scrolls, bowl and spout, the broken wall beside it; the two stone troughs | The rear; the worn relief above the bowl; where it once stood, for which no source was found |
+| Fountain of the roundabout | Place, size, round basin, stepped pillars, the idea of a cloth of steel bands | How the bands are woven, which is our own |
+| Fireman | Place, size, granite block with its words, dress of the old brigades, axe | The figure itself, which is our own |
 | War memorial | Square plinths, crosses of the Order of Christ, engraved lines, ribbed dome | The wording of the lines, which cannot be read in the pictures |
 | Granite fountain, iron fountain, tall cross, shrine | Shape and size from pictures of 2024 and 2026 | The picture in the shrine, which is replaced by a plain cross over flames |
 | Playground | Doll to climb in, 7.1 m high, whose skirt is a heart: four heart-shaped openings with scalloped frames, two tube slides with their course and posts, small open slide; swings, spring toys, low white wall | What is painted on the doll and her face, which are our own; the floors inside |
@@ -296,7 +304,7 @@ The descriptions come from the municipality's website, cm-vilaverde.pt, and from
 
 Works of living or recent artists are stand-ins on purpose, not copies: the handkerchief memorial by Maciel Cardeira on Praça do
 Município, the bronze couple beside it, the relief on the courthouse, the statue of Professor Machado Vilela, the doll in the
-playground with her paintings and the picture in the shrine. The war memorial of 1931 follows the
+playground with her paintings, the woven steel fountain of the roundabout, the fireman and the picture in the shrine. The war memorial of 1931 follows the
 original; its architect, Ernesto Korrodi, died in 1944.
 
 ## Stories of the places

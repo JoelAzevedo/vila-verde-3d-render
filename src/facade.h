@@ -85,6 +85,9 @@ void meshManor(const World& w, const Building& b, Mesh& m);
 void meshSquares(const World& w, Mesh& m);  // square.cpp
 void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const std::string& plant,
                   const std::function<float(vec2)>& z, float twigs);
+// The same over a whole piece of ground: flat on top, its edge cut upright.
+void clippedField(Mesh& m, Rng& g, const Ring& r, float h, const std::string& plant,
+                  const std::function<float(vec2)>& z, float twigs);
 void meshFence(const World& w, const Drawn& d, Mesh& m, bool detail);  // yards.cpp
 void meshClipped(const World& w, const Drawn& d, Mesh& m, bool detail);
 inline bool isClipped(const Drawn& d) {  // trees cut into shapes are built one by one
@@ -99,7 +102,13 @@ void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out);
 bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
 // street.cpp
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f);
-void dollSlide(const Site& s);  // doll.cpp
+void dollSlide(const Site& s);      // doll.cpp
+void wovenFountain(const Site& s);  // fountain.cpp
+void oldGateway(const Site& s);     // gateway.cpp: the portal on the green and what stands round it
+void stoneTrough(const Site& s);
+void boulder(const Site& s, float size);
+void plankBench(const Site& s, float half);
+void greenShelter(const Site& s);
 float plainLetters(Mesh& m, const std::string& text, vec3 o, vec3 along, vec3 up, float h, Color c, float thick = 0,
                    float gap = 0);  // returns how long the word is
 void flowerHead(Mesh& m, Rng& g, vec3 c, float r, Color col, bool detail);

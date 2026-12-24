@@ -626,6 +626,158 @@ def justice():
     return F, out, 24000, []
 
 
+@figure
+def fireman():
+    """a volunteer fireman in parade dress: helmet with a crest, buttoned tunic, belt, the axe over his left shoulder"""
+    F = Field((-0.42, -0.03, -0.3), (0.42, 1.62, 0.44), 0.0076)
+    X, Y, Z = F.x, F.y, F.z
+    b = Body(MAN, 1.74)
+    pose = {
+        'upperarm01.L': (0.2, -0.97, -0.02),
+        'lowerarm01.L': ((-0.5, -0.02, 0.87), -10),
+        'wrist.L': ((-0.838, 0.524, 0.157), -10),
+        'upperleg01.L': (-0.185, -0.97, 0.17),
+        'upperleg01.R': (0.185, -0.97, 0.17),
+        'lowerleg01.L': (0.0, -1, -0.03),
+        'lowerleg01.R': (0.0, -1, -0.03),
+        'foot.L': (0.16, -0.42, 0.9),
+        'foot.R': (-0.16, -0.42, 0.9),
+        'upperarm01.R': (-0.2, -0.98, 0.0),
+        'lowerarm01.R': ((-0.05, -0.97, 0.2), 0),
+        'wrist.R': ((0.0, -0.98, 0.18), 20),
+    }
+    # the left hand closes round the shaft: d along it, h where the hand points, n out of the palm
+    d, h = np.array([0.478, 0.842, -0.249]), np.array([-0.838, 0.524, 0.157])
+    n = np.cross(h, d)
+    pose.update(curl('R', 24))
+    for f in range(2, 6):
+        for q, a in ((1, 58), (2, 92), (3, 58)):
+            pose['finger%d-%d.L' % (f, q)] = ('turn', tuple(-d), a)
+    pose.update({'finger1-1.L': tuple(0.45 * h + 0.6 * d + 0.5 * n), 'finger1-2.L': tuple(0.85 * h + 0.15 * d + 0.5 * n), 'finger1-3.L': tuple(0.95 * h - 0.25 * d + 0.2 * n)})
+    b.bend(pose)
+    V, T = b.mesh()
+    man = F.body(V, T, F.y > -1)
+    hip = (b.at('upperleg01.L') + b.at('upperleg01.R')) / 2
+    neck, head = b.at('neck01'), b.at('head')
+    y = F.y[0, :, 0]
+    col = lambda v: v[None, :, None]
+    # trousers with a crease and a stripe down the seam, boots
+    legs = 9.0
+    for s, e in (('L', 1), ('R', -1)):
+        h, k, a = b.at('upperleg01.' + s), b.at('lowerleg01.' + s), b.at('foot.' + s)
+        d1, _ = segment(F, h + [-0.008 * e, 0, 0], k, 0.094, 0.077)
+        d2, u = segment(F, k, a + [0, 0.02, 0.0], 0.076, 0.074)
+        d2 = d2 + creases(F, k, a, 2.4, 6 + e, 0.006) * np.clip(u * 1.6 - 0.3, 0.1, 1)
+        front = 0.0045 * np.exp(-(((X - k[0]) / 0.01) ** 2)) * (Z > k[2]) * (Y < hip[1] - 0.12)
+        stripe = np.maximum(np.maximum(np.abs(Z - k[2] + 0.004) - 0.011, np.abs(np.minimum(d1, d2)) - 0.0045), (h[0] - X) * e + 0.03)
+        leg = join(join(d1 - front * 0.8, np.maximum(d2 - front, 0.06 - Y), 0.012), stripe, 0.002)
+        legs = join(legs, leg, 0.018) if not np.isscalar(legs) else leg
+    # the tunic, close at the waist, its skirt flared
+    w = np.clip(neck[1] - 0.1 - Y, 0, 1)
+    trunk = np.where(np.abs(X) + 0.3 * w < 0.26, man, 0.09)
+    trunk = np.where(Y > hip[1] + 0.02, trunk, 0.09)
+    reach, _ = segment(F, b.at('lowerarm01.L'), b.tip('finger3-1.L'), 0.07, 0.075)
+    trunk = np.where((reach < 0) & (Z > 0.158), 0.09, trunk)  # not the hand in front of it
+    trunk = gaussian_filter(trunk, 2.0) - 0.021
+    trunk = np.maximum(trunk, Y - neck[1] - 0.004 + 0.28 * np.clip(np.abs(X) - 0.075, 0, 1))
+    pull = 0.012 * np.exp(-(((Y - hip[1] - 0.155) / 0.05) ** 2))  # the belt draws it in
+    trunk = np.maximum(trunk + pull, hip[1] + 0.04 - Y)
+    belt = hip[1] + 0.155
+    ax = col(ramp(y, (hip[1] - 0.17, 0.224), (hip[1] - 0.05, 0.212), (belt, 0.186), (belt + 0.12, 0.17), (belt + 0.26, 0.13)))
+    az = col(ramp(y, (hip[1] - 0.17, 0.172), (hip[1] - 0.05, 0.164), (belt, 0.148), (belt + 0.12, 0.13), (belt + 0.26, 0.08)))
+    q = np.arctan2(X, Z)
+    tail = skirt(F, ax, az, hip[2] + 0.004, np.sin(q * 6 + 1.4 * np.sin(Y * 9)), col(ramp(y, (hip[1] - 0.17, 0.006), (belt, 0.0015), (belt + 0.3, 0.0))))
+    tail = np.maximum(tail, np.maximum(hip[1] - 0.165 + 0.006 * np.sin(q * 3) - Y, Y - belt - 0.24))
+    tunic_ = join(trunk, tail, 0.035)
+    edge = np.maximum(np.maximum(np.abs(X - 0.018) - 0.0028, 0.03 - Z), -tunic_ - 0.007)  # where it closes in front
+    tunic_ = cut(tunic_, edge, 0.002)
+    surface = lambda f, x, yy: F.z[0, 0, np.where(f[np.argmin(np.abs(F.x[:, 0, 0] - x)), np.argmin(np.abs(y - yy))] < 0)[0].max()]
+    base = tunic_
+    for k in range(5):
+        yb = neck[1] - 0.075 - 0.072 * k
+        tunic_ = join(tunic_, np.sqrt(X**2 + (Y - yb) ** 2 + ((Z - surface(base, 0.0, yb)) * 1.4) ** 2) - 0.0108, 0.002)
+    for e in (-1, 1):
+        for x0, y0, hx, hy in ((0.094, neck[1] - 0.175, 0.046, 0.05), (0.108, hip[1] - 0.045, 0.056, 0.062)):  # pockets with flaps
+            pk = np.maximum(np.maximum(np.abs(X * e - x0) - hx, np.abs(Y - y0) - hy), np.maximum(np.abs(base) - 0.0065, 0.02 - Z))
+            flap = np.maximum(np.maximum(np.abs(X * e - x0) - hx - 0.004, np.abs(Y - y0 - hy + 0.012 + 0.1 * np.abs(X * e - x0)) - 0.017), np.maximum(np.abs(base) - 0.011, 0.02 - Z))
+            tunic_ = join(join(tunic_, pk, 0.002), flap, 0.002)
+            yb = y0 + hy - 0.02
+            tunic_ = join(tunic_, np.sqrt((X * e - x0) ** 2 + (Y - yb) ** 2 + ((Z - surface(base, x0 * e, yb) - 0.008) * 1.3) ** 2) - 0.0075, 0.002)
+    strap = np.maximum(np.maximum(np.abs(np.abs(X) - 0.115) - 0.042, np.abs(Z - neck[2] - 0.012) - 0.019), np.abs(trunk) - 0.0085)  # on the shoulders
+    tunic_ = join(tunic_, np.maximum(strap, neck[1] - 0.12 - Y), 0.002)
+    girdle = np.maximum(np.abs(base - 0.002) - 0.0085, np.abs(Y - belt) - 0.025)
+    buckle = np.maximum(np.maximum(np.abs(X) - 0.034, np.abs(Y - belt) - 0.03), np.abs(Z - surface(tunic_, 0.0, belt) - 0.004) - 0.011)
+    tunic_ = join(join(tunic_, girdle, 0.003), buckle, 0.002)
+    for s, e in (('L', 1), ('R', -1)):
+        a, el, h = b.at('upperarm01.' + s), b.at('lowerarm01.' + s), b.at('wrist.' + s)
+        d1, _ = segment(F, a + [0, -0.012, 0], el, 0.069, 0.06)
+        d2, _ = segment(F, el, h * 0.95 + el * 0.05, 0.058, 0.047)
+        d1, d2 = d1 + creases(F, a, el, 2.2, 4 + e, 0.0034), d2 + creases(F, el, h, 2.6, 2 + e, 0.0032)
+        cuff, _ = segment(F, h * 0.95 + el * 0.05, h * 0.72 + el * 0.28, 0.0505, 0.0545)
+        r = (h - el) / np.linalg.norm(h - el)
+        off = (X - h[0]) * r[0] + (Y - h[1]) * r[1] + (Z - h[2]) * r[2]
+        arm = np.maximum(join(join(d1, d2, 0.012), cuff, 0.003), off + 0.006)  # cut off at the wrist
+        tunic_ = join(tunic_, arm, 0.018)
+    collar, _ = segment(F, neck + [0, -0.03, -0.004], neck + [0, 0.036, 0.01], 0.072, 0.066)
+    collar = np.maximum(collar, np.maximum(Y - neck[1] - 0.03 + 0.3 * np.clip(Z - neck[2], -0.05, 0.1), neck[1] - 0.05 - Y))
+    body = join(join(tunic_, collar, 0.003), legs, 0.004)
+    boots = np.where(Y < 0.14, gaussian_filter(man, 1.3) - 0.013, 0.09)
+    sole = np.maximum(boots - 0.006, np.abs(Y - 0.008) - 0.01)
+    body = join(body, join(np.maximum(boots, -Y), sole, 0.002), 0.006)
+    plinth = np.maximum(np.maximum(np.abs(X) - 0.27, np.abs(Z - 0.03) - 0.24), np.abs(Y + 0.006) - 0.016)
+    body = join(body, plinth, 0.006)
+    # the axe: its shaft through the left hand, over the shoulder; the blade looks away from him
+    g = b.at('finger3-1.L') * 0.65 + b.tip('finger3-1.L') * 0.35 + n * 0.024
+    top = np.array([b.at('upperarm01.L')[0] - 0.012, b.at('upperarm01.L')[1] + 0.105, b.at('upperarm01.L')[2] + 0.095])
+    d = (top - g) / np.linalg.norm(top - g)
+    low, high = g - d * 0.13, top + d * 0.36
+
+    def axe(F):
+        shaft, _ = segment(F, low, high, 0.0165, 0.0135)
+        c = high - d * 0.035
+        side = np.cross(d, [0, 0, 1.0])
+        side = side / np.linalg.norm(side)
+        out = np.cross(side, d)
+        p = [(F.x - c[0]) * v[0] + (F.y - c[1]) * v[1] + (F.z - c[2]) * v[2] for v in (side, d, out)]
+        wide = 0.036 + 0.05 * np.clip((p[0] - 0.02) / 0.13, 0, 1) ** 1.4
+        blade = np.maximum(np.maximum(np.abs(p[0] - 0.06) - 0.085 - 0.012 * np.cos(np.clip(p[1] / 0.09, -1, 1) * 1.5), np.abs(p[1]) - wide), np.abs(p[2]) - 0.017 + 0.105 * np.clip(p[0], 0, 0.2) * 0.8)
+        spike = np.sqrt((p[1] / 1.0) ** 2 + p[2] ** 2) - 0.02 * np.clip((p[0] + 0.12) / 0.1, 0, 1)
+        spike = np.maximum(spike, np.maximum(p[0], -0.12 - p[0]))
+        return join(join(shaft, blade, 0.004), spike, 0.006)
+
+    def crest(F, man):
+        X, Y, Z = F.x, F.y, F.z
+        face = lids(F, b, np.where(Y > neck[1] - 0.075, lips(F, b, man), 0.09), 0.003)
+        face = hair(F, b, face, 5, 0.006, 60)
+        t = np.array([head[0], V[:, 1].max(), head[2] + 0.014])
+        hx, hz = X - t[0], Z - t[2]
+        hy = Y - t[1] + 0.075 + 0.10 * hz  # it sits level with the brow
+        dome = (np.sqrt((hx / 0.098) ** 2 + (hz / 0.122) ** 2 + (np.maximum(hy, 0) / 0.116) ** 2) - 1) * 0.1
+        shell = np.maximum(dome, -hy)
+        r = np.sqrt((hx / 0.1) ** 2 + (hz / 0.124) ** 2)
+        drop = 0.03 * np.clip((r - 1) / 0.35, 0, 1) + 0.035 * np.clip(-hz / 0.16, 0, 1) * np.clip((r - 0.98) / 0.3, 0, 1)
+        brim = np.maximum((np.sqrt((hx / 0.128) ** 2 + ((hz - 0.004) / 0.168) ** 2) - 1) * 0.13, np.abs(hy + drop - 0.002) - 0.0058)
+        band = np.maximum((r - 1.045) * 0.1, np.abs(hy - 0.016) - 0.014)
+        comb = np.maximum(np.maximum(np.abs(hx) - 0.0095 - 0.004 * np.clip(hy / 0.12, 0, 1), (np.sqrt((hz / 0.128) ** 2 + (np.maximum(hy, 0) / 0.158) ** 2) - 1) * 0.12), 0.04 - hy)
+        rib = np.maximum(dome - 0.0042, np.maximum(np.abs(np.sin(np.arctan2(hx, hz) * 3)) * r * 0.1 - 0.0055, 0.03 - hy))
+        shield = np.maximum(np.maximum(np.sqrt((hx / 0.036) ** 2 + ((hy - 0.058) / 0.046) ** 2) - 1, 0) * 0.036, np.maximum(np.abs(dome - 0.004) - 0.0062, 0.02 - hz))
+        helm = join(join(join(join(join(shell, brim, 0.01), band, 0.002), comb, 0.005), rib, 0.003), shield, 0.002)
+        face = np.maximum(face, hy - 0.002)
+        chin = []
+        for e in (-1, 1):  # the strap
+            j = b.at('oris05')
+            line, _ = segment(F, (0.088 * e, t[1] - 0.085, t[2] + 0.01), (0.034 * e, j[1] - 0.052, j[2] - 0.012), 0.0062, 0.0062)
+            chin.append(line)
+        return join(join(join(face, helm, 0.003), chin[0], 0.002), chin[1], 0.002)
+
+    parts = [('head', *close_up(V, T, (head[0], head[1] + 0.075, head[2] + 0.0), (0.17, 0.215, 0.215), crest), 20000)]
+    parts += [(s, *hand_(b, V, T, s), 5000) for s in 'LR']
+    c = (low + high) / 2
+    A_ = Field(c - np.abs(high - low) / 2 - [0.13, 0.12, 0.09], c + np.abs(high - low) / 2 + [0.18, 0.12, 0.09], 0.0042)
+    parts.append(('axe', A_, axe(A_), 3000))
+    return F, body, 32000, parts
+
+
 def seated(mix, height, pose, seat):
     """a body that sits: its thighs lie at the height of the seat, its feet on y = 0"""
     b = Body(mix, height)

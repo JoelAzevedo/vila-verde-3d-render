@@ -596,6 +596,7 @@ void World::finishBuilding(Building& b) const {
     float zf = ter.at(fp);
     b.base = clampv(zf + .18f, lo + .1f, std::max(lo + .2f, hi + .25f));
     if (hi - b.base > 1.6f) b.base = hi - 1.6f;
+    if (const auto up = b.notes.find("lift"); up != b.notes.end()) b.base += std::strtof(up->second.c_str(), nullptr);
 }
 int World::addBuilding(Building b) {
     finishBuilding(b);

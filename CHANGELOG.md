@@ -11,6 +11,56 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.8.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.8.0/vila-verde-2.8.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.8.0/vila-verde-2.8.0-windows.exe)
+
+**Português**
+
+- **Os cruzamentos do centro foram revistos um a um** sobre a fotografia aérea de 2025 e com imagens da rua. Cerca de quarenta
+  sítios foram desenhados de novo, lancil a lancil: ilhas, passadeiras, linhas de paragem, lugares de estacionamento, ciclovias e
+  as árvores nas suas caldeiras. Onde as imagens da rua estavam tapadas ou desfocadas, contou a fotografia aérea.
+- **A avenida principal, a N101, entre o cruzamento a sul e a câmara** estava mais de um metro fora do sítio e era estreita de
+  mais. Tem agora as bermas, os lugares em cubos com as árvores, a baía dos autocarros com o abrigo verde e o muro de pedra do
+  lado nascente.
+- **Um marco que faltava: o portal antigo** no relvado em frente à igreja matriz, em granito, com as volutas no topo e a pequena
+  taça onde corria água. À volta estão os dois tanques de pedra, os bancos, os caminhos e as árvores.
+- **As ruas 24 de Outubro, do Município e Dr. João Macedo da Cunha**: estacionamento dos dois lados, relvados, ameixoeiras de folha
+  vermelha, ecopontos. O terreno desce ali três metros até à rua de trás, e agora também no modelo.
+- **Os prédios ao lado da câmara** têm as varandas de betão com as suas palas, os azulejos, as lojas e o número certo de pisos. Os
+  contornos de três prédios e de uma casa foram corrigidos.
+- **A rotunda da Avenida do Autarca** tem a sua fonte: um pano de aço entrançado que desce de pilares em degraus. **O bombeiro
+  voluntário** está no seu relvado, no cruzamento da Avenida Machado Vilela. São os dois de desenho próprio, com o sítio, o tamanho
+  e o material dos verdadeiros.
+- **A entrada sul**: a coluna dos preços, as bandeiras e o canteiro de flores do posto de combustível. **O largo do hospital**, com o
+  relvado e a rampa, e **a rua a poente da Praça 5 de Outubro**, com os plátanos entre os carros.
+
+As outras fachadas e as novas histórias vêm a seguir.
+
+**English**
+
+- **The junctions of the centre were gone through one by one** on the aerial photo of 2025 and with street pictures. Some forty
+  places were drawn again, kerb by kerb: islands, crossings, stop lines, parking bays, cycle tracks and the trees in their beds.
+  Where the street pictures were hidden or blurred, the aerial photo decided.
+- **The main street, the N101, between the southern crossroads and the town hall** lay more than a metre off and was too narrow. It
+  now has its shoulders, the bays of setts with their trees, the bus lay-by with its green shelter and the stone wall on the east
+  side.
+- **A landmark that was missing: the old gateway** on the green opposite the parish church, of granite, with the scrolls on its top
+  and the small bowl where water once ran. Round it are the two stone troughs, the benches, the paths and the trees.
+- **Rua 24 de Outubro, Rua do Município and Rua Dr. João Macedo da Cunha**: parking on both sides, lawns, red-leaved plums, bins. The
+  ground falls three metres there to the street behind, and now it does so in the model too.
+- **The flats beside the town hall** have their concrete balconies with the hoods above them, their tiles, their shops and the right
+  number of floors. The outlines of three blocks and one house were corrected.
+- **The roundabout of Avenida do Autarca** has its fountain: a cloth of woven steel that falls from stepped pillars. **The volunteer
+  fireman** stands on his lawn at the junction of Avenida Machado Vilela. Both are of our own design, with the place, size and
+  material of the real ones.
+- **The southern gate**: the price pillar, the flags and the flower bed of the filling station. **The forecourt of the hospital** with
+  its lawn and drive, and **the street west of Praça 5 de Outubro** with the plane trees between the cars.
+
+The other fronts and the new stories come next.
+
 ## 2.7.0
 
 2026-12-24 ·

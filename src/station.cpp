@@ -453,6 +453,84 @@ void priceSign(const Site& s) {
         plate(-w + .1f, w - .3f, 1.2f, 1.26f, .143f, SHELL.scale(.9f));
     }
 }
+// The slab with the prices at the southern gate of the town, dark blue with an orange edge, as high as three storeys.
+void pricePillar(const Site& s) {
+    const Color night(22, 34, 56), glow(236, 98, 38), pale(188, 196, 206), digit(255, 106, 48);
+    const float w = .9f, H = 9.45f, d = .18f;
+    s.box(0, 0, .5f, 1.1f, -.2f, .08f, M_CONCRETE, Color(168, 164, 156));
+    s.box(0, .1f, d, w, .05f, H, M_STEEL, night, true, true);
+    s.box(0, -w - .02f, d + .015f, .12f, .05f, H + .02f, M_STEEL, glow, true, true);
+    if (!s.fine) return;
+    for (int e = 0; e < 2; e++) {
+        const float o = e ? -1.f : 1.f;
+        auto plate = [&](float y0, float y1, float z0, float z1, float out, Color c) {
+            const float x = o * (d + out);
+            if (e) y0 = .2f - y0, y1 = .2f - y1, std::swap(y0, y1);  // reads the right way round on both faces
+            const vec3 a = s.P(x, e ? y1 : y0, z0), b = s.P(x, e ? y0 : y1, z0), f = s.P(x, e ? y0 : y1, z1),
+                       g = s.P(x, e ? y1 : y0, z1);
+            s.m.quad(a, b, f, g, s.D(o, 0), M_PLAIN, c, {0, 0}, {1, 1});
+        };
+        for (int k = 0; k < 11; k++)
+            plate(-w + .1f, w + .1f, .98f + .72f * float(k), 1.0f + .72f * float(k), .002f, night.scale(.5f));
+        for (int k = 0; k < 8; k++) {  // prices: a short word and four figures, too small to read
+            const float z = 1.16f + .72f * float(k);
+            plate(-w + .22f, -.1f, z + .28f, z + .35f, .003f, pale);
+            plate(-w + .22f, -.26f, z + .12f, z + .17f, .003f, pale.scale(.7f));
+            plate(.06f, w + .02f, z + .04f, z + .42f, .003f, Color(8, 10, 16));
+            for (int i = 0; i < 4; i++) {
+                const float y = .12f + .17f * float(i);
+                plate(y + .075f, y + .1f, z + .09f, z + .37f, .005f, digit);
+                if (i) plate(y, y + .025f, z + (i & 1 ? .09f : .23f), z + .37f, .005f, digit);
+                for (float zz : {.09f, .22f, .345f})
+                    if (i) plate(y, y + .1f, z + zz, z + zz + .025f, .005f, digit);
+            }
+        }
+        plate(-w + .1f, w + .1f, .2f, .92f, .003f, Color(36, 40, 48));
+        plate(-w + .3f, w - .1f, 7.6f, 7.72f, .003f, pale);
+    }
+}
+void banner(const Site& s, Color c) {  // a tall narrow flag on a pole
+    s.bar(s.P(0, 0, -.2f), s.P(0, 0, 6.3f), .045f, .035f, s.fine ? 10 : 5, M_STEEL, Color(168, 172, 176), true);
+    s.bar(s.P(0, 0, 6.12f), s.P(0, 1.02f, 6.18f), .014f, .014f, 5, M_STEEL, Color(168, 172, 176));
+    const int N = s.fine ? 14 : 4;
+    auto at = [&](int i, int j) {  // it hangs in soft folds
+        const float z = lerp(6.1f, 1.95f, float(i) / float(N)), y = .06f + .92f * float(j) / 3;
+        return vec3(.05f * std::sin(z * 1.7f + y * 3.2f) * (y + .2f), y - .03f * std::sin(z * 1.1f), z);
+    };
+    for (int i = 0; i < N; i++)
+        for (int j = 0; j < 3; j++) {
+            const vec3 a = at(i + 1, j), b = at(i + 1, j + 1), e = at(i, j + 1), f = at(i, j);
+            const vec3 A = s.P(a.x, a.y, a.z), B = s.P(b.x, b.y, b.z), E = s.P(e.x, e.y, e.z), F = s.P(f.x, f.y, f.z);
+            const vec3 n = normalize(cross(B - A, F - A));
+            s.m.quad(A, B, E, F, n, M_CLOTH, c, {0, 0}, {1, 1});
+            s.m.quad(B, A, F, E, n * -1.f, M_CLOTH, c, {0, 0}, {1, 1});
+        }
+}
+void doorCanopy(const Site& s, float w, float up) {  // a flat box over an entrance, in the wall's plane at x = 0
+    s.box(.55f, 0, .56f, w / 2, up, up + .66f, M_STEEL, Color(126, 130, 134), true, true);
+    if (s.fine) s.box(.55f, 0, .5f, w / 2 - .08f, up - .012f, up, M_PLAIN, Color(196, 198, 198), false, true);
+}
+void whiteParasol(const Site& s) {
+    const Color cloth(236, 235, 230), pole(150, 152, 150);
+    s.bar(s.P(0, 0, 0), s.P(0, 0, 2.75f), .03f, .03f, s.fine ? 9 : 5, M_STEEL, pole);
+    s.box(0, 0, .3f, .3f, 0, .09f, M_CONCRETE, Color(120, 118, 114));
+    const float r = 1.55f;
+    const vec2 q[4] = {{r, -r}, {r, r}, {-r, r}, {-r, -r}};
+    for (int k = 0; k < 4; k++) {
+        const vec2 a = q[k], b = q[(k + 1) & 3];
+        const vec3 A = s.P(a.x, a.y, 2.2f), B = s.P(b.x, b.y, 2.2f), T = s.P(0, 0, 2.86f);
+        const vec3 n = normalize(cross(B - A, T - A));
+        for (int e = 0; e < 2; e++) {
+            const uint32_t i = s.m.vert(e ? B : A, e ? -n : n, M_CLOTH, 0, 0, cloth);
+            s.m.vert(e ? A : B, e ? -n : n, M_CLOTH, 1, 0, cloth);
+            s.m.vert(T, e ? -n : n, M_CLOTH, .5f, 1, cloth);
+            s.m.tri(i, i + 1, i + 2);
+        }
+        const vec3 A2 = s.P(a.x, a.y, 2.02f), B2 = s.P(b.x, b.y, 2.02f), m = normalize(cross(B2 - A2, A - A2));
+        s.m.quad(A2, B2, B, A, m, M_CLOTH, cloth.scale(.95f), {0, 0}, {1, .2f});
+        s.m.quad(B2, A2, A, B, m * -1.f, M_CLOTH, cloth.scale(.9f), {0, 0}, {1, .2f});
+    }
+}
 void gasCage(const Site& s) {  // bottles behind bars, a white board on the front
     const float hx = .3f, hy = .82f, H = .76f;
     s.box(0, 0, hx, hy, .06f, .1f, M_STEEL, CAGE);
@@ -545,6 +623,25 @@ void wasteContainer(const Site& s) {  // of 1100 litres, on wheels
         s.bar(s.P(-.1f, float(e) * .7f, .95f), s.P(.1f, float(e) * .7f, .95f), .022f, .022f, 6, M_STEEL, c.scale(.7f),
               true);
 }
+void sunkenBins(
+    const Site& s) {  // three containers under the ground: a plate in the lawn and the steel drums one feeds
+    const Color steel(186, 190, 192), hole(24, 26, 28);
+    s.box(0, 0, .95f, 2.35f, -.3f, .05f, M_CONCRETE, Color(170, 168, 162), true, true);
+    for (int k = -1; k <= 1; k++) {
+        const float y = float(k) * 1.55f;
+        s.box(0, y, .72f, .7f, .05f, .062f, M_STEEL, Color(142, 146, 148), false, true);
+        s.turned(0, y, {{.31f, .06f}, {.31f, .92f}, {.29f, 1.0f}, {.2f, 1.07f}, {.0f, 1.09f}}, s.fine ? 22 : 9, M_STEEL,
+                 steel);
+        if (!s.fine) continue;
+        for (int e = 0; e < 6; e++) {  // the opening follows the drum
+            const float a0 = -.62f + 1.24f * float(e) / 6, a1 = -.62f + 1.24f * float(e + 1) / 6, r = .314f;
+            const float c0 = std::cos(a0) * r, s0 = std::sin(a0) * r, c1 = std::cos(a1) * r, s1 = std::sin(a1) * r;
+            s.m.quad(s.P(c0, y + s0, .62f), s.P(c1, y + s1, .62f), s.P(c1, y + s1, .87f), s.P(c0, y + s0, .87f),
+                     s.D(std::cos((a0 + a1) / 2), std::sin((a0 + a1) / 2)), M_PLAIN, hole, {0, 0}, {1, 1});
+        }
+        s.bar(s.P(.33f, y - .2f, .58f), s.P(.33f, y + .2f, .58f), .012f, .012f, 6, M_STEEL, steel.scale(.7f), true);
+    }
+}
 void hospitalSign(const Site& s) {
     for (int e = -1; e <= 1; e += 2)
         s.bar(s.P(-.05f, float(e) * .7f, -.2f), s.P(-.05f, float(e) * .7f, 1.4f), .035f, .035f, 10, M_STEEL,
@@ -592,6 +689,10 @@ void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out) {
 
 bool roadside(const Site& s, const std::string& model, const GeoFeature* f) {
     if (model == "price sign") priceSign(s);
+    else if (model == "price pillar") pricePillar(s);
+    else if (model == "banner") banner(s, Color(72, 66, 142));
+    else if (model == "door canopy") doorCanopy(s, f ? f->num("width", 3) : 3, f ? f->num("height", 2.7f) : 2.7f);
+    else if (model == "white parasol") whiteParasol(s);
     else if (model == "gas cage") gasCage(s);
     else if (model == "air column") airColumn(s);
     else if (model == "green board") greenBoard(s, f ? f->num("width", 2) : 2, f ? f->num("height", 2) : 2);
@@ -602,6 +703,7 @@ bool roadside(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "hospital sign") hospitalSign(s);
     else if (model == "bollard") bollard(s);
     else if (model == "waste container") wasteContainer(s);
+    else if (model == "sunken bins") sunkenBins(s);
     else return false;
     return true;
 }

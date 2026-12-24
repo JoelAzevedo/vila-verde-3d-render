@@ -649,6 +649,43 @@ void smartBench(const Site& s) {
 
 // ---------------------------------------------------------------- beds
 // Strap leaves in clumps, tall stalks with balls of flowers in summer: agapanthus and iris.
+// A bed sown with flowers: feathery leaves and many small open blossoms, one colour running into the next.
+void flowers(const World& w, const Drawn& d, Mesh& m, bool detail) {
+    Rng g(mix64(uint64_t(int64_t(d.c.x * 10)) << 20 ^ uint64_t(int64_t(d.c.y * 10))));
+    const float tall = d.f->num("height", .42f);
+    const OBB o = orientedBox(d.r);
+    const Color warm[3] = {{250, 172, 36}, {250, 196, 62}, {240, 138, 34}},
+                cool[3] = {{150, 104, 190}, {178, 140, 208}, {112, 78, 160}};
+    auto patch = [](vec2 p) {
+        return std::sin(p.x * .9f + 1.3f * std::sin(p.y * .7f)) + .8f * std::sin(p.y * 1.3f + p.x * .4f);
+    };
+    const float area = 4 * o.hu * o.hv;
+    for (int k = int(area * (detail ? 26 : 5)); k > 0; k--) {
+        const vec2 p = o.c + o.u * g.range(-o.hu, o.hu) + o.v * g.range(-o.hv, o.hv);
+        if (!inside(d.r, p)) continue;
+        const float h = tall * g.range(.5f, 1.f);
+        twig(m, g, toWorld(p, w.floorAt(p) + h * .55f), {0, 1, 0}, (detail ? .26f : .5f) * g.range(.8f, 1.2f),
+             patch(p) < -.7f ? 3 : 15, g.range(.6f, 1.f));
+    }
+    for (int k = int(area * (detail ? 54 : 14)); k > 0; k--) {
+        const vec2 p = o.c + o.u * g.range(-o.hu, o.hu) + o.v * g.range(-o.hv, o.hv);
+        if (!inside(d.r, p)) continue;
+        const float q = patch(p) + g.range(-.45f, .45f);
+        if (q > -.1f && q < .15f && g.f() < .6f) continue;  // hardly any where two colours meet
+        const Color c = (q < 0 ? cool : warm)[int(g.f() * 2.99f)].scale(g.range(.82f, 1.f));
+        const vec3 at = toWorld(p, w.floorAt(p) + tall * g.range(.78f, 1.3f));
+        const vec3 up = normalize(vec3(g.range(-.4f, .4f), 1, g.range(-.4f, .4f))),
+                   x = normalize(cross(up, vec3(.3f, .1f, 1))), z = cross(x, up);
+        const float r = (detail ? .042f : .08f) * g.range(.8f, 1.25f), t = g.f() * 3;
+        const int F = detail ? 5 : 3;
+        const uint32_t i = m.vert(at - up * (r * .35f), up, M_PLAIN, 0, 0, c.scale(.72f));
+        for (int j = 0; j < F; j++) {
+            const float a = t + 2 * PI * float(j) / float(F);
+            m.vert(at + (x * std::cos(a) + z * std::sin(a)) * r, up, M_PLAIN, 0, 0, c);
+        }
+        for (int j = 0; j < F; j++) m.tri(i, i + 1 + uint32_t((j + 1) % F), i + 1 + uint32_t(j));
+    }
+}
 void lilies(const World& w, const Drawn& d, Mesh& m, bool detail) {
     Rng g(mix64(uint64_t(int64_t(d.c.x * 10)) << 20 ^ uint64_t(int64_t(d.c.y * 10))));
     const float tall = d.f->num("height", .62f), many = d.f->num("bloom", .5f);
@@ -742,6 +779,11 @@ void hedges(const World& w, const Drawn& d, Mesh& m, bool detail) {
     Rng g(mix64(uint64_t(int64_t(d.c.x * 10)) << 20 ^ uint64_t(int64_t(d.c.y * 10))));
     const float h = d.f->num("height", 1.4f), half = d.f->num("width", .7f) / 2;
     const std::string plant = d.f->get("plant").empty() ? "green" : d.f->get("plant");
+    if (d.f->shape == GeoFeature::Area) {
+        clippedField(
+            m, g, d.r, d.f->num("height", .5f), plant, [&](vec2 p) { return w.floorAt(p); }, detail ? 70.f : 3.f);
+        return;
+    }
     for (size_t i = 0; i + 1 < d.r.size(); i++) {  // cut where a wall or a street is in the way
         const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
         const float L = length(b - a);
@@ -788,7 +830,7 @@ void cable(const World& w, const Drawn& d, Mesh& m, bool detail) {  // slim post
 }  // namespace
 
 bool isStanding(const Drawn& d) {
-    for (const char* k : {"monument", "cable", "shrubs", "lilies", "hedge"})
+    for (const char* k : {"monument", "cable", "shrubs", "lilies", "flowers", "hedge"})
         if (d.kind == k) return true;
     return false;
 }
@@ -808,6 +850,12 @@ void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, 
     else if (model == "green lantern") rodLantern(s);
     else if (model == "post box") postBox(s);
     else if (model == "doll") dollSlide(s);
+    else if (model == "woven fountain") wovenFountain(s);
+    else if (model == "old gateway") oldGateway(s);
+    else if (model == "stone trough") stoneTrough(s);
+    else if (model == "boulder") boulder(s, num("size", .5f));
+    else if (model == "plank bench") plankBench(s, num("length", 2.6f) / 2);
+    else if (model == "green shelter") greenShelter(s);
     else if (model == "swings") swings(s);
     else if (model == "springer") springer(s, f && f->is("colour", "red") ? Color(206, 70, 56) : Color(226, 184, 56));
     else if (model == "spinner") spinner(s);
@@ -821,6 +869,7 @@ void meshStanding(const World& w, const Drawn& d, Mesh& m, bool detail) {
     if (d.kind == "cable") return cable(w, d, m, detail);
     if (d.kind == "shrubs") return shrubs(w, d, m, detail);
     if (d.kind == "lilies") return lilies(w, d, m, detail);
+    if (d.kind == "flowers") return flowers(w, d, m, detail);
     if (d.kind == "hedge") return hedges(w, d, m, detail);
     if (isStation(d)) return meshStation(w, d, m, detail);
     placeModel(m, d.f->get("model"), d.c, d.f->num("turn", 0), w.floorAt(d.c) + d.f->num("lift", 0), detail, d.f);

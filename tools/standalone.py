@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Packs the browser version into one .html file that opens with a double click: no web server, no installation, no network.
 
-    python3 tools/standalone.py build-web dist/vila-verde-browser.html
+python3 tools/standalone.py build-web dist/vila-verde-browser.html
 """
+
 import base64
 import gzip
 import sys

@@ -746,6 +746,9 @@ void World::props() {
             float s;
             int k = nearestRoad(n.p, 30, &s);
             if (k < 0) continue;
+            bool own = false;  // its shelter is drawn from pictures
+            for (auto& q : drawn) own |= q.kind == "nosign" && length(q.r[0] - n.p) < 4;
+            if (own) continue;
             vec2 d;
             float half;
             const vec2 f = roadPoint(roads[size_t(k)], s, &d, nullptr, &half);

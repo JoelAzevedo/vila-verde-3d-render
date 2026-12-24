@@ -474,8 +474,8 @@ Row layOut(const std::string& s, const Look& k, float H, float L) {
             std::sscanf(s.c_str() + i, "<%f,%f,%f>", &c.w, &c.h, &c.z);
             i = e == std::string::npos ? s.size() : e + 1;
         } else num(i, c.w);
-        for (; i < s.size() && std::strchr("'^~", s[i]); i++)
-            (s[i] == '\'' ? c.arch : s[i] == '^' ? c.crown : c.apron) = true;
+        for (; i < s.size() && std::strchr("'^~!", s[i]); i++)
+            (s[i] == '\'' ? c.arch : s[i] == '^' ? c.crown : s[i] == '!' ? c.hood : c.apron) = true;
         measure(c, k, H);
         const bool edge = ch == ',';
         gap.push_back(share + (row.c.empty() ? (edge ? 0.f : .5f) : 1.f));
@@ -990,7 +990,18 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
         const bool shared = std::any_of(row.together.begin(), row.together.end(),
                                         [&](auto& g) { return int(i) >= g.first && int(i) <= g.second; });
         switch (c.k) {
-            case 'B': veranda(m, wl, c.u0, c.u1, z, k, lv, j.detail); break;
+            case 'B':
+                veranda(m, wl, c.u0, c.u1, z, k, lv, j.detail);
+                if (c.hood) {  // the shape of the balcony once more, over its door
+                    const float y = z + H - .08f, d = k.depth;
+                    const Face& p = k.para;
+                    const Color tone = p.c.withA(worn(std::min(1.f, k.wear + .2f)));
+                    wl.slab(m, c.u0, c.u1, y, y + .74f, 0, d, p.mat, tone);
+                    if (j.detail)
+                        wl.slab(m, c.u0 + .1f, c.u1 - .1f, y + .741f, y + .746f, .1f, d - .1f, M_CONCRETE,
+                                Color(92, 94, 88));
+                }
+                break;
             case 'R': roundOne(m, wl, c.u0, c.u1, z, k, j.detail); break;
             case 'F':
                 if (!shared)
@@ -1145,6 +1156,15 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
 static void footing(const Job& j, const Wall& wl, int side, bool party, float skip0, float skip1) {
     const Building& b = j.b;
     const Look& k = j.k;
+    // On a slope a house may have a storey below the one its front begins with, seen from the lower street only.
+    const auto u = b.notes.find("under"), l = b.notes.find("low" + std::to_string(side));
+    if (u != b.notes.end() && l != b.notes.end()) {
+        const float h = std::strtof(u->second.c_str(), nullptr), z = b.base - h;
+        const float low = std::min({j.w.ter.at(wl.a), j.w.ter.at(wl.at(wl.L)), z}) - .5f;
+        storey(j, wl, layOut(l->second, k, h, wl.L), side, 0, z, h, true);
+        piece(j.m, wl, 0, wl.L, low, z + .02f, 0, k.base, .9f, k.wear);
+        return;
+    }
     const float ga = j.w.ter.at(wl.a), gb = j.w.ter.at(wl.at(wl.L)), low = std::min({ga, gb, b.base}) - .5f,
                 drop = b.base - std::min(ga, gb);
     Mesh& m = j.m;

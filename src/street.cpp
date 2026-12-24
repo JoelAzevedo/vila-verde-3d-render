@@ -186,6 +186,19 @@ void squareLantern(const Site& s) {  // four thin rods on a block of stone, a gl
         {{.11f, z + .76f}, {.06f, z + .82f}, {.03f, z + .86f}, {.045f, z + .91f}, {.02f, z + .96f}, {0, z + 1.02f}}, 12,
         M_STEEL, IRON_BLACK);
 }
+void busSign(const Site& s) {  // where a bus stops: a blue plate with a white field and a bus on it
+    pole(s, 2.75f);
+    const Color white(236, 238, 238), ink(24, 30, 40);
+    plate(s, .04f, oblong(0, 2.42f, .26f, .32f, .03f), .012f, M_STEEL, SIGN_BLUE);
+    auto patch = [&](float y0, float y1, float z0, float z1, float x, Color c) {
+        s.m.quad(s.P(x, y0, z0), s.P(x, y1, z0), s.P(x, y1, z1), s.P(x, y0, z1), s.D(1, 0), M_PLAIN, c, {0, 0}, {1, 1});
+    };
+    patch(-.2f, .2f, 2.24f, 2.64f, .044f, white);
+    patch(-.14f, .14f, 2.34f, 2.52f, .046f, ink);
+    for (int k = 0; k < 3; k++)
+        patch(-.12f + .083f * float(k), -.12f + .083f * float(k) + .068f, 2.43f, 2.5f, .048f, white);
+    for (float y : {-.085f, .085f}) patch(y - .025f, y + .025f, 2.31f, 2.35f, .048f, ink);
+}
 void parkingSign(const Site& s) {
     pole(s, 2.72f);
     plate(s, .04f, oblong(0, 2.36f, .32f, .35f, .03f), .012f, M_STEEL, SIGN_BLUE);
@@ -489,6 +502,25 @@ void gownedMan(const Site& s) {
         s.m, "professor", s.fine, M_BRONZE, bronze, [&](vec3 p) { return s.P(p.z * k, -p.x * k, 2.26f + p.y * k); },
         [&](vec3 n) { return s.D(n.z, -n.x, n.y); });
 }
+// The volunteer fireman of the avenue, helmet on his head and axe over his shoulder, on a rough block of granite. A
+// figure of our own again: place, size, dress and the first line on the stone are those of the real one.
+void fireman(const Site& s) {
+    const Color stone(178, 172, 160), bronze(98, 84, 64);
+    const Ring foot = {{-.62f, -1.32f}, {.6f, -1.34f}, {.64f, .52f}, {.1f, .58f}, {-.6f, .55f}};
+    const Ring head = {{-.55f, -1.25f}, {.54f, -1.28f}, {.57f, .45f}, {.06f, .5f}, {-.54f, .48f}};
+    s.loft(foot, -.2f, foot, .12f, M_GRANITE, stone.scale(.92f));
+    s.loft(foot, .12f, head, .66f, M_GRANITE, stone);
+    Ring top = head;
+    for (auto& p : top) p = p * .975f;
+    s.loft(head, .66f, top, .71f, M_GRANITE, stone.scale(1.03f), true);
+    if (s.fine)
+        plainLetters(s.m, "AO BOMBEIRO VOLUNT\u00c1RIO", s.P(.605f, -1.18f, .5f), s.D(0, 1),
+                     normalize(s.D(-.12f, 0, 1)), .075f, stone.scale(.55f), .004f, .008f);
+    const float k = 1.86f / 1.74f;
+    meshFigure(
+        s.m, "fireman", s.fine, M_BRONZE, bronze, [&](vec3 p) { return s.P(p.z * k, p.x * k, .71f + p.y * k); },
+        [&](vec3 n) { return s.D(n.z, n.x, n.y); });
+}
 void advertBoard(const Site& s) {  // an empty frame on a foot
     s.box(0, 0, .14f, .3f, -.1f, .32f, M_STEEL, Color(58, 60, 62));
     s.box(0, 0, .09f, .68f, .32f, 2.2f, M_STEEL, Color(70, 73, 75), true, true);
@@ -517,6 +549,7 @@ void steelDrum(const Site& s) {  // a waste bin sunk into the ground
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     if (model == "square lantern") squareLantern(s);
     else if (model == "parking sign") parkingSign(s);
+    else if (model == "bus sign") busSign(s);
     else if (model == "hump sign") triangleSign(s);
     else if (model == "stop sign") stopSign(s);
     else if (model == "no turn") noTurn(s);
@@ -533,6 +566,7 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "two stones") twoStones(s);
     else if (model == "flower bench") flowerBench(s);
     else if (model == "gowned man") gownedMan(s);
+    else if (model == "fireman") fireman(s);
     else if (model == "advert board") advertBoard(s);
     else if (model == "ticket machine") ticketMachine(s);
     else if (model == "steel drum") steelDrum(s);
