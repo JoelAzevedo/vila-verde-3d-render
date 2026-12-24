@@ -11,21 +11,6 @@ const float SIZE = 27, LINE = 35;                 // letters of the facts, and f
 const float BUTTONS = 84, BUTTON = 54, GAP = 12;  // where the languages are, below the top of the column
 const float OUT = .22f, IN = .4f;                 // seconds in which one fact goes and the next comes
 
-std::vector<std::string> broken(const Text& t, const std::string& s, float size, float width, int f) {
-    std::vector<std::string> out;
-    std::string line;
-    for (size_t i = 0; i < s.size();) {
-        const size_t end = std::min(s.find(' ', i), s.size());
-        const std::string word = s.substr(i, end - i), longer = line.empty() ? word : line + ' ' + word;
-        if (!line.empty() && t.width(longer, size, f) > width) {
-            out.push_back(line);
-            line = word;
-        } else line = longer;
-        i = end + 1;
-    }
-    if (!line.empty()) out.push_back(line);
-    return out;
-}
 double readingTime(const std::string& s) { return 1.6 + double(s.size()) / 20; }
 }  // namespace
 
@@ -61,7 +46,7 @@ void StartScreen::place(float w, float h, float scale) {
     x = std::round((W - width) / 2);
     size_t most = 2;  // the column stands still, however long a fact is
     for (auto& f : facts)
-        for (auto& s : f.text) most = std::max(most, broken(*font, s, SIZE * S, width, 1).size());
+        for (auto& s : f.text) most = std::max(most, font->lines(s, SIZE * S, width, 1).size());
     top = std::round(std::max(20 * S, (H - (140 + LINE * float(most)) * S) / 2));
 }
 int StartScreen::under(vec2 m) const {
@@ -103,7 +88,7 @@ void StartScreen::loading(Ui& u, float w, float h, float scale, const char* stag
         fact = (fact + 1) % facts.size();
         lines.clear();
     }
-    if (lines.empty()) lines = broken(*font, facts[fact].text[l], SIZE * S, width, 1);
+    if (lines.empty()) lines = font->lines(facts[fact].text[l], SIZE * S, width, 1);
     const float t = float(now - since), a = clampv(leaving ? 1 - t / OUT : t / IN, 0.f, 1.f);
     u.text(x, top + 136 * S, SIZE * S, facts[fact].when[l], GREEN.withA(int(255 * a)));
     for (size_t i = 0; i < lines.size(); i++)

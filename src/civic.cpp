@@ -25,95 +25,276 @@ static void downpipe(Mesh& m, const Wall& q, float u, float z0, float z1) {
     m.tube(q.P(u, z0, .16f), q.P(u, z1, .16f), .055f, .055f, 6, M_PLAIN, Color(34, 36, 38));
 }
 
+// A picture of blue and white tiles: a frame of scrolls round lines of writing, not to be read from the street.
+static void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, float high) {
+    const Color blue(58, 92, 158), pale(150, 176, 214);
+    auto R = [&](float a, float b, float c, float d, Color k, float o) {
+        q.rect(m, u + a * wide, u + b * wide, z + c * high, z + d * high, .031f + o, M_PLAIN, k);
+    };
+    R(-.5f, .5f, .44f, .5f, blue, 0), R(-.5f, .5f, -.5f, -.44f, blue, 0), R(-.5f, -.46f, -.5f, .5f, blue, 0),
+        R(.46f, .5f, -.5f, .5f, blue, 0);
+    for (int k = 0; k < 9; k++) {
+        const float x = -.42f + .105f * float(k);
+        for (float y : {-.38f, .38f})
+            disc(m, q, u + x * wide, z + y * high, .05f, .035f, .034f, M_PLAIN, k & 1 ? pale : blue, 8);
+    }
+    for (int k = 0; k < 5; k++)
+        for (float x : {-.41f, .41f})
+            disc(m, q, u + x * wide, z + (-.26f + .13f * float(k)) * high, .035f, .05f, .034f, M_PLAIN,
+                 k & 1 ? blue : pale, 8);
+    disc(m, q, u, z + .24f * high, .09f, .08f, .034f, M_PLAIN, blue, 14);
+    disc(m, q, u, z + .24f * high, .055f, .05f, .036f, M_PLAIN, Color(236, 240, 244), 12);
+    for (int k = 0; k < 4; k++)
+        R(-.3f + .03f * float(k % 2), .3f - .04f * float((k + 1) % 2), .06f - .1f * float(k), .09f - .1f * float(k),
+          blue, .002f);
+    for (float y = -.5f; y < .5f; y += .1667f) R(-.5f, .5f, y, y + .004f, Color(206, 210, 214), .004f);
+    for (float x = -.5f; x < .5f; x += .1111f) R(x, x + .0025f, -.5f, .5f, Color(206, 210, 214), .004f);
+}
+// The old street lantern on a curled bracket.
+static void wallLantern(Mesh& m, const Wall& q, float u, float z) {
+    const Color iron(30, 32, 34);
+    m.tube(q.P(u, z - .55f, .02f), q.P(u, z + .1f, .02f), .018f, .018f, 6, M_STEEL, iron);
+    m.tube(q.P(u, z, .02f), q.P(u, z + .06f, .68f), .016f, .014f, 6, M_STEEL, iron);
+    vec3 last = q.P(u, z - .5f, .03f);
+    for (int k = 1; k <= 8; k++) {
+        const float t = float(k) / 8;
+        const vec3 p = q.P(u, z - .5f + .5f * std::sin(t * PI / 2), .03f + .5f * (1 - std::cos(t * PI / 2)));
+        m.tube(last, p, .012f, .012f, 5, M_STEEL, iron);
+        last = p;
+    }
+    const vec2 c = q.at(u, .68f);
+    const float y = z + .06f;
+    m.tube(toWorld(c, y - .03f), toWorld(c, y + .08f), .05f, .02f, 6, M_STEEL, iron);
+    for (int k = 0; k < 4; k++) {  // four panes that widen upwards
+        const vec2 a = k == 0 ? q.d : k == 1 ? q.n : k == 2 ? -q.d : -q.n, b = perpL(a);
+        const vec3 p0 = toWorld(c + (a + b) * .075f, y - .42f), p1 = toWorld(c + (a - b) * .075f, y - .42f),
+                   p2 = toWorld(c + (a - b) * .13f, y - .1f), p3 = toWorld(c + (a + b) * .13f, y - .1f);
+        m.quad(p1, p0, p3, p2, M_LAMP, Color(236, 232, 214));
+        m.tube(p0, p3, .009f, .009f, 4, M_STEEL, iron);
+        const vec3 top = toWorld(c, y + .02f);
+        const uint32_t f = m.vert(p2, {a.x, .6f, -a.y}, M_STEEL, 0, 0, iron);
+        m.vert(p3, {a.x, .6f, -a.y}, M_STEEL, 0, 0, iron);
+        m.vert(top, {a.x, .6f, -a.y}, M_STEEL, 0, 0, iron);
+        m.tri(f, f + 1, f + 2);
+    }
+    m.tube(toWorld(c, y - .45f), toWorld(c, y - .41f), .06f, .1f, 8, M_STEEL, iron);
+}
+// Joinery of a window as it is made in the town: a dark line against the stone, white frame and two leaves with one
+// bar each under a fanlight; tall ones have a white panel at the foot.
+void sashes(Mesh& m, const Wall& q, float u0, float u1, float z0, float z1, float panel, Color line, bool arch) {
+    const Color white(240, 240, 236);
+    const float W = u1 - u0, r = arch ? W / 2 : 0, zs = z1 - r, mid = (u0 + u1) / 2;
+    auto bar = [&](float a, float b, float lo, float hi, float o0, float o1, Color c) {
+        q.slab(m, a, b, lo, hi, o0, o1, M_PLAIN, c);
+    };
+    bar(u0, u0 + .035f, z0, zs, -.2f, -.03f, line);
+    bar(u1 - .035f, u1, z0, zs, -.2f, -.03f, line);
+    if (!arch) bar(u0, u1, z1 - .035f, z1, -.2f, -.03f, line);
+    const float a = u0 + .035f, b = u1 - .035f, top = arch ? zs : z1 - .035f,
+                over = arch ? zs - .02f : z0 + (z1 - z0) * .72f;
+    bar(a, a + .06f, z0, top, -.17f, -.08f, white);
+    bar(b - .06f, b, z0, top, -.17f, -.08f, white);
+    if (!arch) bar(a, b, top - .06f, top, -.17f, -.08f, white);
+    bar(a, b, z0, z0 + .07f, -.17f, -.075f, white);
+    bar(a, b, over - .035f, over + .035f, -.17f, -.07f, white);
+    bar(mid - .045f, mid + .045f, z0, over, -.17f, -.07f, white);
+    if (!arch) bar(mid - .02f, mid + .02f, over, top, -.17f, -.09f, white);
+    const float foot = panel > 0 ? z0 + panel : z0;
+    if (panel > 0) {
+        bar(a, b, z0, foot, -.17f, -.1f, white);
+        for (float u : {a + .1f, mid + .08f})
+            bar(u, u + W / 2 - .24f, z0 + .13f, foot - .07f, -.1f, -.085f, white.scale(.94f));
+    }
+    const float cross = foot + (over - foot) * .5f;
+    bar(a, b, cross - .015f, cross + .015f, -.17f, -.09f, white);
+    if (!arch) return;
+    const int K = 14;  // the round head: line, frame and three rays
+    for (int k = 0; k < K; k++) {
+        const float t0 = PI * float(k) / K, t1 = PI * float(k + 1) / K;
+        auto P = [&](float t, float R, float o) { return q.P(mid - R * std::cos(t), zs + R * std::sin(t), o); };
+        m.quad(P(t0, r - .035f, -.03f), P(t1, r - .035f, -.03f), P(t1, r, -.03f), P(t0, r, -.03f), q.N(), M_PLAIN, line,
+               {0, 0}, {1, 1});
+        m.quad(P(t0, r - .095f, -.08f), P(t1, r - .095f, -.08f), P(t1, r - .035f, -.08f), P(t0, r - .035f, -.08f),
+               q.N(), M_PLAIN, white, {0, 0}, {1, 1});
+    }
+    for (float t : {PI / 4, PI / 2, 3 * PI / 4}) {
+        const vec3 c = q.P(mid, zs, -.09f),
+                   e = q.P(mid - (r - .06f) * std::cos(t), zs + (r - .06f) * std::sin(t), -.09f);
+        m.tube(c, e, .016f, .016f, 5, M_PLAIN, white);
+    }
+}
+// Round tiles seen from the front along the lower edge of a roof.
+void eaveTiles(Mesh& m, vec3 a, vec3 b, vec3 out, Color c, float step) {
+    const float L = length(b - a);
+    const vec3 d = (b - a) / std::max(L, 1e-4f), back = normalize(vec3(-out.x, .42f, -out.z)) * .5f;
+    const int n = std::max(1, int(L / step));
+    for (int k = 0; k < n; k++) {
+        const float w = L / float(n), r = w * .42f, h = .5f + .5f * std::sin(float(k) * 12.9898f + a.x);
+        const vec3 p = a + d * (w * (float(k) + .5f));
+        const Color t = c.scale(.82f + .3f * h);
+        const int S = 5;
+        for (int i = 0; i < S; i++) {
+            const float t0 = PI * float(i) / S, t1 = PI * float(i + 1) / S;
+            const vec3 n0 = d * -std::cos(t0) + vec3(0, std::sin(t0), 0),
+                       n1 = d * -std::cos(t1) + vec3(0, std::sin(t1), 0);
+            const vec3 A = p + n0 * r, B = p + n1 * r;
+            const uint32_t v = m.vert(A, n0, M_BRICK, 0, 0, t);
+            m.vert(B, n1, M_BRICK, .1f, 0, t);
+            m.vert(B + back, n1, M_BRICK, .1f, .5f, t);
+            m.vert(A + back, n0, M_BRICK, 0, .5f, t);
+            m.tri(v, v + 1, v + 2);
+            m.tri(v, v + 2, v + 3);
+        }
+        m.quad(p - d * r, p + d * r, p + d * (r * .7f) + vec3(0, r * .7f, 0), p - d * (r * .7f) + vec3(0, r * .7f, 0),
+               out, M_PLAIN, Color(62, 44, 36), {0, 0}, {1, 1});
+    }
+}
+
 // ---------------------------------------------------------------- the library, in the former town hall. Its front
 // looks north over the square: a granite centre with three arches, one long balcony and the arms in a round gable.
+// Heights and places of the openings were measured on two pictures of June 2026 (one of the front, one of the east
+// side); P is the pavement at its foot.
 void meshLibrary(const World& w, const Building& b, Mesh& m) {
     float lo, hi;
     w.ter.range(b.fp, lo, hi);
-    const float z0 = hi + .45f, z1 = z0 + 4.7f, z2 = z1 + 4.6f, H = 3.55f;
+    const float P = hi + .05f, z0 = P + .6f, z1 = P + 5.15f, z2 = P + 9.25f, H = 3.95f;
     const Ring& r = b.fp;
+    const Color st(204, 184, 152), dk(178, 162, 136), green(28, 52, 42);
     Trim t;
-    t.w = .22f;
+    t.w = .23f;
     t.out = .06f;
-    t.col = GRANITE;
-    t.depth = .3f;
-    t.reveal = WHITE;
+    t.col = st;
+    t.depth = .22f;
+    t.reveal = st;
     t.door = Color(74, 50, 36);
+    t.pane = 3;
     for (size_t i = 0; i < r.size(); i++) {
         Wall q(r[i], r[(i + 1) % r.size()]);
         const bool north = dot(q.n, SOUTH) < -.9f, south = dot(q.n, SOUTH) > .9f, east = dot(q.n, EAST) > .9f;
         const float c = q.L / 2;
         const uint32_t seed = uint32_t(i * 911 + 5);
-        q.rect(m, 0, q.L, lo - .6f, z0, 0, M_ASHLAR, GRANITE_DK);
+        q.rect(m, 0, q.L, lo - .6f, P - .05f, 0, M_GRANITE, dk);
+        q.slab(m, 0, q.L, P - .3f, z0, 0, .07f, M_GRANITE, dk.scale(.96f));
+        for (float u = 1.4f; u < q.L; u += 1.55f)
+            q.slab(m, u - .004f, u + .004f, P - .2f, z0 - .01f, .07f, .073f, M_PLAIN, Color(92, 82, 66));
         auto windows = [&](const Wall& e, const std::vector<float>& at) {
             std::vector<Open> g, u;
             for (float x : at) {
-                g.push_back({x - .575f, x + .575f, z0 + 1.05f, z0 + 3.55f, OK::Window, false, 0, 0});
-                u.push_back({x - .575f, x + .575f, z1 + .95f, z1 + 3.2f, OK::Window, false, 0, 0});
+                g.push_back({x - .515f, x + .515f, P + 1.5f, P + 3.86f, OK::Window, false, 0, 0});
+                u.push_back({x - .515f, x + .515f, P + 6.62f, P + 8.92f, OK::Window, false, 0, 0});
             }
             face(m, e, z0, z1, g, t, M_PLASTER, WHITE, seed);
             face(m, e, z1, z2, u, t, M_PLASTER, WHITE, seed + 7);
+            for (auto& k : g) sashes(m, e, k.u0, k.u1, k.z0, k.z1, .42f, green, false);
+            for (auto& k : u) sashes(m, e, k.u0, k.u1, k.z0, k.z1, 0, green, false);
             if (north)
                 for (float x : at)
-                    for (float z : {z0 + 3.95f, z1 + 3.6f})
-                        e.slab(m, x - .95f, x + .95f, z, z + .16f, 0, .2f, M_GRANITE, GRANITE);
+                    for (float z : {P + 4.09f, P + 9.15f}) {
+                        e.slab(m, x - .85f, x + .85f, z - .13f, z - .02f, 0, .075f, M_GRANITE,
+                               st);  // ears and a small cornice
+                        e.slab(m, x - .9f, x + .9f, z - .02f, z + .09f, 0, .19f, M_GRANITE, st.scale(.95f));
+                    }
         };
         if (!north) {
             const int n = south ? 7 : 8;
             std::vector<float> at;
-            for (int k = 0; k < n; k++) at.push_back(1.95f + (q.L - 3.9f) * k / float(n - 1));
+            for (int k = 0; k < n; k++) at.push_back(2.8f + (q.L - 5.6f) * float(k) / float(n - 1));
             windows(q, at);
-            for (float u : {1.05f, q.L - 1.05f}) downpipe(m, q, u, z0 + .1f, z2);
+            for (float u : {1.45f, q.L * .63f, q.L - 1.05f}) downpipe(m, q, u, P + .05f, z2);
             if (east) {  // tile picture between the middle windows
-                q.slab(m, c - .72f, c + .72f, z0 + 1.7f, z0 + 3.2f, 0, .05f, M_GRANITE, GRANITE);
-                q.rect(m, c - .6f, c + .6f, z0 + 1.82f, z0 + 3.08f, .06f, M_AZULEJO, Color(214, 226, 240));
+                const float u = at[3] + 1.33f;
+                q.slab(m, u - .7f, u + .7f, P + 4.12f, P + 5.02f, 0, .03f, M_PLASTER, Color(232, 236, 240));
+                tilePicture(m, q, u, P + 4.57f, 1.36f, .88f);
+                const float k = 2.2f;  // box of the electricity company
+                q.slab(m, k, k + .62f, P, P + 1.02f, 0, .26f, M_CONCRETE, Color(196, 190, 180));
+                q.slab(m, k - .03f, k + .65f, P + 1.02f, P + 1.08f, 0, .3f, M_CONCRETE, Color(184, 178, 168));
+                wallLantern(m, q, .35f, P + 4.75f);
             }
         } else {
             Wall a = part(q, 0, c - H), e = part(q, c + H, q.L), k = part(q, c - H, c + H, .28f);
-            windows(a, {2.85f, 5.95f});
-            windows(e, {e.L - 5.95f, e.L - 2.85f});
-            Wall(q.at(c - H), q.at(c - H, .28f)).rect(m, 0, .28f, lo - .6f, z2, 0, M_GRANITE, GRANITE);
-            Wall(q.at(c + H, .28f), q.at(c + H)).rect(m, 0, .28f, lo - .6f, z2, 0, M_GRANITE, GRANITE);
-            k.rect(m, 0, k.L, lo - .6f, z0, 0, M_GRANITE, GRANITE_DK);
+            windows(a, {2.6f, 5.65f});
+            windows(e, {e.L - 5.65f, e.L - 2.6f});
+            Wall(q.at(c - H), q.at(c - H, .28f)).rect(m, 0, .28f, lo - .6f, z2, 0, M_GRANITE, st);
+            Wall(q.at(c + H, .28f), q.at(c + H)).rect(m, 0, .28f, lo - .6f, z2, 0, M_GRANITE, st);
+            k.rect(m, 0, H - .8f, lo - .6f, z0, 0, M_GRANITE, dk);
+            k.rect(m, H + .8f, k.L, lo - .6f, z0, 0, M_GRANITE, dk);
             Trim s = t;
-            s.reveal = GRANITE;
             s.w = .2f;
-            face(m, k, z0, z1,
-                 {{H - 3.f, H - 1.7f, z0 + .02f, z0 + 3.45f, OK::Arch, true, 0, 0},
-                  {H - .8f, H + .8f, z0 + .02f, z0 + 3.7f, OK::Door, true, 0, 0},
-                  {H + 1.7f, H + 3.f, z0 + .02f, z0 + 3.45f, OK::Arch, true, 0, 0}},
-                 s, M_GRANITE, GRANITE, seed);
-            face(m, k, z1, z2,
-                 {{H - 2.98f, H - 1.72f, z1 + .06f, z1 + 3.3f, OK::French, true, 0, 0},
-                  {H - .68f, H + .68f, z1 + .06f, z1 + 3.45f, OK::French, true, 0, 0},
-                  {H + 1.72f, H + 2.98f, z1 + .06f, z1 + 3.3f, OK::French, true, 0, 0}},
-                 s, M_GRANITE, GRANITE, seed + 9);
-            for (float u : {0.f, k.L - .42f}) k.slab(m, u, u + .42f, z0, z2, 0, .1f, M_GRANITE, GRANITE);
-            for (float u : {H - 1.36f, H + 1.02f}) k.slab(m, u, u + .34f, z0, z2, 0, .07f, M_GRANITE, GRANITE);
-            for (float u = .5f; u < k.L; u += (k.L - 1) / 6)
-                k.slab(m, u - .1f, u + .1f, z1 - .62f, z1 - .2f, 0, .62f, M_GRANITE, GRANITE);
-            ironBalcony(m, k, .1f, k.L - .1f, z1, .98f, GRANITE);
-            k.slab(m, -.1f, k.L + .1f, z2 - .02f, z2 + .52f, 0, .46f, M_GRANITE, GRANITE);
+            const std::vector<Open> low = {{H - 2.95f, H - 1.65f, z0 + .45f, P + 4.4f, OK::Arch, true, 0, 0},
+                                           {H - .8f, H + .8f, z0, P + 4.62f, OK::Void, true, 0, 0},
+                                           {H + 1.65f, H + 2.95f, z0 + .45f, P + 4.4f, OK::Arch, true, 0, 0}},
+                                    high = {{H - 2.92f, H - 1.68f, z1 + .3f, z2 - .32f, OK::French, true, 0, 0},
+                                            {H - .66f, H + .66f, z1 + .3f, z2 - .2f, OK::French, true, 0, 0},
+                                            {H + 1.68f, H + 2.92f, z1 + .3f, z2 - .32f, OK::French, true, 0, 0}};
+            face(m, k, z0, z1, low, s, M_GRANITE, st, seed);
+            face(m, k, z1, z2, high, s, M_GRANITE, st, seed + 9);
+            sashes(m, k, low[0].u0, low[0].u1, low[0].z0, low[0].z1, .5f, green, true);
+            sashes(m, k, low[2].u0, low[2].u1, low[2].z0, low[2].z1, .5f, green, true);
+            for (auto& o : high) sashes(m, k, o.u0, o.u1, o.z0, o.z1, .55f, green, true);
+            for (float u : {0.f, k.L - .5f}) k.slab(m, u, u + .5f, P - .2f, z2, 0, .1f, M_GRANITE, st);
+            for (float u : {H - 1.36f, H + 1.0f}) {
+                k.slab(m, u, u + .36f, z0, z1 - .7f, 0, .08f, M_GRANITE, st);
+                k.slab(m, u, u + .36f, z1 + .3f, z2, 0, .08f, M_GRANITE, st);
+            }
+            for (float u = .55f; u < k.L; u += (k.L - 1.1f) / 6) {  // brackets under the balcony
+                k.slab(m, u - .11f, u + .11f, z1 - .5f, z1 - .02f, 0, .3f, M_GRANITE, st);
+                k.slab(m, u - .11f, u + .11f, z1 - .28f, z1 - .02f, .3f, .72f, M_GRANITE, st.scale(.97f));
+            }
+            ironBalcony(m, k, .1f, k.L - .1f, z1 + .2f, 1.0f, st);
             // round gable with the arms of the municipality
-            const float zg = z2 + .5f;
-            k.slab(m, -.05f, k.L + .05f, zg, zg + .3f, -.45f, .2f, M_GRANITE, GRANITE);
-            lunette(m, k, H, zg + .28f, 3.4f, 2.75f, -.35f, .06f, M_GRANITE, GRANITE);
-            lunette(m, k, H, zg + .28f, 3.52f, 2.87f, -.4f, .2f, M_GRANITE, GRANITE, .89f);
-            arms(m, part(k, 0, k.L, .06f), H, zg + .42f, 1.5f);
+            const float zg = z2 + .85f;
+            k.slab(m, -.05f, k.L + .05f, zg - .02f, zg + .3f, -.45f, .2f, M_GRANITE, dk);
+            lunette(m, k, H, zg + .28f, 3.4f, 2.6f, -.35f, .06f, M_GRANITE, dk);
+            lunette(m, k, H, zg + .28f, 3.52f, 2.72f, -.4f, .2f, M_GRANITE, dk.scale(.95f), .89f);
+            arms(m, part(k, 0, k.L, .06f), H, zg + .42f, 1.42f);
             for (int s2 = -1; s2 <= 1; s2 += 2) {  // scrolls at its foot
-                disc(m, k, H + 2.1f * float(s2), zg + .85f, .42f, .42f, .12f, M_GRANITE, GRANITE_DK, 14);
+                disc(m, k, H + 2.1f * float(s2), zg + .85f, .42f, .42f, .12f, M_GRANITE, dk, 18);
+                disc(m, k, H + 2.1f * float(s2), zg + .85f, .26f, .26f, .16f, M_GRANITE, st, 14);
                 pinnacle(m, k.at(H + (H - .1f) * float(s2), -.12f), q.d, zg + .3f, .8f);
             }
-            steps(m, k.at(H), q.d, q.n, 3.1f, z0, std::min(z0 - .1f, w.ter.at(k.at(H, 1.6f)) + .02f));
+            {  // the way in goes down to the pavement: four steps inside, the leaves folded back
+                const float deep = 1.9f;
+                const Color shade(120, 108, 90), wood(82, 54, 40);
+                for (float u : {H - .8f, H + .8f}) {
+                    const Wall j = u < H ? Wall(k.at(u), k.at(u, -deep)) : Wall(k.at(u, -deep), k.at(u));
+                    j.rect(m, 0, deep, P - .1f, P + 3.82f, 0, M_GRANITE, shade);
+                    j.rect(m, u < H ? .35f : deep - 1.25f, u < H ? 1.25f : deep - .35f, P + .62f, P + 3.7f, .04f,
+                           M_DOOR, wood.withA(255));
+                }
+                for (int n = 0; n < 4; n++)
+                    m.box(k.at(H, -.45f - .3f * float(n) - .5f), q.d, .8f, .5f, P - .2f, P + .15f * float(n + 1),
+                          M_GRANITE, st.scale(.7f));
+                k.rect(m, H - .8f, H + .8f, P, P + 4.62f, -deep, M_PLAIN, Color(34, 30, 28));
+            }
+            for (float u : {c - H - .45f, c + H + .45f}) wallLantern(m, q, u, P + 4.6f);
         }
-        q.slab(m, 0, q.L, z0 - .02f, z0 + .75f, 0, .08f, M_ASHLAR, GRANITE);
     }
-    quoins(m, r, z0 - .3f, z2, .85f, .09f);
-    band(m, r, z1 - .14f, z1 + .1f, .12f);
-    band(m, r, z2 - .02f, z2 + .3f, .2f);
-    band(m, r, z2 + .3f, z2 + .52f, .42f);
-    const float pitch = .42f, eave = z2 + .52f + .5f * pitch;
-    hipRoof(m, r, .5f, eave, pitch, 9, TILES, GRANITE);
+    // corner piers in courses, string course, cornice in three steps, round tiles along its edge
+    quoins(m, r, P - .25f, z2, .82f, .09f);
+    quoins(m, r, P - .28f, z0 + .28f, .86f, .16f);
+    for (size_t i = 0; i < r.size(); i++) {
+        const Wall q(r[i], r[(i + 1) % r.size()]);
+        for (float z = z0 + .75f; z < z2 - .2f; z += .52f)
+            for (float u : {-.09f, q.L - .82f})
+                q.slab(m, u, u + .91f, z, z + .008f, .09f, .093f, M_PLAIN, Color(96, 86, 68));
+    }
+    auto ledge = [&](float z, float h, float out, Color c) { band(m, r, z, z + h, out, c); };
+    ledge(z1, .1f, .1f, st);
+    ledge(z1 + .1f, .12f, .13f, st);
+    ledge(z1 + .22f, .08f, .18f, st.scale(.95f));
+    ledge(z2 - .05f, .25f, .1f, st);
+    ledge(z2 + .2f, .2f, .2f, st.scale(.97f));
+    ledge(z2 + .4f, .22f, .34f, st);
+    ledge(z2 + .62f, .23f, .5f, dk);
+    const float pitch = .42f, eave = z2 + .87f + .5f * pitch;
+    hipRoof(m, r, .5f, eave, pitch, 9, TILES, dk);
+    for (size_t i = 0; i < r.size(); i++) {
+        const Wall q(r[i], r[(i + 1) % r.size()]);
+        if (dot(q.n, SOUTH) < -.9f) {  // the round gable stands before the middle of the front
+            eaveTiles(m, q.P(-.5f, z2 + .92f, .56f), q.P(q.L / 2 - H - .1f, z2 + .92f, .56f), q.N(), TILES, .21f);
+            eaveTiles(m, q.P(q.L / 2 + H + .1f, z2 + .92f, .56f), q.P(q.L + .5f, z2 + .92f, .56f), q.N(), TILES, .21f);
+        } else eaveTiles(m, q.P(-.5f, z2 + .92f, .56f), q.P(q.L + .5f, z2 + .92f, .56f), q.N(), TILES, .21f);
+    }
     OBB o = orientedBox(r);
     const float top = eave + std::min(o.hu, o.hv) * pitch;
     {  // lantern with an iron finial at the top, dormer on the south slope
@@ -125,8 +306,11 @@ void meshLibrary(const World& w, const Building& b, Mesh& m) {
         }
         m.box(o.c, EAST, 1.02f, 1.02f, top + 1.15f, top + 1.27f, M_PLASTER, WHITE, true, true);
         pyramid(m, o.c, EAST, 1.05f, top + 1.27f, .85f, M_TILE, TILES);
-        m.tube(toWorld(o.c, top + 2.f), toWorld(o.c, top + 3.5f), .05f, .02f, 6, M_PLAIN, IRON);
-        m.box(o.c, EAST, .4f, .025f, top + 2.75f, top + 2.8f, M_PLAIN, IRON, true, true);
+        m.tube(toWorld(o.c, top + 2.f), toWorld(o.c, top + 4.1f), .05f, .02f, 6, M_PLAIN, IRON);
+        for (float up : {2.35f, 2.8f, 3.2f})
+            m.tube(toWorld(o.c, top + up), toWorld(o.c, top + up + .16f), up < 2.5f ? .2f : .12f, .03f, 10, M_PLAIN,
+                   IRON);
+        m.box(o.c, EAST, .3f, .025f, top + 3.5f, top + 3.55f, M_PLAIN, IRON, true, true);
         vec2 d = o.c + SOUTH * 7.4f;
         float z = eave + (std::min(o.hu, o.hv) - 7.4f) * pitch;
         m.box(d, SOUTH, 1.1f, .62f, z - .6f, z + 1.05f, M_PLASTER, WHITE);
@@ -178,6 +362,8 @@ void meshCourt(const World& w, const Building& b, Mesh& m) {
             u2.push_back(over);
             face(m, q, z0, z1, g2, t, M_PLASTER, WHITE, seed);
             face(m, q, z1, z2, u2, t, M_PLASTER, WHITE, seed + 9);
+            for (auto& k : g) sashes(m, q, k.u0, k.u1, k.z0, k.z1, 0, Color(222, 222, 216), false);
+            for (auto& k : u) sashes(m, q, k.u0, k.u1, k.z0, k.z1, .55f, Color(222, 222, 216), false);
             for (auto& k : g)  // window grilles
                 m.quad(q.P(k.u0, k.z0, .03f), q.P(k.u1, k.z0, .03f), q.P(k.u1, k.z1, .03f), q.P(k.u0, k.z1, .03f),
                        q.N(), M_RAIL, IRON, {0, 0}, {k.u1 - k.u0, 1});
@@ -268,11 +454,20 @@ void meshCourt(const World& w, const Building& b, Mesh& m) {
         low.push_back(p);
     makeCCW(low);
     hipRoof(m, low, .55f, z2 + .22f + .55f * .4f, .4f, 7, dark, WHITE);
+    auto rims = [&](const Ring& e, float over, float z) {
+        const Ring o = toPolys(inflate({toPath(e)}, over, true))[0].outer;
+        for (size_t i = 0; i < o.size(); i++) {
+            const Wall q(o[i], o[(i + 1) % o.size()]);
+            if (q.L > .6f) eaveTiles(m, q.P(0, z, .02f), q.P(q.L, z, .02f), q.N(), dark);
+        }
+    };
+    rims(low, .55f, z2 + .3f);
     Ring head = {E.at(S), E.at(E.L), E.at(E.L, -D), E.at(S, -D)};
     makeCCW(head);
     walls(m, head, z2, z3, M_PLASTER, WHITE);
     band(m, head, z3 - .05f, z3 + .3f, .3f);
     hipRoof(m, head, .25f, z3 + .3f + .25f * .42f, .42f, 5, dark, WHITE);
+    rims(head, .25f, z3 + .38f);
     for (float u : {.9f, 3.2f, N.L - 3.2f, N.L - .9f}) {
         vec2 p = N.at(u, -.1f);
         m.box(p, N.d, .34f, .34f, z3 + .3f, z3 + .85f, M_GRANITE, GRANITE);
@@ -467,7 +662,7 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
 // ---------------------------------------------------------------- the old manor across the avenue: a tower of rubble
 // granite with an arched porch at its corner, and a long wing of two storeys with green doors and small panes
 void meshManor(const World& w, const Building& b, Mesh& m) {
-    const Color rough(250, 241, 224), frame(212, 199, 172), green(58, 98, 78), teal(58, 112, 116), gutter(54, 88, 74);
+    const Color rough(242, 228, 203), frame(208, 194, 166), green(58, 98, 78), teal(58, 112, 116), gutter(54, 88, 74);
     const OBB o = orientedBox(b.fp);
     vec2 u = o.hu > o.hv ? o.u : o.v;
     if (u.y < 0) u = -u;
@@ -574,6 +769,8 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
             m.tube(q.P(-over, top + .05f, over + .05f), q.P(q.L + over, top + .05f, over + .05f), .045f, .045f, 7,
                    M_PLAIN, gutter);
             q.slab(m, 0, q.L, top - .02f, top + .12f, 0, .16f, M_GRANITE, frame);
+            const float rim = top + .12f - over * (k ? .42f : .5f) + .1f;
+            eaveTiles(m, q.P(-over, rim, over + .02f), q.P(q.L + over, rim, over + .02f), q.N(), Color(196, 128, 92));
             if (dot(q.n, v) > .9f)
                 for (float x : k ? std::vector<float>{q.L * .135f, q.L * .95f} : std::vector<float>{q.L - .5f})
                     m.tube(q.P(x, z0 - .2f, .1f), q.P(x, top + .05f, .1f), .038f, .038f, 7, M_PLAIN, gutter);
@@ -607,6 +804,195 @@ void meshManor(const World& w, const Building& b, Mesh& m) {
            frame, true);
     m.tube(q.P(3.95f, ground + .13f, reach - .04f), q.P(3.95f, ground + .13f, reach + .26f), .16f, .16f, 14, M_GRANITE,
            frame, true);
+}
+
+// The music academy, once the jail of the district: yellow panels in a frame of granite, a portal with a round
+// pediment, two round windows with iron bars, a coat of arms. The front was read off a street-level picture of 2024
+// whose place is known; the left end of the roof comes down lower than the rest.
+void meshAcademy(const World& w, const Building&, Mesh& m) {
+    const vec2 a(-174.56f, 176.83f), b(-159.33f, 168.84f), in = normalize(vec2(.4647f, .8857f)) * 8.f;
+    const Wall q(a, b);
+    const float g = w.floorAt(q.at(q.L / 2, 1.2f)), L = q.L;
+    const Color stone(196, 190, 176), old(168, 163, 150), yellow(238, 222, 160), cream(230, 224, 208), red(112, 32, 40),
+        white(236, 238, 236), glass(34, 38, 44), iron(44, 44, 46), tile(150, 96, 74), wood(96, 72, 56);
+    // a flat piece of the front with holes, at some distance before the wall
+    auto sheet = [&](const Wall& f, Ring outer, std::vector<Ring> holes, float out, Mat mt, Color c) {
+        Poly y;
+        makeCCW(outer);
+        y.outer = outer;
+        for (auto& h : holes) {
+            makeCCW(h);
+            y.holes.push_back(Ring(h.rbegin(), h.rend()));
+        }
+        Ring v;
+        std::vector<uint32_t> ix;
+        triangulate(y, v, ix);
+        const uint32_t k = uint32_t(m.v.size());
+        for (vec2 p : v) m.vert(f.P(p.x, g + p.y, out), f.N(), mt, p.x, p.y, c);
+        for (uint32_t t : ix) m.i.push_back(k + t);
+    };
+    auto rect = [](float u0, float u1, float z0, float z1) { return Ring{{u0, z0}, {u1, z0}, {u1, z1}, {u0, z1}}; };
+    auto round = [](float u, float z, float r, int n = 40) {
+        Ring o;
+        for (int k = 0; k < n; k++)
+            o.push_back(
+                {u + r * std::cos(2 * PI * float(k) / float(n)), z + r * std::sin(2 * PI * float(k) / float(n))});
+        return o;
+    };
+    auto lining = [&](const Ring& r, float o0, float o1, Color c) {  // the inner faces of a hole
+        for (size_t k = 0; k < r.size(); k++) {
+            const vec2 e = r[k], f = r[(k + 1) % r.size()];
+            m.quad(q.P(f.x, g + f.y, o1), q.P(e.x, g + e.y, o1), q.P(e.x, g + e.y, o0), q.P(f.x, g + f.y, o0),
+                   M_GRANITE, c);
+        }
+    };
+    const Ring left = rect(.62f, 5.81f, .6f, 5.58f), right = rect(10.89f, L - .56f, .6f, 5.78f),
+               roundL = round(3.29f, 2.03f, .58f), roundR = round(13.8f, 2.0f, .58f),
+               small = rect(13.42f, 14.35f, 4.64f, 5.73f), door = rect(7.2f, 8.58f, .36f, 2.52f),
+               middle = rect(7.05f, 8.72f, 4.42f, 5.48f);
+    sheet(q, {{-.02f, -.8f}, {L + .02f, -.8f}, {L + .02f, 7.42f}, {3.75f, 7.42f}, {-.02f, 6.2f}},
+          {left, right, door, middle}, .045f, M_ASHLAR, stone);
+    sheet(q, left, {roundL}, 0, M_PLASTER, yellow);
+    sheet(q, right, {roundR, small}, 0, M_PLASTER, yellow);
+    for (auto& r : {left, right}) lining(r, 0, .045f, stone);
+    for (float u : {3.29f, 13.8f}) {
+        const float z = u < 5 ? 2.03f : 2.0f;
+        sheet(q, round(u, z, .85f), {round(u, z, .58f)}, .07f, M_GRANITE, old);
+        for (int k = 0; k < 40; k++) {
+            const float t0 = 2 * PI * float(k) / 40, t1 = 2 * PI * float(k + 1) / 40;
+            m.quad(q.P(u + .85f * std::cos(t0), g + z + .85f * std::sin(t0), .07f),
+                   q.P(u + .85f * std::cos(t0), g + z + .85f * std::sin(t0), 0),
+                   q.P(u + .85f * std::cos(t1), g + z + .85f * std::sin(t1), 0),
+                   q.P(u + .85f * std::cos(t1), g + z + .85f * std::sin(t1), .07f), M_GRANITE, old);
+        }
+        lining(round(u, z, .58f), -.26f, .07f, old);
+        disc(m, q, u, g + z, .6f, .6f, -.24f, M_GLASS, glass, 40);
+        for (int k = -2; k <= 2; k++) {
+            const float d = .19f * float(k), h = std::sqrt(std::max(0.f, .58f * .58f - d * d));
+            q.slab(m, u + d - .011f, u + d + .011f, g + z - h, g + z + h, -.03f, -.008f, M_STEEL, iron);
+            q.slab(m, u - h, u + h, g + z + d - .011f, g + z + d + .011f, -.035f, -.012f, M_STEEL, iron);
+        }
+        for (int k = 0; k < 24; k++) {  // stones of the ring
+            const float t = 2 * PI * float(k) / 24;
+            m.tube(q.P(u + .59f * std::cos(t), g + z + .59f * std::sin(t), .073f),
+                   q.P(u + .84f * std::cos(t), g + z + .84f * std::sin(t), .073f), .006f, .006f, 3, M_PLAIN,
+                   Color(110, 104, 92));
+        }
+    }
+    auto casement = [&](const Ring& r, int leaves, float frame) {  // white windows
+        const float u0 = r[0].x, u1 = r[1].x, z0 = g + r[0].y, z1 = g + r[2].y;
+        lining(r, -.2f, .05f, stone);
+        q.rect(m, u0, u1, z0, z1, -.17f, M_GLASS, glass);
+        for (int k = 0; k < leaves; k++) {
+            const float l = lerp(u0, u1, float(k) / float(leaves)), e = lerp(u0, u1, float(k + 1) / float(leaves));
+            for (auto& s4 : {std::array<float, 4>{l, l + .06f, z0, z1},
+                             {e - .06f, e, z0, z1},
+                             {l, e, z0, z0 + .07f},
+                             {l, e, z1 - .07f, z1}})
+                q.slab(m, s4[0], s4[1], s4[2], s4[3], -.17f, -.11f, M_PLAIN, white);
+        }
+        if (frame <= 0) return;
+        for (auto& s4 : {std::array<float, 4>{u0 - frame, u0, z0 - frame, z1 + frame},
+                         {u1, u1 + frame, z0 - frame, z1 + frame},
+                         {u0, u1, z0 - frame, z0},
+                         {u0, u1, z1, z1 + frame}})
+            q.slab(m, s4[0], s4[1], s4[2], s4[3], 0, .06f, M_GRANITE, stone);
+    };
+    casement(small, 2, .3f);
+    casement(middle, 3, 0);
+    // the portal: frame, cornice, a round pediment
+    lining(door, -.35f, .05f, stone);
+    q.slab(m, 6.72f, 7.2f, g + .1f, g + 2.95f, 0, .13f, M_GRANITE, stone);
+    q.slab(m, 8.58f, 9.06f, g + .1f, g + 2.95f, 0, .13f, M_GRANITE, stone);
+    q.slab(m, 7.2f, 8.58f, g + 2.52f, g + 2.95f, 0, .13f, M_GRANITE, stone);
+    q.slab(m, 6.4f, 9.38f, g + 2.95f, g + 3.07f, 0, .24f, M_GRANITE, old);
+    q.slab(m, 6.24f, 9.54f, g + 3.07f, g + 3.17f, 0, .36f, M_GRANITE, old);
+    lunette(m, q, 7.89f, g + 3.17f, 1.6f, .62f, 0, .16f, M_GRANITE, stone, 0);
+    lunette(m, q, 7.89f, g + 3.17f, 1.68f, .72f, 0, .34f, M_GRANITE, old, .84f);
+    q.rect(m, 7.2f, 8.58f, g + .36f, g + 2.52f, -.33f, M_STEEL, red);
+    for (int k = 0; k < 2; k++)  // two leaves with panes
+        for (int c = 0; c < 2; c++)
+            for (int r = 0; r < 4; r++) {
+                const float u = 7.28f + .67f * float(k) + .29f * float(c), z = g + 1.02f + .36f * float(r);
+                q.rect(m, u, u + .25f, z, z + .32f, -.325f, M_GLASS, glass);
+            }
+    q.slab(m, 7.885f, 7.895f, g + .36f, g + 2.52f, -.33f, -.315f, M_PLAIN, Color(40, 14, 18));
+    for (int k = 0; k < 3; k++)
+        q.slab(m, 5.2f + .45f * float(k), 10.6f - .45f * float(k), g - .5f, g + .12f * float(k + 1), 0,
+               1.35f - .36f * float(k), M_GRANITE, stone.scale(.97f));
+    // the coat of arms
+    {
+        Ring shield = {{2.74f, 5.42f}, {2.74f, 4.8f}};
+        for (int k = 0; k <= 10; k++)
+            shield.push_back(
+                {3.275f - .535f * std::cos(PI * float(k) / 10), 4.8f - .55f * std::sin(PI * float(k) / 10)});
+        shield.push_back({3.81f, 5.42f});
+        makeCCW(shield);
+        sheet(q, shield, {}, .13f, M_GRANITE, old);
+        for (size_t k = 0; k < shield.size(); k++) {
+            const vec2 e = shield[k], f = shield[(k + 1) % shield.size()];
+            m.quad(q.P(e.x, g + e.y, .13f), q.P(e.x, g + e.y, 0), q.P(f.x, g + f.y, 0), q.P(f.x, g + f.y, .13f),
+                   M_GRANITE, old);
+        }
+        for (float x : {-.36f, -.12f, .12f, .36f}) {  // the crown of a town: four towers on a wall
+            q.slab(m, 3.275f + x - .085f, 3.275f + x + .085f, g + 5.56f, g + 5.9f, 0, .15f, M_GRANITE, old);
+            q.slab(m, 3.275f + x - .028f, 3.275f + x + .028f, g + 5.62f, g + 5.76f, .15f, .152f, M_PLAIN,
+                   Color(70, 66, 58));
+        }
+        q.slab(m, 2.76f, 3.79f, g + 5.42f, g + 5.58f, 0, .15f, M_GRANITE, old);
+        q.slab(m, 3.06f, 3.49f, g + 4.66f, g + 5.2f, .13f, .16f, M_GRANITE, stone);  // arms on it are too worn to read
+    }
+    // ---- the other sides
+    const vec2 c = b + in, d = a + in;
+    const Wall e(b, c), n(c, d), l(d, a);
+    Trim t;
+    t.w = .16f;
+    t.col = stone;
+    t.frame = white;
+    t.reveal = stone;
+    t.door = red;
+    face(m, e, g - .8f, g + 7.4f,
+         {{2.2f, 3.15f, g + 4.55f, g + 5.65f},
+          {1.5f, 2.1f, g + 1.1f, g + 1.75f},
+          {2.35f, 3.25f, g + .1f, g + 2.2f, OK::Door},
+          {3.5f, 4.1f, g + 1.1f, g + 1.75f}},
+         t, M_PLASTER, cream, 771);
+    face(m, l, g - .8f, g + 6.15f, {{2.4f, 3.35f, g + 1.3f, g + 2.6f}, {5, 5.95f, g + 1.3f, g + 2.6f}}, t, M_PLASTER,
+         cream, 772);
+    n.rect(m, 0, L, g - .8f, g + 7.4f, 0, M_PLASTER, cream);
+    for (const Wall* k : {&e, &l}) {
+        k->slab(m, 0, k->L, g - .8f, g + .5f, 0, .04f, M_GRANITE, stone);
+        k->slab(m, k == &e ? 0.f : k->L - .5f, k == &e ? .5f : k->L, g, g + (k == &e ? 7.4f : 6.15f), 0, .045f,
+                M_ASHLAR, stone);
+    }
+    // ---- cornice and roof
+    q.slab(m, 3.75f, L + .1f, g + 7.18f, g + 7.42f, 0, .16f, M_GRANITE, old);
+    e.slab(m, 0, e.L, g + 7.22f, g + 7.42f, 0, .1f, M_GRANITE, old);
+    const vec2 k0 = q.at(3.75f), k1 = k0 + in;
+    hipRoof(m, {k0, b, c, k1}, .62f, g + 7.7f, .44f, 9, tile, wood);
+    eaveTiles(m, q.P(3.2f, g + 7.52f, .64f), q.P(L + .62f, g + 7.52f, .64f), q.N(), tile);
+    eaveTiles(m, e.P(-.62f, g + 7.52f, .64f), e.P(e.L + .62f, g + 7.52f, .64f), e.N(), tile);
+    {  // the lower slope over the left end
+        const float u0 = -.6f, u1 = 3.78f, z0 = g + 6.12f, z1 = g + 7.5f, T = .16f;
+        const vec2 back = in + normalize(in) * .6f;
+        auto P = [&](float u, float v, float z) {
+            return toWorld(q.at(u, .62f) + (back + normalize(in) * .62f) * v, z);
+        };
+        const vec3 N = normalize(cross(P(u1, 0, z1) - P(u0, 0, z0), P(u0, 1, z0) - P(u0, 0, z0)));
+        const vec3 up = N.y < 0 ? -N : N;
+        m.quad(P(u0, 0, z0 + T), P(u1, 0, z1 + T), P(u1, 1, z1 + T), P(u0, 1, z0 + T), up, M_TILE, tile, {0, 0},
+               {4.4f, 9});
+        m.quad(P(u0, 1, z0), P(u1, 1, z1), P(u1, 0, z1), P(u0, 0, z0), -up, M_WOOD, wood, {0, 0}, {4.4f, 9});
+        m.quad(P(u0, 0, z0), P(u1, 0, z1), P(u1, 0, z1 + T), P(u0, 0, z0 + T), q.N(), M_PLASTER, tile.scale(.8f),
+               {0, 0}, {4.4f, T});
+        m.quad(P(u0, 1, z0), P(u0, 0, z0), P(u0, 0, z0 + T), P(u0, 1, z0 + T), l.N(), M_PLASTER, tile.scale(.8f),
+               {0, 0}, {9, T});
+        eaveTiles(m, P(u0, 1, z0 + T * .6f), P(u0, 0, z0 + T * .6f), l.N(), tile);
+        const vec2 y0 = q.at(0) + in, y1 = q.at(3.75f) + in;
+        m.quad(toWorld(y1, g + 6), toWorld(y0, g + 6), toWorld(y0, g + 6.2f), toWorld(y1, g + 7.45f), n.N(), M_PLASTER,
+               cream, {0, 0}, {3.75f, 1.2f});
+    }
+    for (float u : {.12f, L - .12f}) downpipe(m, q, u, g, g + (u < 1 ? 6.1f : 7.4f));
 }
 
 }  // namespace vv

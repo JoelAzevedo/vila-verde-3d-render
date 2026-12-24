@@ -17,6 +17,8 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 | ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A avenida ao anoitecer / The avenue at dusk](docs/images/evening.jpg) |
 | ![Uma esplanada junto à biblioteca / Café tables by the library](docs/images/people.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
 | ![O hospital, com as lâminas brancas à frente das janelas / The hospital with its white fins](docs/images/hospital.jpg) | ![Carros numa rua calcetada / Cars in a street of granite setts](docs/images/cars.jpg) |
+| ![O parque infantil e os plátanos do jardim / The playground and the planes of the park](docs/images/park.jpg) | ![A capela de Santo António no seu adro / The chapel of Santo António in its yard](docs/images/chapel.jpg) |
+| ![A capela do Senhor do Ribeiro / The small chapel of Senhor do Ribeiro](docs/images/ribeiro.jpg) | ![A academia de música, a antiga cadeia / The music academy, once the jail](docs/images/academy.jpg) |
 | ![Uma casa antiga com a pintura a cair, na Praça de Santo António / An old house losing its paint on Praça de Santo António](docs/images/street.jpg) | ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) |
 
 ![O centro inteiro, sobre o relevo medido / The whole centre, on the measured ground](docs/images/overview.jpg)
@@ -30,9 +32,9 @@ lado de fora dessa linha só há o relevo, com uma curva de nível a cada 5 metr
 As versões até à 1.2.0 iam até 2 km da biblioteca. Os dados dessa área continuam neste repositório, para alargar o modelo
 mais tarde: [como se faz](docs/DATA.md#the-edge-of-the-model).
 
-Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mudar a hora e a data e medir distâncias. Há
-pessoas nos passeios e nas esplanadas e carros a circular. Tal como na rua, não se passa através de paredes, muros,
-árvores, carros nem pessoas.
+Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, ler a história dos sítios por onde passa, mudar
+a hora e a data e medir distâncias. Há pessoas nos passeios e nas esplanadas e carros a circular. Tal como na rua, não se
+passa através de paredes, muros, árvores, carros nem pessoas.
 
 Ao abrir, o programa pergunta se quer continuar em português ou em inglês. Enquanto carrega, mostra factos da história da
 vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
@@ -43,8 +45,8 @@ vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 21 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -53,16 +55,28 @@ Estes dois links dão sempre a versão mais recente. As versões numeradas, com 
 - O programa não tem assinatura digital. Na primeira vez, o Windows pode avisar que protegeu o PC: carregue em «Mais
   informações» e depois em «Executar mesmo assim».
 
+### Histórias dos sítios
+
+Treze marcas verdes mostram os sítios com história. Estão numeradas do mais importante para o menos. Clique numa e um cartão
+conta o que ali aconteceu, com as datas e as fontes. No fim, propõe o sítio seguinte e o que está mais perto: um clique leva-o
+até lá. A tecla `I` ou o botão «Histórias» mostra a lista completa. A pé, o programa avisa quando passa ao lado de um deles.
+
+![O cartão com a história do monumento aos mortos da Grande Guerra](docs/images/story-pt.jpg)
+
+Só é contado o que está numa fonte, e quando as fontes não chegam, o texto diz isso mesmo. As de cada sítio estão em
+[docs/DATA.md](docs/DATA.md#stories-of-the-places). Para juntar um sítio, basta copiar uma entrada em `data/stories.json`.
+
 ### O que é real e o que é estimado
 
 | Parte do modelo | De onde vem |
 |---|---|
 | Limite do modelo | **Oficial.** A «zona central» do programa estratégico de reabilitação urbana de Vila Verde, de novembro de 2022, lida à vista no mapa da câmara à escala 1:5000. A linha foi alargada até 57,5 hectares para não cortar ao meio as ruas e as casas que estão sobre ela. |
 | Terreno | **Medido por topógrafos.** 889 altitudes lidas nas plantas da câmara: 787 num levantamento à escala 1:1000, com um erro até 40 cm, e 102 num mapa à escala 1:10 000, nas zonas a que o primeiro não chega. Metade do terreno do modelo fica a menos de 10 cm dos pontos do levantamento e nove em cada dez a menos de 40 cm. Fora do centro vem de dados da NASA, com um ponto a cada 30 m. |
-| Contornos e telhados dos 428 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
+| Contornos e telhados dos 430 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
 | Fachadas de 313 edifícios | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. Os lados que não se veem da rua são estimados. |
-| Os outros 115 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
-| Biblioteca, câmara municipal, tribunal, solar, capela, igreja matriz, Praça do Município e avenida dos plátanos | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Os outros 117 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
+| Biblioteca, câmara municipal, tribunal, solar, igreja matriz, academia de música, capelas de Santo António e do Senhor do Ribeiro, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Obras de artistas vivos: o monumento aos Lenços de Namorados, as pinturas do coração no parque infantil e a imagem do nicho | **Simplificadas de propósito.** Estão no sítio certo e com o tamanho certo, mas não são cópias. |
 | Ruas, caminhos, ribeiros, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos nas que foram medidas na fotografia aérea. |
 | Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. |
 | Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um. As espécies vêm das imagens da rua onde estas chegam. |
@@ -145,8 +159,10 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 | `M`, `U` | Minimapa; esconder todos os painéis |
 | `P` | Guardar uma imagem |
 | `G` | Velocidade do desenho, em imagens por segundo |
+| Clique numa marca verde | Ler a história do sítio |
+| `I`, `Enter` | Lista das histórias; ir para a seguinte |
 | `H` | Mostrar estes controlos |
-| `F11`, `Esc` | Ecrã inteiro; sair |
+| `F11`, `Esc` | Ecrã inteiro; fechar o cartão, depois sair |
 
 Os pontos de interesse são a biblioteca (1), a Praça do Município (2), a igreja matriz (3), a capela de Santo António (4),
 a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o hospital (8) e a escola secundária (9).
@@ -179,7 +195,7 @@ Isto diz respeito às posições no mapa. A fidelidade do mapa ao terreno depend
 ```
 
 `--cam` recebe os metros para leste e para norte da biblioteca, a altura acima do chão em metros, a direção da bússola, a
-inclinação e o campo de visão. `--samples` define quantos fotogramas se juntam numa imagem, 24 se não indicar nada.
+inclinação e o campo de visão. `--story 5` mostra a quinta história com o seu cartão. `--samples` define quantos fotogramas se juntam numa imagem, 24 se não indicar nada.
 `--help` mostra as restantes opções. Num computador sem ecrã, ponha `xvfb-run` antes do comando.
 
 ### No navegador
@@ -207,7 +223,7 @@ O script verifica a escala, cria os dois ficheiros e envia-os para o ramo
 início passam a dar a versão nova e as anteriores mantêm os seus. `tools/release.sh --build` só cria os ficheiros, na pasta
 `dist`. As ferramentas de que precisa estão no início do script.
 
-Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git clone --single-branch`.
+Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git clone --single-branch`.
 
 ### O código
 
@@ -219,7 +235,8 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | `src/roads.cpp` | Ruas, passeios, lancis, marcas, passadeiras, pontes, água; nivela o terreno à volta |
 | `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; pavilhões, edifícios públicos e telhados |
 | `src/front.cpp`, `src/yards.cpp` | Fachadas a partir dos apontamentos feitos na rua; muros, gradeamentos, sebes, portões e árvores talhadas |
-| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal e solar; Praça do Município; igreja matriz e o seu adro; capela e outras igrejas |
+| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal, solar e academia de música; Praça do Município; igreja matriz e o seu adro; outras igrejas |
+| `src/chapel.cpp`, `src/park.cpp`, `src/carve.h` | As duas capelas; monumentos, fontes, parque infantil e canteiros do jardim; o que ajuda a talhar pedra e ferro |
 | `src/nature.cpp`, `src/models.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e bancos |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | Os modelos dos carros, a partir das suas curvas; o trânsito |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | As figuras das pessoas e os seus movimentos; o que fazem; por onde vão |
@@ -229,6 +246,7 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Desenho: sombras, reflexos, neblina, fusão de fotogramas, curva de tons |
 | `src/textures.cpp`, `data/textures/` | Materiais e folhas |
 | `src/start.cpp`, `src/words.h`, `data/history.json` | Escolha da língua, ecrã de carregamento e factos da história da vila, em português e em inglês |
+| `src/stories.cpp`, `data/stories.json` | Marcas, cartões e textos das histórias dos sítios, em português e em inglês |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Janela, câmara, controlos e painéis; dados e ícone dentro do `.exe` de Windows |
 | `web/` | Página à volta da versão para o navegador, com o seu próprio ecrã de carregamento |
 | `tools/release.sh`, `tools/standalone.py` | Criam e publicam uma versão; juntam a versão para o navegador num só ficheiro |
@@ -270,9 +288,9 @@ Outside that line there is only the relief, with a contour line for every 5 metr
 Versions up to 1.2.0 reached 2 km from the library. The data of that area is still in this repository, so that the model can
 grow again later: [how to do it](docs/DATA.md#the-edge-of-the-model).
 
-Written in C++17 with OpenGL. You can fly over the town or walk through its streets, change the time and date, and measure
-distances. There are people on the pavements and outside the cafés, and cars on the road. As in the street, nobody passes
-through walls, fences, trees, cars or people.
+Written in C++17 with OpenGL. You can fly over the town or walk through its streets, read the story of the places you pass,
+change the time and date, and measure distances. There are people on the pavements and outside the cafés, and cars on the road.
+As in the street, nobody passes through walls, fences, trees, cars or people.
 
 When it opens, the program asks whether to go on in English or in Portuguese. While it loads, it shows facts from the history
 of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
@@ -283,8 +301,8 @@ of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 21 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
@@ -293,16 +311,28 @@ These two links always give the newest version. The numbered versions, each with
 - The program has no digital signature. The first time, Windows may say that it protected your PC: choose "More info" and then
   "Run anyway".
 
+### Stories of the places
+
+Thirteen green markers show the places that have a story. They are numbered from the most important to the least. Click one and a
+card tells what happened there, with dates and sources. At the end it suggests the next place and the closest one: a click takes
+you there. The `I` key or the button "Stories" shows the whole list. On foot, the program tells you when you pass by one of them.
+
+![The card with the story of the war memorial](docs/images/story-en.jpg)
+
+Only what a source says is told, and where the sources fall short, the text says so. Those of each place are in
+[docs/DATA.md](docs/DATA.md#stories-of-the-places). To add a place, copy an entry in `data/stories.json`.
+
 ### What is real and what is estimated
 
 | Part of the model | Where it comes from |
 |---|---|
 | Edge of the model | **Official.** The "zona central" of the strategic programme for the urban renewal of Vila Verde, November 2022, read by eye from the council's map at 1:5,000. The line was widened to 57.5 hectares, so that it does not cut the streets and houses that lie on it in half. |
 | Ground | **Measured by surveyors.** 889 heights read from the council's plans: 787 in a survey at 1:1,000, good to 40 cm, and 102 on a map at 1:10,000 where the first does not reach. Half of the model's ground is within 10 cm of the survey's points and nine in ten within 40 cm. Outside the centre it comes from NASA data with a point every 30 m. |
-| Outlines and roofs of the 428 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
+| Outlines and roofs of the 430 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
 | Fronts of 313 buildings | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Sides that cannot be seen from a street are estimated. |
-| The other 115 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
-| Library, town hall, court, manor, chapel, parish church, Praça do Município and the plane avenue | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
+| The other 117 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
+| Library, town hall, court, manor, parish church, music academy, chapels of Santo António and Senhor do Ribeiro, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
+| Works of living artists: the memorial to the sweetheart handkerchiefs, the paintings on the heart in the playground, the picture in the shrine | **Simplified on purpose.** They stand in the right place at the right size, but they are not copies. |
 | Streets, paths, streams, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except where they were measured on the aerial photo. |
 | Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. |
 | Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one. Species come from street pictures where these reach. |
@@ -384,8 +414,10 @@ Windows PC yet. It has not been tried on macOS.
 | `M`, `U` | Minimap; hide all panels |
 | `P` | Save a picture |
 | `G` | Drawing speed, in pictures per second |
+| Click a green marker | Read the story of the place |
+| `I`, `Enter` | List of the stories; go to the next one |
 | `H` | Show these controls |
-| `F11`, `Esc` | Full screen; quit |
+| `F11`, `Esc` | Full screen; close the card, then quit |
 
 The landmarks are the library (1), Praça do Município (2), the new parish church (3), the chapel of Santo António (4), Praça da
 República (5), the fairground (6), the fire station (7), the hospital (8) and the secondary school (9).
@@ -418,7 +450,7 @@ This is about positions on the map. How closely the map follows the ground is up
 ```
 
 `--cam` takes metres east and north of the library, metres above the ground, compass direction, tilt and field of view.
-`--samples` sets how many frames are blended into a picture, 24 if you leave it out. `--help` lists the rest. On a machine
+`--story 5` shows the fifth story with its card. `--samples` sets how many frames are blended into a picture, 24 if you leave it out. `--help` lists the rest. On a machine
 without a screen, put `xvfb-run` in front.
 
 ### In a web browser
@@ -446,7 +478,7 @@ The script checks the scale, makes the two files and pushes them to the branch
 links at the top then give the new version, and earlier versions keep theirs. `tools/release.sh --build` only makes the files,
 in the folder `dist`. The tools it needs are listed at the top of the script.
 
-Each version takes about 40 MB in that branch. To get the code alone, use `git clone --single-branch`.
+Each version takes about 50 MB in that branch. To get the code alone, use `git clone --single-branch`.
 
 ### The code
 
@@ -458,7 +490,8 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | `src/roads.cpp` | Streets, pavements, kerbs, markings, crossings, bridges, water; levels the ground around them |
 | `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; halls, public buildings and roofs |
 | `src/front.cpp`, `src/yards.cpp` | House fronts from the notes taken in the street; walls, railings, hedges, gates and clipped trees |
-| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Library, court, town hall and manor; Praça do Município; the parish church with its terrace; chapel and other churches |
+| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Library, court, town hall, manor and music academy; Praça do Município; the parish church with its terrace; other churches |
+| `src/chapel.cpp`, `src/park.cpp`, `src/carve.h` | The two chapels; monuments, fountains, playground and beds of the park; tools for carving stone and iron |
 | `src/nature.cpp`, `src/models.cpp` | Fields, woods, street furniture and names; trees, lamps and benches |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | The models of the cars, from their curves; the traffic |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | The figures of the people and how they move; what they do; which way they take |
@@ -468,6 +501,7 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Drawing: shadows, mirror images, haze, frame blending, tone curve |
 | `src/textures.cpp`, `data/textures/` | Materials and leaves |
 | `src/start.cpp`, `src/words.h`, `data/history.json` | Choice of the language, loading screen and facts from the history of the town, in English and Portuguese |
+| `src/stories.cpp`, `data/stories.json` | Markers, cards and texts of the stories of the places, in English and in Portuguese |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Window, camera, controls and panels; data and icon inside the Windows `.exe` |
 | `web/` | The page around the browser version, with a loading screen of its own |
 | `tools/release.sh`, `tools/standalone.py` | Make and publish a version; pack the browser version into one file |

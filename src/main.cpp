@@ -1,6 +1,7 @@
 // Vila Verde Centro - window, input, camera, on-screen information and offscreen screenshots.
 #include "renderer.h"
 #include "start.h"
+#include "stories.h"
 #include "words.h"
 #include <algorithm>
 #include <atomic>
@@ -29,6 +30,8 @@ using namespace vv;
 #ifdef __EMSCRIPTEN__
 EM_JS(void, pageStage, (const char* name, float from, float to, double seconds),
       { Module.stage(UTF8ToString(name), from, to, seconds); });
+EM_JS(void, pageCursor, (int hand), { Module.canvas.style.cursor = hand ? 'pointer' : 'auto'; });
+EM_JS(void, pageSay, (const char* text), { document.getElementById('said').textContent = UTF8ToString(text); });
 #endif
 
 #ifndef VV_VERSION
@@ -97,9 +100,12 @@ struct App {
         0;  // pixels per CSS pixel when the program runs inside the web page, which has its own buttons; else 0
     bool clockRun = false;
 
-    void say(const std::string& s) {
+    Stories stories;
+    bool onCard = false, landing = false;  // the button went down on a card; the flight ends on foot
+
+    void say(const std::string& s, float seconds = 2.6f) {
         toastText = s;
-        toast = 2.6f;
+        toast = seconds;
     }
     // The closest place inside the model, a few steps from its edge.
     vec2 nearestInside(vec2 p) const {
@@ -111,25 +117,44 @@ struct App {
             }
         return best;
     }
-    Camera placeCam(int k) const {
-        const Place& p = PLACES[k];
+    Camera aim(vec2 at, float h, vec2 target, float th, float fov = 62) const {
         Camera c;
-        c.eye = toWorld(p.at, world.groundAt(p.at) + p.h);
-        vec3 t = toWorld(p.target, world.ter.at(p.target) + p.th), d = normalize(t - c.eye);
+        c.eye = toWorld(at, world.groundAt(at) + h);
+        const vec3 t = toWorld(target, world.ter.at(target) + th), d = normalize(t - c.eye);
         c.yaw = std::atan2(d.x, -d.z);
         c.pitch = std::asin(d.y);
-        c.fov = k == 0 ? 50.f : 62.f;
+        c.fov = fov;
         return c;
+    }
+    Camera placeCam(int k) const {
+        const Place& p = PLACES[k];
+        return aim(p.at, p.h, p.target, p.th, k == 0 ? 50.f : 62.f);
     }
     void go(int k) {
         if (!ready || k < 0 || k >= NPLACES) return;
+        flyTo(placeCam(k));
+        say(tr(PLACES[k].en, PLACES[k].pt));
+    }
+    // To the place of a story, which then stands in the part of the picture that its card leaves free.
+    void visit(int k) {
+        if (!ready || k < 0 || k >= int(stories.all.size())) return;
+        const Stories::Story& s = stories.all[size_t(k)];
+        const bool foot = walk;
+        Camera c = aim(s.eye, s.h, s.target, s.th);
+        const float focal = float(fbH) / 2 / std::tan(c.fov * PI / 360);
+        if (float(fbW) / ui < 620) c.pitch -= std::atan(.24f * float(fbH) / focal);
+        else c.yaw -= std::atan(std::min(209 * ui, .22f * float(fbW)) / focal);
+        flyTo(c);
+        landing = foot;
+    }
+    void flyTo(const Camera& c) {
         from = cam;
-        to = placeCam(k);
-        float d = length(to.eye - from.eye);
+        to = c;
+        const float d = length(to.eye - from.eye);
         fly = true;
         flyT = 0;
         flyD = clampv(.9f + d / 900, 1.1f, 3.6f);
-        walk = false;
+        walk = landing = false;
         // high enough to pass over the houses on the way
         flyUp = 0;
         for (int i = 1; i < 80; i++) {
@@ -141,10 +166,9 @@ struct App {
         flyUp = std::min(flyUp, 90.f);
         while (to.yaw - from.yaw > PI) to.yaw -= 2 * PI;
         while (to.yaw - from.yaw < -PI) to.yaw += 2 * PI;
-        say(tr(PLACES[k].en, PLACES[k].pt));
     }
     static constexpr float BODY = .32f;  // half the width of whoever walks
-    void setWalk(bool on) {
+    void setWalk(bool on, bool tell = true) {
         walk = on;
         vy = 0;
         if (on) {
@@ -155,7 +179,7 @@ struct App {
             cam.pitch = clampv(cam.pitch, -.4f, .5f);
             cam.fov = 66;
         }
-        say(on ? tr("Walking, eyes at 1.70 m", "A pé, com os olhos a 1,70 m") : tr("Flying", "A voar"));
+        if (tell) say(on ? tr("Walking, eyes at 1.70 m", "A pé, com os olhos a 1,70 m") : tr("Flying", "A voar"));
     }
     bool pick(vec2 px, vec3& hit) const {
         mat4 inv = inverse(r.viewProj);
@@ -185,7 +209,8 @@ struct App {
 #ifndef __EMSCRIPTEN__
         if (k == GLFW_KEY_F11) return fullScreen();
         if (k == GLFW_KEY_ESCAPE) {
-            if (glfwGetWindowMonitor(win)) fullScreen();
+            if (stories.reading()) stories.close();
+            else if (glfwGetWindowMonitor(win)) fullScreen();
             else glfwSetWindowShouldClose(win, 1);
             return;
         }
@@ -198,6 +223,7 @@ struct App {
         }
 #endif
         if (!ready) return;
+        if (k == GLFW_KEY_ESCAPE) stories.close();
         bool sh = mods & GLFW_MOD_SHIFT;
         if (k >= GLFW_KEY_0 && k <= GLFW_KEY_9) go(k - GLFW_KEY_0);
         switch (k) {
@@ -206,6 +232,14 @@ struct App {
             case GLFW_KEY_F1: help = !help; break;
             case GLFW_KEY_M: mini = !mini; break;
             case GLFW_KEY_G: stats = !stats; break;
+            case GLFW_KEY_I: stories.list(); break;
+            case GLFW_KEY_ENTER:
+            case GLFW_KEY_KP_ENTER:
+                if (const int n = stories.next(); stories.reading() && n >= 0) {
+                    stories.open(n);
+                    visit(n);
+                }
+                break;
             case GLFW_KEY_U: uiOn = !uiOn; break;
             case GLFW_KEY_L:
                 labelMode = (labelMode + 1) % 3;
@@ -263,6 +297,8 @@ struct App {
         }
     }
     void click(vec2 p) {
+        int to;
+        if (uiOn && stories.click(p, to)) return visit(to);
         if (!measure) return;
         vec3 h;
         if (!pick(p, h)) return;
@@ -346,6 +382,11 @@ struct App {
             if (t >= 1) {
                 fly = false;
                 cam = to;
+                if (landing) {
+                    const float pitch = cam.pitch;
+                    setWalk(true, false);
+                    cam.pitch = pitch;
+                }
             }
             if (fw || sd || up) fly = false;
             return;
@@ -405,7 +446,32 @@ struct App {
         const float S = ui, W = float(fbW), H = float(fbH);
         const Color ink(255, 255, 255), dim(255, 255, 255, 178), panel(16, 24, 26, 176), red(226, 74, 58);
         bool narrow = W / S < 620;
-        labels();
+        const bool low = H / S < 520 && !narrow,           // a phone held sideways: the card takes the whole height
+            above_ = page > 0 && W / S < 1480 && !narrow;  // the credit of the map stands under the first panel
+        const Stories::View v{world,
+                              r.text,
+                              r.viewProj,
+                              cam.eye,
+                              W,
+                              H,
+                              S,
+                              (low      ? 14
+                               : above_ ? 118
+                                        : 100) *
+                                  S,
+                              H - (page > 0 ? 84 : 52) * S,
+                              H - (touch      ? 262
+                                   : page > 0 ? 170
+                                              : 138) *
+                                      S,
+                              touch ? vec2(-1, -1) : mouse,
+                              dt,
+                              !fly && cam.eye.y - world.land(toMap(cam.eye)) < 9};
+        std::vector<Stories::Box> used = {{0, 0, 330 * S, 100 * S}, {W - 220 * S, 0, W, 80 * S}};
+        if (mini && !touch) used.push_back({W - 210 * S, H - 282 * S, W, H});
+        stories.panel(u, v, used);
+        if (labelMode < 2) stories.markers(u, v, used);
+        labels(used);
         if (measure > 1) {
             auto P = [&](vec3 p, vec2& o) {
                 vec4 c = r.viewProj.mul(p);
@@ -455,10 +521,12 @@ struct App {
                                                 cam.eye.y - g, cam.eye.y);
         float pw =
             std::max({r.text.width(t, 19 * S), r.text.width(s, 12.5f * S, 1), r.text.width(s3, 12.5f * S, 1)}) + 28 * S;
-        u.box(14 * S, 14 * S, pw, 74 * S, 10 * S, panel);
-        u.text(28 * S, 40 * S, 19 * S, t, ink);
-        u.text(28 * S, 59 * S, 12.5f * S, s, dim, 0, 1);
-        u.text(28 * S, 76 * S, 12.5f * S, s3, dim, 0, 1);
+        if (!low || !stories.reading()) {
+            u.box(14 * S, 14 * S, pw, 74 * S, 10 * S, panel);
+            u.text(28 * S, 40 * S, 19 * S, t, ink);
+            u.text(28 * S, 59 * S, 12.5f * S, s, dim, 0, 1);
+            u.text(28 * S, 76 * S, 12.5f * S, s3, dim, 0, 1);
+        }
         // clock
         static const char* mon[2][12] = {{"January", "February", "March", "April", "May", "June", "July", "August",
                                           "September", "October", "November", "December"},
@@ -507,12 +575,13 @@ struct App {
         }
         // minimap
         if (mini && !narrow && !touch) {
-            float R = 84 * S, x = W - R - 20 * S, y = H - R - (page > 0 && W / S < 1180 ? 92 : 20) * S,
+            float R = 84 * S, x = W - R - 20 * S, y = H - R - (page > 0 && W / S < 1340 ? 92 : 20) * S,
                   span = walk || cam.eye.y - g < 40 ? 260.f : clampv((cam.eye.y - g) * 2.2f, 330.f, EDGE * .82f);
             u.ring(x, y, R + 4 * S, R + 4 * S, Color(16, 24, 26, 210));
             vec2 centre = span > EDGE * .7f || length(m) > EDGE ? mid : m;
             if (length(m) > EDGE) span = EDGE * .82f;
             u.minimap(x, y, R, centre, span, cam.yaw, H);
+            stories.onMap(u, centre, span, cam.yaw, x, y, R, S);
             vec2 off = m - centre;
             float ss = std::sin(cam.yaw), cc = std::cos(cam.yaw);
             vec2 q((off.x * cc - off.y * ss) / span * R, -(off.x * ss + off.y * cc) / span * R);
@@ -526,7 +595,7 @@ struct App {
             u.ring(x + n.x, y + n.y, 9 * S, 9 * S, Color(16, 24, 26, 235));
             u.text(x + n.x - r.text.width("N", 11 * S) / 2, y + n.y + 4 * S, 11 * S, "N", ink);
         }
-        {  // the credit the map's licence asks for, wherever there is room
+        if (!low || !stories.reading()) {  // the credit the map's licence asks for, wherever there is room
             const std::string credit =
                 tr("Map © OpenStreetMap contributors, Overture Maps, Microsoft; land use © DGT",
                    "Mapa © colaboradores do OpenStreetMap, Overture Maps, Microsoft; uso do solo © DGT");
@@ -542,7 +611,8 @@ struct App {
             std::string k =
                 walk ? tr("WASD walk, Shift run, F fly", "WASD andar, Shift correr, F voar")
                      : tr("WASD fly, Q E down and up, F walk", "WASD voar, Q E descer e subir, F andar a pé");
-            k += tr(", drag to look, 1 to 9 places, H help", ", arrastar para olhar, 1 a 9 locais, H ajuda");
+            k += tr(", drag to look, 1 to 9 places, I stories, H help",
+                    ", arrastar para olhar, 1 a 9 locais, I histórias, H ajuda");
             u.text(18 * S, H - 18 * S, 12.5f * S, k, Color(255, 255, 255, 215), .3f, 1);
         }
         if (help) {
@@ -554,6 +624,8 @@ struct App {
                                   {"F", tr("Walk or fly", "Andar a pé ou voar")},
                                   {tr("1 to 9, 0", "1 a 9, 0"), tr("Go to a landmark, 0 for the overview",
                                                                    "Ir para um local, 0 para a vista geral")},
+                                  {tr("I, Enter", "I, Enter"), tr("Stories of the places, on to the next one",
+                                                                  "Histórias dos locais, ir para a próxima")},
                                   {"T, Shift T", tr("Later or earlier", "Mais tarde ou mais cedo")},
                                   {"Y, Shift Y", tr("A week later or earlier", "Uma semana depois ou antes")},
                                   {"N", tr("Night or day", "Noite ou dia")},
@@ -577,10 +649,14 @@ struct App {
                 u.text(x + 142 * S, y + (62 + i * 23) * S, 13 * S, L[i][1], dim, 0, 1);
             }
         }
+        if (stories.reading()) toast = std::min(toast, .4f);
         if (toast > 0) {
             toast -= dt;
             float al = std::min(1.f, toast * 2), w = r.text.width(toastText, 15 * S) + 30 * S,
-                  y = H - (page > 0 ? 126 : 92) * S;
+                  y = H - (touch      ? 306
+                           : page > 0 ? 126
+                                      : 92) *
+                              S;
             u.box((W - w) / 2, y, w, 34 * S, 17 * S, Color(16, 24, 26, int(210 * al)));
             u.text((W - w) / 2 + 15 * S, y + 22 * S, 15 * S, toastText, Color(255, 255, 255, int(255 * al)));
         }
@@ -610,23 +686,16 @@ struct App {
             if (++shown > 160) break;
         }
     }
-    void labels() {
+    void labels(std::vector<Stories::Box>& used) {
         if (env.source) heights();
         if (labelMode == 2) return;
-        struct B {
-            float x0, y0, x1, y1;
-        };
-        std::vector<B> used;
         Ui& u = r.ui;
         const float S = ui;
         vec2 m = toMap(cam.eye);
         float g = world.land(m), h = std::max(2.f, cam.eye.y - g);
-        used.push_back({0, 0, 330 * S, 100 * S});
-        if (mini && !touch) used.push_back({fbW - 210 * S, fbH - 282 * S, float(fbW), float(fbH)});
-        used.push_back({fbW - 220 * S, 0, float(fbW), 80 * S});
         int shown = 0;
         for (auto& l : world.labels) {
-            if (l.kind == 2 && labelMode != 1) continue;
+            if ((l.kind == 2 && labelMode != 1) || (l.kind == 0 && stories.named(l.p))) continue;
             float d = length(l.p - cam.eye), lim = l.kind == 2   ? 130 + h * .8f
                                                    : l.kind == 1 ? 900 + h * 3
                                                    : l.prio >= 8 ? 480 + h * 6
@@ -642,8 +711,8 @@ struct App {
                                       : 12.5f) *
                        S,
                   w = r.text.width(l.text, sz, l.kind == 2);
-            B b{x - w / 2 - 6 * S, y - sz - 6 * S, x + w / 2 + 6 * S, y + 7 * S};
-            bool hit = false;
+            Stories::Box b{x - w / 2 - 6 * S, y - sz - 6 * S, x + w / 2 + 6 * S, y + 7 * S};
+            bool hit = b.x0 < 0 || b.x1 > float(fbW);
             for (auto& q : used) hit |= b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0;
             if (hit) continue;
             bool hidden = (l.kind == 0 || l.kind == 2) && d < 900 && !world.sees(cam.eye, l.p);
@@ -763,10 +832,18 @@ struct App {
     static double pace(double taken, float work) {  // seconds that this computer takes for one of those
         return work < .5f ? .7 : clampv(taken / double(work), .02, 20.);
     }
+    void welcome() {
+        say(touch
+                ? tr("Tap a number to read the story of that place", "Toque num número para ler a história desse local")
+                : tr("Click a number to read the story of that place",
+                     "Clique num número para ler a história desse local"),
+            9);
+    }
     void show() {  // hands the finished town to the graphics card
         const double began = glfwGetTime();
         r.upload(world);
         took(lighting(), began);
+        stories.load();
         ready = true;
         readyAt = glfwGetTime();
         cam = placeCam(1);
@@ -790,7 +867,10 @@ struct App {
         if (failed()) return;
         if (told != stage()) return tell();
         const double began = glfwGetTime();
-        if (built() && mixed) return show();
+        if (built() && mixed) {
+            show();
+            return welcome();
+        }
         while (r.startPrograms() || buildStep() || cardStep())
             if (told != stage() || glfwGetTime() - began > .03) break;
         if (told == stage() && !mixed && built()) tell();  // many small steps: a better guess from time to time
@@ -835,6 +915,7 @@ struct App {
         if (!lightingShown) return;  // this one takes a moment, so it is announced first
         builder.join();
         show();
+        welcome();
     }
     bool loadAll() {  // without a window to look at
         begin();
@@ -889,6 +970,9 @@ struct App {
         env.onFoot = walk;
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
+#ifdef __EMSCRIPTEN__
+        if (stories.news()) pageSay(stories.spoken().c_str());  // for those who have the screen read to them
+#endif
         if (stats) {
             const std::string now = fmt(tr("%.0f pictures a second, %d x %d, %.1f million triangles",
                                            "%.0f imagens por segundo, %d x %d, %.1f milhões de triângulos"),
@@ -938,8 +1022,8 @@ struct App {
             glfwSetWindowMonitor(win, on, 0, 0, m->width, m->height, m->refreshRate);
         glfwSwapInterval(1);
     }
-    // Draws fewer pixels when the graphics card cannot keep up, and more again when it can. The web page does this
-    // itself.
+    // Draws fewer pixels when the graphics card cannot keep up, and more again when it can. The web page has a watch of
+    // its own.
     double paceFrom = 0;
     int paceFrames = 0, slow = 0, quick = 0;
     float most = 1;
@@ -1153,8 +1237,10 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
         if (a == GLFW_RELEASE && on >= 0) app.choose(on);
         return;
     }
+    if (app.touch) return;  // the page tells where a finger tapped
     if (a == GLFW_PRESS) {
         app.drag = true;
+        app.onCard = app.uiOn && app.stories.covers(app.mouse);
         app.mx = x;
         app.my = y;
         app.still = 0;
@@ -1171,14 +1257,18 @@ static void onMove(GLFWwindow* w, double x, double y) {
     int ww, wh;
     windowSize(w, ww, wh);
     app.mouse = {float(x * app.fbW / std::max(1, ww)), float(y * app.fbH / std::max(1, wh))};
-#ifndef __EMSCRIPTEN__
-    static GLFWcursor* const hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
-    const int on = app.start.choosing ? app.start.under(app.mouse) : -1;
-    if (on >= 0) app.start.marked = on;
     static bool pointing = false;
-    if (pointing != (on >= 0)) glfwSetCursor(w, (pointing = on >= 0) ? hand : nullptr);
+#ifdef __EMSCRIPTEN__
+    const bool on = !app.drag && app.uiOn && app.stories.links(app.mouse);
+    if (pointing != on) pageCursor(pointing = on);
+#else
+    static GLFWcursor* const hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
+    const int language = app.start.choosing ? app.start.under(app.mouse) : -1;
+    if (language >= 0) app.start.marked = language;
+    const bool on = language >= 0 || (!app.drag && app.uiOn && app.stories.links(app.mouse));
+    if (pointing != on) glfwSetCursor(w, (pointing = on) ? hand : nullptr);
 #endif
-    if (app.drag && app.ready) {
+    if (app.drag && app.ready && !app.onCard) {
         app.look(float(x - app.mx), float(y - app.my));
         app.still += float(std::fabs(x - app.mx) + std::fabs(y - app.my));
     }
@@ -1186,7 +1276,7 @@ static void onMove(GLFWwindow* w, double x, double y) {
     app.my = y;
 }
 static void onWheel(GLFWwindow*, double, double y) {
-    if (!app.ready) return;
+    if (!app.ready || (app.uiOn && app.stories.wheel(app.mouse, y))) return;
     if (app.walk) {
         app.cam.fov = clampv(app.cam.fov - float(y) * 3, 22.f, 80.f);
         return;
@@ -1213,13 +1303,17 @@ EMSCRIPTEN_KEEPALIVE void vv_look(float x, float y) {
     if (app.ready) app.look(x, y);
 }
 EMSCRIPTEN_KEEPALIVE void vv_dolly(float s) { onWheel(nullptr, 0, s); }
+EMSCRIPTEN_KEEPALIVE void vv_tap(float x, float y) {
+    if (app.ready) app.click({x, y});
+}
+EMSCRIPTEN_KEEPALIVE void vv_sharp(float share) { app.r.sharp = clampv(share, .3f, 1.f); }
 EMSCRIPTEN_KEEPALIVE void vv_touch(int on) { app.touch = on; }
 EMSCRIPTEN_KEEPALIVE void vv_language(int portuguese) { app.choose(portuguese); }
 EMSCRIPTEN_KEEPALIVE int vv_state() {
     return app.failed() ? -1
-           : app.ready
-               ? 1 | (app.walk ? 2 : 0) | (app.env.source ? 4 : 0) | (app.measure ? 8 : 0) | (app.labelMode << 4)
-               : 0;
+           : app.ready  ? 1 | (app.walk ? 2 : 0) | (app.env.source ? 4 : 0) | (app.measure ? 8 : 0) |
+                              (app.labelMode << 4) | (app.stories.reading() ? 64 : 0)
+                        : 0;
 }
 }
 static void tick() { app.frame(); }
@@ -1261,6 +1355,7 @@ int main(int argc, char** argv) {
         if (a == "--check") doCheck = true;
         else if (a == "--shot") shot = next();
         else if (a == "--view") view = next();
+        else if (a == "--story") view = "s" + next();
         else if (a == "--cam") camArg = next();
         else if (a == "--size") sized = std::sscanf(next().c_str(), "%dx%d", &W, &H) == 2;
         else if (a == "--time") {
@@ -1280,7 +1375,7 @@ int main(int argc, char** argv) {
             return 0;
         } else {
             logf(
-                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
+                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
@@ -1362,7 +1457,13 @@ int main(int argc, char** argv) {
             return 1;
         }
         auto one = [&](const std::string& file, const std::string& v, const std::string& c) {
-            if (!v.empty()) app.cam = app.placeCam(clampv(std::atoi(v.c_str()), 0, NPLACES - 1));
+            app.stories.close();
+            if (v[0] == 's') {  // the story of a place, its card open
+                app.fbW = W, app.fbH = H, app.ui = std::max(1.f, float(H) / 900.f);
+                app.stories.open(std::atoi(v.c_str() + 1) - 1);
+                if (app.stories.reading()) app.visit(std::atoi(v.c_str() + 1) - 1), app.cam = app.to, app.fly = false;
+                else app.stories.list();
+            } else if (!v.empty()) app.cam = app.placeCam(clampv(std::atoi(v.c_str()), 0, NPLACES - 1));
             if (!c.empty()) {
                 float q[6] = {0, 0, 50, 0, 0, 62};
                 std::sscanf(c.c_str(), "%f,%f,%f,%f,%f,%f", q, q + 1, q + 2, q + 3, q + 4, q + 5);

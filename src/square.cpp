@@ -133,7 +133,7 @@ static void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint) {
 }
 // A clipped hedge from a to b, standing on z(p).
 template <class Z>
-static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Plant& t, Z z, float twigs = 26) {
+static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Plant& t, Z z, float twigs = 130) {
     const float L = length(b - a);
     const vec2 d = normalize(b - a), n = perpL(d);
     const int K = std::max(1, int(std::ceil(L / 2.5f)));
@@ -160,21 +160,28 @@ static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Pl
         m.quad(toWorld(p - w, z(p) - .2f), toWorld(p + w, z(p) - .2f), toWorld(p + w, z(p) + h - r * .5f),
                toWorld(p - w, z(p) + h - r * .5f), {x.x, 0, -x.y}, M_HEDGE, t.box, {0, 0}, {2 * half, h});
     }
-    const float area = L * 2 * half + 2 * L * h;
-    for (int k = int(area * twigs); k > 0; k--) {
+    const float ends = 4 * half * h, area = L * 2 * half + 2 * L * h + ends,
+                fine = std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs)));
+    for (int k = int(area * twigs); k > 0; k--) {  // the more twigs, the smaller they are
         const float u = g.f() * L, pick = g.f() * area;
         vec2 p = a + d * u;
         vec3 out(0, 1, 0);
         float up = h - .04f;
         if (pick < L * 2 * half) p += n * (g.range(-.96f, .96f) * half);
-        else {
+        else if (pick > area - ends) {
+            const float s = g.f() < .5f ? -1.f : 1.f;
+            p = (s < 0 ? a : b) - d * (s * .03f) + n * (g.range(-.96f, .96f) * half);
+            out = vec3(d.x * s, .25f, -d.y * s);
+            up = g.f() * h;
+        } else {
             const float s = g.f() < .5f ? -1.f : 1.f;
             p += n * (s * (half - .03f));
             out = vec3(n.x * s, .25f, -n.y * s);
             up = g.f() * h;
         }
         const bool bloom = t.bloom >= 0 && out.y > .5f && g.f() < .4f;
-        twig(m, g, toWorld(p, z(p) + up), normalize(out), g.range(.12f, .17f) + t.loose, bloom ? t.bloom : t.leaf);
+        twig(m, g, toWorld(p, z(p) + up), normalize(out), (g.range(.12f, .17f) + t.loose) * fine,
+             bloom ? t.bloom : t.leaf);
     }
 }
 void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const std::string& plant,
@@ -242,10 +249,10 @@ void meshSquares(const World& w, Mesh& m) {
             const float h = d.f->num("height", .5f);
             if (d.f->shape == GeoFeature::Area) {
                 const OBB o = orientedBox(d.r);
-                for (int k = int(areaOf(d.r) * 34); k > 0; k--) {
+                for (int k = int(areaOf(d.r) * 90); k > 0; k--) {
                     const vec2 p = o.c + o.u * (g.range(-1, 1) * o.hu) + o.v * (g.range(-1, 1) * o.hv);
                     if (!inside(d.r, p)) continue;
-                    twig(m, g, W3(p, g.f() * h * .4f), {0, 1, 0}, h * g.range(.7f, 1.3f),
+                    twig(m, g, W3(p, g.f() * h * .5f), {0, 1, 0}, h * g.range(.4f, .8f),
                          t.bloom >= 0 && g.f() < .34f ? t.bloom : t.leaf);
                 }
             } else

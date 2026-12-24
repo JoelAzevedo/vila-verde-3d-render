@@ -309,7 +309,7 @@ void World::parseBuildings() {
         b.rad = std::hypot(hu, hv);
         buildings.push_back(b);
     };
-    place(LM_CHAPEL, BK::Church, 2, "Capela de Santo António", {44.4f, -3.7f}, {.724f, .69f}, 11.2f, 3.1f);
+    place(LM_CHAPEL, BK::Church, 2, "Capela de Santo António", {44.5f, -3.6f}, {.724f, .69f}, 11.35f, 3.05f);
     place(LM_MANOR, BK::Public, 3, "", {31.2f, -29.8f}, {.287f, .958f}, 13.4f, 5.3f);
     // downloaded outlines add what OpenStreetMap does not have
     const size_t mapped = buildings.size();
@@ -789,7 +789,7 @@ void World::infill() {
     for (size_t i = 0; i < lots.size(); i++)
         chunks[size_t(chunkOf(lots[i].o + lots[i].n * (lots[i].d / 2)))].lots.push_back(int(i));
     for (size_t i = 0; i < drawn.size(); i++)
-        if (drawn[i].kind == "fence" || isClipped(drawn[i]))
+        if (drawn[i].kind == "fence" || isClipped(drawn[i]) || isStanding(drawn[i]))
             chunks[size_t(chunkOf(drawn[i].c))].fences.push_back(int(i));
     // mapped houses get a short path or drive from the street to the door
     for (auto& b : buildings)
@@ -872,6 +872,9 @@ bool World::sees(vec3 from, vec3 to) const {
     return true;
 }
 
+static void meshDrawn(const World& w, const Drawn& d, Mesh& m, bool detail) {
+    (isStanding(d) ? meshStanding : isClipped(d) ? meshClipped : meshFence)(w, d, m, detail);
+}
 void World::buildFar() {
     for (auto& b : buildings) (b.seen || b.landmark ? stats.seen : stats.aerial)++;
     for (auto& b : buildings) {
@@ -882,8 +885,7 @@ void World::buildFar() {
     for (size_t c = 0; c < chunks.size(); c++)
         for (int k : chunks[c].lots) meshLot(*this, lots[size_t(k)], cFar[c], false);
     for (size_t c = 0; c < chunks.size(); c++)
-        for (int k : chunks[c].fences)
-            (isClipped(drawn[size_t(k)]) ? meshClipped : meshFence)(*this, drawn[size_t(k)], cFar[c], false);
+        for (int k : chunks[c].fences) meshDrawn(*this, drawn[size_t(k)], cFar[c], false);
     for (auto& y : yards)
         if (!y.paved) {
             Mesh& m = cAlways[size_t(chunkOf(y.c))];
@@ -899,8 +901,7 @@ void World::buildDetail(int c, Mesh& out) const {
     out.clear();
     for (int k : chunks[size_t(c)].buildings) meshBuilding(*this, buildings[size_t(k)], out, true);
     for (int k : chunks[size_t(c)].lots) meshLot(*this, lots[size_t(k)], out, true);
-    for (int k : chunks[size_t(c)].fences)
-        (isClipped(drawn[size_t(k)]) ? meshClipped : meshFence)(*this, drawn[size_t(k)], out, true);
+    for (int k : chunks[size_t(c)].fences) meshDrawn(*this, drawn[size_t(k)], out, true);
 }
 
 std::vector<World::Step> World::steps() {

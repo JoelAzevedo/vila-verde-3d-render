@@ -74,8 +74,8 @@ land lie. The program divides large areas into single fields; their crops and bo
 
 ## Traced by eye on the aerial photo of 2025
 
-`data/traced.geojson` has 3,863 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
-Direção-Geral do Território publishes under CC BY 4.0: 1,118 building outlines with their roofs, 1,350 single trees, car
+`data/traced.geojson` has 4,128 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,120 building outlines with their roofs, 1,389 single trees, car
 parks, lawns, fields, vineyards, pools, solar panels, garden walls, and the beds, walls and paving strips of Praça do
 Município. The photo itself was not copied into the repository.
 
@@ -91,7 +91,7 @@ the changes at the next start. Useful properties of a building:
 
 ### House fronts
 
-419 buildings carry notes, opening by opening. 308 of them come from street pictures; the other 111 stand where no street sees
+419 buildings carry notes, opening by opening. 306 of them come from street pictures; the other 113 stand where no street sees
 them, are marked `unseen` and have plain walls. `src/front.h` explains the notation. An example:
 
 ```json
@@ -124,23 +124,44 @@ share one long balcony of iron scrolls, and another tall window.
 | `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way), `surface`, `laid` for the direction of the setts, `moved` if the line itself replaces the mapped one |
 | `cubes` | Shade of the granite cubes on the pavements inside it |
 | `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge; traffic islands; painted lines with a `dash` |
+| `inset`, `sign` | Cubes of another colour let into a street, for crossings; the sign beside a crossing |
 | `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
 | `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
+| `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `heart`, `post box` and others at the end of `src/park.cpp` |
+| `hedge`, `shrubs`, `lilies` | Clipped hedges, loose bushes and beds of flowers |
+| `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
+| `noway`, `nosign` | No street, or no sign, is put here by the program |
 | `node` | Moves a point of the map |
 
-Two points of the plane avenue were moved, whose middle no photo shows because the crowns close over it. It was found from
-the distance of both kerbs in three street pictures and from two gaps in the canopy.
+A building with the property `landmark` is drawn by a model of its own instead of its notes: `wayside` is the chapel of Senhor
+do Ribeiro, `academy` the music academy.
+
+### The plane avenue and the park
+
+No photo from the air shows the ground of the avenue, because the crowns close over it. It was measured on eleven street
+pictures of June 2026, whose places are known. Their camera stands 1.8 m above the road; the width of cars, the stripes of the
+crossings and the distance between two pictures agree on that. The carriageway is 7.6 m wide, the grass strip in the west 4.2 m,
+the promenade behind it 6.5 m. The trunks of the 61 planes, the crossings, lamps, benches, hedges and the slim posts over the road
+were read from the same pictures, to about half a metre.
+
+The crowns and the trees beside the promenade come from close-ups of the aerial photo, one by one. The two agree: three
+trees that the street pictures show clearly stand within a metre of their crowns in the photo. The 17 planes along Praça da República were placed in one
+row with equal steps, between the ends that the photo shows, after two pictures of May 2024.
 
 ## Ground
 
-`data/heights.csv` has 889 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
-map they come from. They were read by eye from the public planning documents of the town council:
+`data/heights.csv` has 907 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
+map they come from. 889 were read by eye from the public planning documents of the town council:
 
 - **787 at 1:1,000.** Survey by Infoportugal, approved by the Direção-Geral do Território on 16 June 2017, on the plans of the
   detailed plan for the area of the fire station (*Plano de Pormenor da área envolvente ao Quartel dos Bombeiros*). The survey
   states an accuracy of 0.30 m in plan and 0.40 m in height.
 - **102 at 1:10,000**, from the municipal map on page 8 of the same document, for the parts the survey does not reach. Its
   heights are given to half a metre.
+
+The other 18, marked with the scale 5000, lie round the chapel of Santo António. They were judged on street pictures, because
+the ground there rises by a metre and a half between two points of the survey.
 
 Around each spot of the ground the program lays a small plane through the nearest points, with less weight for the coarser map.
 Between 60 and 150 m from the nearest point it goes over to the satellite heights. It then levels the streets and pitches a
@@ -164,7 +185,8 @@ together with photographs found on the web. They decided:
   further out: floors, openings, colours, tiles, balconies, shops, wear;
 - what the streets and pavements of the centre are made of, how the stones are laid, kerbs, parking bays and markings;
 - garden walls, stairs, lamps, benches, hedges and the kinds of trees in the squares, along the avenue and round the library;
-- the position of the chapel and of the granite manor beside it, read by eye.
+- the outline of the chapel of Santo António, its yard and stairs, and that of the granite manor beside it;
+- the monuments, fountains, beds and the playground of the park, and the small chapel of Senhor do Ribeiro.
 
 For the landmarks, the same view was drawn with the program and compared with the street picture side by side. Names on
 shops come from OpenStreetMap, never from pictures.
@@ -212,14 +234,50 @@ metres on the towers.
 | Court | Two floors, iron balconies, granite portal, relief, north block with obelisks and arms, gallery beside it, dark roofs | South and west sides, content of the relief |
 | Town hall | Pale stone with three bands of green glass, 10.7 m high; white north wing with ribbon windows, glass stairs and dark metal block; entrance with 11 steps, canopy and the name on the wall | West side, roof equipment |
 | Granite manor on the avenue | Rubble granite, square tower with pinnacles, niche, porch and outside stair, long wing, green doors, small panes | Outline, placed by eye; the rear |
-| Chapel of Santo António | White front between granite corners, rubble granite sides, broken pediment, four-lobed openings, terrace with a low wall and stone balls | Outline, placed by eye, since the map has only a point |
+| Chapel of Santo António | White front between granite corners with pinnacles and a cross, broken pediment with its volutes, four-lobed openings, nave and lower chancel in rubble granite; the raised yard with its walls, stone balls and fan of six steps. Every corner of the outline was seen in street pictures under the right angle to a few centimetres | The side towards the houses |
+| Chapel of Senhor do Ribeiro | Porch on six granite columns, window and door behind it, bell gable with the bell, iron cross, small curved niche on the roof, annexe with its door, street walls and gates; sizes from three pictures of 2024 that agree to about 30 cm | The rear, the inside |
+| Music academy, the old jail | Yellow panels in granite, portal with its round pediment, two barred round windows, coat of arms, the roof that comes down at its left end, the street wall with its square holes and purple gate | What the worn arms show; the sides and the halls behind |
+| War memorial | Square plinths, crosses of the Order of Christ, engraved lines, ribbed dome | The wording of the lines, which cannot be read in the pictures |
+| Granite fountain, iron fountain, tall cross, shrine | Shape and size from pictures of 2024 and 2026 | The picture in the shrine, which is replaced by a plain cross over flames |
+| Playground | Heart to climb in with two tube slides, swings, spring toys, low white wall | The paintings on the heart |
+| Handkerchief memorial | Place, size and the idea of the handkerchief | Its embroidery |
 | New parish church | Front with tiles in navy frames, stone portal and triple window; tower with clock stage, gabled belfry and octagonal spire, 31.8 m with the cross; nave with round windows, gabled chapels, lantern; terrace with both stairs, walls, ramp, lawns, lamps and saint | The rear; how far the front stands from the map outline, about 2 m |
 | Praça do Município | Platform, granite slabs, beds and clipped hedges, low walls, seats, ginkgos, lamps with geraniums, flagpoles, letters of the town's name, stacked-stone sculpture, steel palm, seated figures, car park stairs | Exact species of the plants |
-| Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 10 m wide, hedges, lamps | Shape of each single tree |
+| Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 7.6 m wide, crossings of red and light cubes, promenade of slabs, hedges, lamps, benches | Shape of each single tree |
 | Old church of São Paio | Bare granite, gabled front with a green door, tower on the right | Height, sides |
 | Church of Barbudo | White with granite, tower towards the rear with a bulb-shaped top | Height, sides |
 
 The descriptions come from the municipality's website, cm-vilaverde.pt, and from visitors on Google Maps.
+
+Works of living artists are simple stand-ins on purpose, not copies: the handkerchief memorial by Maciel Cardeira on Praça do
+Município, the paintings on the heart in the playground and the picture in the shrine. The war memorial of 1931 follows the
+original; its architect, Ernesto Korrodi, died in 1944.
+
+## Stories of the places
+
+`data/stories.json` holds the thirteen places with a marker, the most important first, each with its events in English and in
+Portuguese. `at` is where the marker stands, in metres east and north of the library, `up` its height, and `view` the place and
+the target of the camera. To add a place, copy an entry. Only what a source says is told; where sources disagree or say nothing,
+the text says so.
+
+| Place | Sources |
+|---|---|
+| Library | Azevedo 1958; [Library](https://www.cm-vilaverde.pt/living/biblioteca-municipal/historia/?lang=en); [Machado Vilela](https://www.cm-vilaverde.pt/living/biblioteca-municipal/sobre-o-patrono/?lang=en) |
+| Town square | Azevedo 1958; [Municipality](https://www.cm-vilaverde.pt/visitar/cultura/historia/?lang=en); Library; [RTP/Lusa, 7 May 2005](https://www.rtp.pt/noticias/cultura/sete-escultores-fazem-pecas-ao-ar-livre-para-implantar-no-concelho-de-vila-verde_n153671); the name of Rua 24 de Outubro on OpenStreetMap |
+| New parish church | Azevedo 1958; the distance to the old church from OpenStreetMap |
+| Chapel of Santo António | [Wikipedia](https://en.wikipedia.org/wiki/Vila_Verde); [Chapel](https://www.cm-vilaverde.pt/locais/capela-de-santo-antonio/?lang=en); Azevedo 1958; *O Vilaverdense*, 22 November 1964 |
+| War memorial | Azevedo 1958; what the street pictures show |
+| Sweetheart handkerchiefs | [Mostra de Vila Verde](https://fbb.pt); [Council of Europe](https://www.coe.int/en/web/interculturalcities/vila-verde); [Government of Portugal](https://portugal.gov.pt/pt/gc25/comunicacao/noticias/lencos-de-namorados-do-minho-recebem-protecao-de-indicacao-geografica-na-ue) |
+| Granite fountain | *O Vilaverdense*, 4 April 1971. It tells of the fountain of 1865 and where it was to go; that the one in the park is the same is likely but not stated |
+| Fairground | Azevedo 1958; [Infopédia](https://www.infopedia.pt/$vila-verde); the programme of the harvest festival of 2024 on cm-vilaverde.pt |
+| Court | [SIPA 16392](http://www.monumentos.gov.pt/Site/APP_PagesUser/SIPA.aspx?id=16392) |
+| Music academy | [SIPA 11872](http://www.monumentos.gov.pt/Site/APP_PagesUser/SIPA.aspx?id=11872); [Music academy](https://acmvv.pt/wp-content/uploads/2022/01/PROJETO-EDUCATIVO-2020-2023-Atualizado-19.01.2022.pdf) |
+| Hospital | *O Vilaverdense*, [27 May 1956](https://aqualibri.cimcavado.pt/bitstream/20.500.12940/7702/1/O%20Vilaverdense_0006_1956-05-27.pdf) and [7 January 1962](https://aqualibri.cimcavado.pt/bitstream/20.500.12940/8764/1/O%20Vilaverdense_0147_1962-01-07.pdf) |
+| Adega Cultural | [Municipality, 9 August 2018](https://cm-vilaverde-pro.skillmind.pt/lancamento-da-1-a-pedra-da-adega-cultural-de-vila-verde-adega-convertida-em-moderno-centro-de-artes-e-espetaculos/) |
+| Fire station | Azevedo 1958 |
+
+*O Vilaverdense* is the town's paper; its old issues are in the digital library of the Cávado, that of 1964 under the number
+20.500.12940/11890 and that of 1971 under 20.500.12940/11571. SIPA is the heritage register of the Portuguese state.
 
 ## History on the start screen
 

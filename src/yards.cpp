@@ -7,6 +7,8 @@
 //   posts  "2.4 #2f5a48 1.6 .06"                             metres from one to the next, colour, top, thickness
 //   hedge  "1.7 .8 green"                                    top above the ground, thickness, plant
 //   gates  "12:3.2 solid #efefe9 1.9 arch; 40:1 bars #222"   metres along the line, width, leaf, colour, height
+//   foot   "#a9a498 .25"                                     strip of stone at the foot: colour and height
+//   slots  "5:14 .45 .2 .36 .8"                              from, to; step, width, height of the holes, their sill
 #include "front.h"
 
 namespace vv {
@@ -25,6 +27,9 @@ struct Fence {
     bool mesh = false;
     Color capC{204, 200, 190}, railC{52, 55, 57}, postC{52, 55, 57};
     std::string plant = "green";
+    float foot = 0;
+    Color footC{169, 164, 152};
+    std::vector<std::array<float, 6>> slots;
     std::vector<Gate> gates;
 };
 Fence fenceOf(const GeoFeature& g) {
@@ -65,6 +70,20 @@ Fence fenceOf(const GeoFeature& g) {
     if (n.size() > 1) f.deep = n[1];
     for (auto& w : words(g.get("hedge"), ' '))
         if (!isNumber(w, v)) f.plant = w;
+    numbers("foot");
+    if (n.size() > 0) f.foot = n[0];
+    for (auto& w : words(g.get("foot"), ' ')) isColour(w, f.footC);
+    for (auto& s : words(g.get("slots"), ';')) {
+        std::array<float, 6> q{0, 0, .45f, .2f, .36f, .8f};
+        size_t k = 2;
+        for (auto& w : words(s, ' ')) {
+            const size_t colon = w.find(':');
+            if (colon != std::string::npos)
+                q[0] = std::strtof(w.c_str(), nullptr), q[1] = std::strtof(w.c_str() + colon + 1, nullptr);
+            else if (isNumber(w, v) && k < 6) q[k++] = v;
+        }
+        f.slots.push_back(q);
+    }
     for (auto& s : words(g.get("gates"), ';')) {
         Gate q;
         bool first = true;
@@ -137,6 +156,17 @@ void leaves(Mesh& m, vec2 a, vec2 b, float z, const Gate& g) {
                 m.tri(f, f + 1, f + 2);
                 m.tri(f, f + 2, f + 3);
             }
+        } else if (g.leaf == "half") {  // sheet steel below, bars above
+            const float mid = z + g.h * .44f;
+            m.quad(toWorld(p, foot), toWorld(q, foot), toWorld(q, mid), toWorld(p, mid), N, M_STEEL, g.c, {0, 0},
+                   {u1 - u0, mid - z});
+            const int bars = std::max(2, int((u1 - u0) / .16f));
+            for (int i = 0; i <= bars; i++) {
+                const vec2 e = mix(p, q, float(i) / float(bars));
+                m.box(e, d, .012f, .018f, mid, z + g.h, M_STEEL, g.c);
+            }
+            for (float y : {foot, mid, z + g.h - .1f, z + g.h})
+                m.box((p + q) / 2, d, (u1 - u0) / 2, .022f, y - .025f, y + .025f, M_STEEL, g.c.scale(.9f), true, true);
         } else if (g.leaf == "slats") {
             m.quad(toWorld(p, foot), toWorld(q, foot), toWorld(q, z + g.h), toWorld(p, z + g.h), N, M_SLATS,
                    g.c.withA(26), {0, 0}, {u1 - u0, g.h});
@@ -192,6 +222,23 @@ void meshFence(const World& w, const Drawn& d, Mesh& m, bool detail) {
                     wallPiece(m, a, b, za + f.h + .4f, zb + f.h + .4f, f.cap - .4f, f.th + .07f,
                               Face{M_GRANITE, f.capC, 1, 1}, f.wear * .6f, s, true);
             }
+            if (f.foot > 0 && detail)
+                wallPiece(m, a, b, za, zb, f.foot, f.th + .08f, Face{M_GRANITE, f.footC, 1, 1}, f.wear, s, true);
+            for (auto& q : f.slots)
+                for (float t = q[0]; detail && t < q[1]; t += q[2]) {
+                    if (t < s || t >= e) continue;
+                    const vec2 c = mix(a, b, (t - s) / std::max(e - s, .01f));
+                    const float zc = lerp(za, zb, (t - s) / std::max(e - s, .01f)) + q[5];
+                    for (float sg : {-1.f, 1.f}) {  // a dark recess in either face
+                        const vec2 o = c + n * (sg * (f.th / 2 + .004f)), h = dir * (q[3] / 2 * sg);
+                        m.quad(toWorld(o - h, zc), toWorld(o + h, zc), toWorld(o + h, zc + q[4]),
+                               toWorld(o - h, zc + q[4]), {n.x * sg, 0, -n.y * sg}, M_PLAIN, f.wall.c.scale(.3f),
+                               {0, 0}, {1, 1});
+                        m.quad(toWorld(o - h, zc), toWorld(o + h, zc), toWorld(o + h, zc + .07f),
+                               toWorld(o - h, zc + .07f), {n.x * sg, 0, -n.y * sg}, M_PLASTER, f.wall.c.scale(.8f),
+                               {0, 0}, {q[3], .07f});
+                    }
+                }
             const float top = f.h + (f.h > 0 ? f.cap : 0.f);
             if (f.rail > 0 && (detail || f.kind == R_GLASS)) {
                 const vec3 p = toWorld(a, za + top), q = toWorld(b, zb + top), up(0, f.rail, 0);
@@ -201,7 +248,7 @@ void meshFence(const World& w, const Drawn& d, Mesh& m, bool detail) {
                 if (!f.mesh && f.kind != R_GLASS)
                     m.tube(p + vec3(0, .06f, 0), q + vec3(0, .06f, 0), .015f, .015f, 4, M_STEEL, f.railC);
             }
-            if (f.hedge > 0) clippedHedge(m, rnd, a, b, f.deep / 2, f.hedge, f.plant, ground, detail ? 22.f : 0.f);
+            if (f.hedge > 0) clippedHedge(m, rnd, a, b, f.deep / 2, f.hedge, f.plant, ground, detail ? 64.f : 0.f);
             s = e;
         }
         if (f.step > 0 && detail)

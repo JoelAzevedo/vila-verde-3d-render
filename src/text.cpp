@@ -69,6 +69,21 @@ float Text::width(const std::string& s, float size, int f) const {
     glyphs(s, f, [&](const Glyph& g, float pen) { w = pen + g.adv; });
     return w * size;
 }
+std::vector<std::string> Text::lines(const std::string& s, float size, float room, int f) const {
+    std::vector<std::string> out;
+    std::string line;
+    for (size_t i = 0; i < s.size();) {
+        const size_t end = std::min(s.find(' ', i), s.size());
+        const std::string word = s.substr(i, end - i), longer = line.empty() ? word : line + ' ' + word;
+        if (!line.empty() && width(longer, size, f) > room) {
+            out.push_back(line);
+            line = word;
+        } else line = longer;
+        i = end + 1;
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+}
 void Ui::quad(const vec2 p[4], const vec2 t[4], Color c, float a, float b, float d, float e) {
     static const int o[6] = {0, 1, 2, 0, 2, 3};
     for (int i : o) v.push_back({p[i].x, p[i].y, t[i].x, t[i].y, c, {a, b, d, e}});

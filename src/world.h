@@ -465,6 +465,7 @@ private:
     void shapeTerrain();
     void raisePlaza();                    // square.cpp
     void raiseTerrace();                  // parish.cpp
+    void raiseYard();                     // chapel.cpp
     void pavePlaza(const Paths& ground);  // square.cpp
     Terrain deck() const;
     void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;
@@ -522,7 +523,9 @@ enum {
     LM_BARBUDO,
     LM_MANOR,
     LM_HALL,
-    LM_RURALCHURCH
+    LM_RURALCHURCH,
+    LM_WAYSIDE,
+    LM_ACADEMY
 };
 
 }  // namespace vv

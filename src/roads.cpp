@@ -325,6 +325,7 @@ void World::shapeTerrain() {
         if (ws[q] > 0) ter.h[q] = lerp(ter.h[q], hs[q] / ws[q], wm[q]);
     raisePlaza();
     raiseTerrace();
+    raiseYard();
     // 4. stream beds, except where a street crosses on an embankment
     for (auto& s : streams) {
         if (s.culvert) continue;
@@ -591,9 +592,19 @@ void World::surfaces() {
         if (a.kind == AK::Parking || a.kind == AK::Forecourt)
             for (auto& q : toPaths(a.p))
                 (a.surf == Surf::Sett ? stony : a.surf == Surf::Dirt ? sandy : park).push_back(q);
+    Paths noway;  // where the footways of the map are not the ones on the ground
+    for (auto& d : drawn)
+        if (d.kind == "noway") noway.push_back(toPath(d.r));
+    if (!noway.empty()) foot = subtract(foot, unite(noway)), trail = subtract(trail, unite(noway));
+    auto shape = [](const Drawn& d) {  // of paved ground: drawn round its edge, or along the middle of a path
+        return d.f->shape == GeoFeature::Area ? Paths{toPath(d.r)} : ribbon({d.r}, d.f->num("width", 2.4f) / 2, false);
+    };
+    auto isFaced = [](const Drawn& d) { return (d.kind == "paved" || d.kind == "path") && !d.f->get("look").empty(); };
     for (auto& d : drawn) {
         const float w = d.f->num("width", 2.4f) / 2;
-        if (d.kind == "paved") (d.f->get("look").empty() ? slabs : faced).push_back(toPath(d.r));
+        if (isFaced(d))
+            for (auto& q : shape(d)) faced.push_back(q);
+        else if (d.kind == "paved") slabs.push_back(toPath(d.r));
         else if (d.kind == "sand") cinder.push_back(toPath(d.r));
         else if (d.kind == "road") park.push_back(toPath(d.r));
         else if (d.kind == "path" && d.f->is("surface", "band"))  // strips of granite in the asphalt
@@ -662,25 +673,29 @@ void World::surfaces() {
     cut(bands);
     cut(pIsland);
     drapeAll(asphalt, cSurf, M_ASPHALT, Color(255, 255, 255));
-    pave(sett, cSurf, M_SETT, Color(204, 204, 206), 0, true);
-    pave(bays, cSurf, M_SETT, Color(200, 199, 199), 0, false);
+    pave(sett, cSurf, M_SETT, Color(222, 217, 208), 0, true);
+    pave(bays, cSurf, M_SETT, Color(218, 213, 204), 0, false);
     drapeAll(pPark, cSurf, M_ASPHALT, Color(238, 238, 242));
-    pave(stony, cSurf, M_SETT, Color(200, 199, 199), 0, false);
+    pave(stony, cSurf, M_SETT, Color(218, 213, 204), 0, false);
     drapeAll(sandy, cSurf, M_GRAVEL, Color(240, 224, 200));
     drapeAll(slabs, cSurf, M_PAVER, Color(226, 220, 208), .01f);
     for (auto& d : drawn) {  // yards of concrete, tiles, setts
         const std::string& look = d.f->get("look");
-        if (d.kind != "paved" || look.empty()) continue;
-        const Paths own = intersect({toPath(d.r)}, faced);
+        if (!isFaced(d)) continue;
+        const Paths own = intersect(unite(shape(d)), faced);
         faced = subtract(faced, own);  // where two overlap the first one counts
         Color c(214, 210, 200);
         const bool set = isColour(d.f->get("tint"), c);
         if (look == "cubes" && !set) paveCubes(own, d.f->is("raised", "1") ? .13f : .012f);
         else if (look == "cubes") pave(own, cSurf, M_CUBES, c, d.f->is("raised", "1") ? .13f : .012f, false);
-        else if (look == "setts") pave(own, cSurf, M_SETT, set ? c : Color(204, 204, 206), .012f, false);
+        else if (look == "setts") pave(own, cSurf, M_SETT, set ? c : Color(222, 217, 208), .012f, false);
         else if (look == "asphalt") drapeAll(own, cSurf, M_ASPHALT, set ? c : Color(238, 238, 242), .012f);
         else if (look == "gravel") drapeAll(own, cSurf, M_GRAVEL, set ? c : Color(240, 224, 200), .012f);
-        else drapeAll(own, cSurf, look == "tiles" ? M_PAVER : M_CONCRETE, c, .012f);
+        else if (look == "sand") drapeAll(own, cSurf, M_CONCRETE, set ? c : Color(236, 216, 188), .012f);
+        else if (look == "slabs") {  // granite slabs, their long sides at a compass heading: the shader reads the alpha
+            const float turn = std::fmod(d.f->num("turn", 106.9f) - 106.9f + 270.f, 180.f) - 90.f;
+            drapeAll(own, cSurf, M_GRANITE, (set ? c : SLABS).withA(200 + int(std::lround(turn / 3))), .014f);
+        } else drapeAll(own, cSurf, look == "tiles" ? M_PAVER : M_CONCRETE, c, .012f);
         slabs = unite(slabs, own);
     }
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
@@ -747,7 +762,7 @@ void World::surfaces() {
     edges(pIsland, .22f, kerb);
     edges(ring, .05f, kerb);
     drapeAll(subtract(pBed, inflate(subtract(circle, pBed), .09f)), cSurf, M_GRASS, Color(150, 166, 108), .12f);
-    drapeAll(subtract(soilBed, inflate(subtract(circle, soilBed), .09f)), cSurf, M_SOIL, Color(196, 172, 142), .12f);
+    drapeAll(subtract(soilBed, inflate(subtract(circle, soilBed), .09f)), cSurf, M_SOIL, Color(178, 172, 160), .12f);
     drapeAll(intersect(inflate(subtract(circle, beds), .09f), beds), cSurf, M_CONCRETE, Color(196, 193, 186), .15f);
     edges(beds, .15f, Color(190, 187, 180));
     pBed = beds;
@@ -890,8 +905,8 @@ void World::markings() {
             float o = (i - (k - 1) / 2.f) * (2 * hw - .3f) / k;
             paint(rectRing(c + n * o, d, 1.9f, .24f));
         }
-        // three raised crossings by the town hall have ramps in a chequered pattern
-        for (vec2 p : {vec2(-11.7f, -116.9f), vec2(8, -106.5f), vec2(5.6f, -113.8f)})
+        // raised crossings by the town hall and the library have ramps in a chequered pattern
+        for (vec2 p : {vec2(-11.7f, -116.9f), vec2(8, -106.5f), vec2(5.6f, -113.8f), vec2(20.7f, -9.9f)})
             if (length(p - c) < 2.5f)
                 for (int s = -1; s <= 1; s += 2)
                     for (int j = 0; j < 3; j++)
@@ -903,6 +918,14 @@ void World::markings() {
     stats.crossings = int(zebra.size());
     crossings.clear();
     for (auto& [c, d, hw] : zebra) crossings.push_back({c, d, hw});
+    for (auto& d : drawn) {  // cubes of another colour let into a street
+        if (d.kind != "inset") continue;
+        Color c(214, 210, 200);
+        isColour(d.f->get("tint"), c);
+        const Paths own = intersect({toPath(d.r)}, circle);
+        if (d.f->is("look", "white")) drapeAll(own, cOver, M_CALCADA, Color(255, 254, 248), .012f);
+        else pave(own, cOver, M_CUBES, c, .012f, false);
+    }
     for (auto& d : drawn) {  // lines seen in pictures: "dash" gives the length of paint and of gap
         if (d.kind != "mark") continue;
         const float hw = d.f->num("width", .12f) / 2;

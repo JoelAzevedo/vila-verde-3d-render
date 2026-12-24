@@ -429,12 +429,13 @@ inline const char* const OBJ_FS = R"GLSL(
         vec3 p2 = cross(dp2, N), p1 = cross(N, dp1), T = p2 * d1.x + p1 * d2.x, B = p2 * d1.y + p1 * d2.y;
         float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-14));
         bool framed = dot(T, T) > 1e-12;
+        bool flaky = vM == 12 && a8 < 200.;  // the bark of plane trees
         if (vM < TEXN) {
             float m1 = 1. / uTexM[vM], layer = float(vM);
             vec2 uv = st * m1, gx = d1 * m1, gy = d2 * m1;
             float dug = 0.;  // how deep the seen point lies in the relief, 0..1
 #ifdef RELIEF
-            float deep = uRelief[vM] * m1;
+            float deep = uRelief[vM] * m1 * (flaky ? .25 : 1.);
             if (framed && uRelief[vM] > .007 && eye < 26.) {  // follow the view ray down into the relief
                 vec3 q = vec3(dot(V, T * inv), dot(V, B * inv), max(dot(V, N), .2));
                 vec2 along = -q.xy / q.z * deep * ss(26., 16., eye);
@@ -466,6 +467,7 @@ inline const char* const OBJ_FS = R"GLSL(
                 t = mix(t, t2, k);
                 b = mix(b, b2, k);
             }
+            if (flaky) b.xy = mix(vec2(.5), b.xy, .35);
             alb = t.rgb * col;
             gloss = b.a;
             if (gGrid) {  // square tiles with wide joints that have gone dark
@@ -506,14 +508,17 @@ inline const char* const OBJ_FS = R"GLSL(
                 alb = mix(alb, vec3(.085, .085, .04), w * .42);
                 alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
             }
-            if (vM == 12 && a8 < 200.) {  // plane trees shed their bark in flakes: cream under grey and brown
-                vec2 q = vec2(vUV.x * .55, vUV.y * .26) + vec2(P.x, P.z) * .11;
-                float a = textureLod(uNoise, q, 0.).r, c = textureLod(uNoise, q * 2.3 + .37, 0.).g;
-                vec3 k = mix(vec3(.5, .455, .345), vec3(.3, .265, .195), ss(.46, .49, a + (c - .5) * .3));
-                k = mix(k, vec3(.2, .172, .13), ss(.6, .63, c + (a - .5) * .4));
-                k = mix(k, vec3(.27, .27, .17), ss(.5, .7, n1) * .35);
-                alb = k * (.72 + 1.2 * lum(t.rgb));
-                gloss = .18;
+            if (flaky) {  // it comes off in flakes: cream underneath, then olive, grey-brown where it is oldest
+                vec2 q = vec2(vUV.x * .62, vUV.y * .4) + vec2(P.x, P.z) * .11;
+                float a = textureLod(uNoise, q, 0.).r, c = textureLod(uNoise, q * 1.9 + .37, 0.).g,
+                      e = textureLod(uNoise, q * 5.3 + .11, 0.).r - .5, low = ss(3.2, .4, vUV.y),
+                      young = a + (c - .5) * .55 + e * .12 - low * .07, old = c + (a - .5) * .5 + e * .14 + low * .1;
+                vec3 k = mix(vec3(.27, .262, .16), vec3(.56, .505, .355), ss(.5, .515, young));
+                k = mix(k, vec3(.42, .39, .27), ss(.565, .58, young) * .6);
+                k = mix(k, vec3(.2, .163, .115), ss(.575, .59, old));
+                float rim = ss(.022, .0, abs(young - .507)) + ss(.022, .0, abs(old - .582));
+                alb = k * (.82 + .7 * lum(t.rgb)) * (1. - .3 * min(rim, 1.));
+                gloss = .16;
             }
             if (vM == 4) {  // asphalt: fine cracks, tones that change over some metres, bleached by the sun
                 vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
@@ -536,7 +541,9 @@ inline const char* const OBJ_FS = R"GLSL(
             }
             if (vM == 2 && !slabs && a8 < 250. &&
                 !upright) {  // granite slabs of the square, laid along the town's grid with fine joints
-                vec2 q = vec2(dot(vUV, vec2(.957, -.29)), dot(vUV, vec2(-.29, -.957)));
+                float an = (a8 - 200.) * .0523599;  // or turned from it in steps of three degrees
+                vec2 g = vec2(cos(an) * .957 - sin(an) * .29, -cos(an) * .29 - sin(an) * .957);
+                vec2 q = vec2(dot(vUV, g), dot(vUV, vec2(g.y, -g.x)));
                 float row = floor(q.y / .62);
                 q.x += h21(vec2(row, 7.)) * 1.24;
                 vec2 id = vec2(floor(q.x / 1.24), row), f = vec2(fract(q.x / 1.24) * 1.24, q.y - row * .62),

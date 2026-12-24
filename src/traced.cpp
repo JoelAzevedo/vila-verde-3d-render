@@ -132,6 +132,7 @@ void World::drawnBuildings() {
         } else if (use == "canopy") {
             b.kind = BK::Canopy;
             b.levelH = 5.1f;
+            if (!f.get("accent").empty()) b.shutter = colourOf(f.get("accent"));
         } else if (use == "stand") {
             b.kind = BK::Stand;
             b.levelH = 7.4f;
@@ -189,7 +190,12 @@ void World::drawnBuildings() {
             if (use != "house" && use != "row") b.flags |= BF_MODERN;
             b.levels = std::max(1, int(f.num("floors", 2)));
         }
-        b.seen = b.frontSet ? !f.is("unseen", "1") : b.kind == BK::Canopy || b.kind == BK::Ruin || b.kind == BK::Frame;
+        if (!f.get("landmark").empty()) {  // it has a model of its own
+            b.landmark = f.is("landmark", "wayside") ? LM_WAYSIDE : LM_ACADEMY;
+            b.kind = f.is("landmark", "wayside") ? BK::Church : BK::Public;
+        }
+        b.seen = b.landmark || b.frontSet ? !f.is("unseen", "1")
+                                          : b.kind == BK::Canopy || b.kind == BK::Ruin || b.kind == BK::Frame;
         if (b.kind == BK::Canopy && !f.get("posts").empty()) b.notes["posts"] = f.get("posts");
         const int units = use == "terrace" ? std::max(1, int(f.num("units", 1))) : 1;
         if (units > 1 && d.r.size() == 4) {  // a row of equal houses, each with a roof of its own shade

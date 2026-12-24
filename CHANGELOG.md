@@ -11,6 +11,48 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.2.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.2.0/vila-verde-2.2.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.2.0/vila-verde-2.2.0-windows.exe)
+
+**Português**
+
+- **Histórias dos sítios.** Treze marcas verdes, numeradas do sítio mais importante para o menos: biblioteca, Praça do
+  Município, igreja nova, capela de Santo António, monumento aos mortos, Lenços de Namorados, chafariz, Campo da Feira,
+  tribunal, academia de música, hospital, Adega Cultural e bombeiros. Um clique conta o que ali aconteceu, com as datas e as
+  fontes, e propõe o sítio seguinte e o mais próximo. A tecla `I` ou o botão «Histórias» mostra a lista.
+- **Monumentos.** Modelados pela primeira vez: monumento aos mortos da Grande Guerra, chafariz de granito, cruzeiro, fonte de
+  ferro, nicho junto à igreja, parque infantil, capela do Senhor do Ribeiro e academia de música, com os seus muros. Refeitos:
+  capela de Santo António com o adro, fachada norte da biblioteca, azulejos da igreja, pedra do solar, beirais e janelas do
+  tribunal.
+- **Avenida dos plátanos.** Medida outra vez em onze imagens da rua. A faixa de rodagem tem 7,6 m e não 10. As passadeiras de
+  cubos vermelhos e claros, a alameda de lajes, os canteiros, as sebes, os candeeiros e os bancos estão agora no sítio certo.
+- **Jardim.** Árvores, caminhos e canteiros foram colocados um a um sobre a fotografia aérea de 2025, também na fila de
+  plátanos da Praça da República, onde há dois lugares de estacionamento entre cada árvore e a seguinte.
+- **Vegetação.** As copas dos plátanos fecham-se sobre a rua, a casca tem as manchas verdadeiras, as sebes e os canteiros são
+  mais densos e a relva está gasta debaixo das árvores.
+- Na página para o navegador, o texto fica nítido mesmo quando o computador é lento e a imagem baixa de resolução.
+
+**English**
+
+- **Stories of the places.** Thirteen green markers, numbered from the most important place to the least: library, town square,
+  new parish church, chapel of Santo António, war memorial, sweetheart handkerchiefs, granite fountain, fairground, court, music
+  academy, hospital, Adega Cultural and fire station. A click tells what happened there, with dates and sources, and suggests the
+  next place and the closest one. The `I` key or the button "Stories" shows the list.
+- **Monuments.** Modelled for the first time: the memorial to the dead of the Great War, the granite fountain, the tall cross, the
+  iron fountain, the shrine beside the church, the playground, the chapel of Senhor do Ribeiro and the music academy, with their
+  walls. Done again: the chapel of Santo António with its yard, the north front of the library, the tiles of the church, the
+  stone of the manor, the eaves and windows of the court.
+- **Plane avenue.** Measured again on eleven street pictures. The carriageway is 7.6 m wide, not 10. The crossings of red and
+  light cubes, the promenade of slabs, the verges, hedges, lamps and benches now stand in the right place.
+- **Park.** Trees, paths and beds were placed one by one on the aerial photo of 2025, also in the row of planes on Praça da
+  República, where there are two parking bays between one tree and the next.
+- **Vegetation.** The crowns of the planes close over the road, their bark has its real patches, hedges and beds are denser, and
+  the grass under the trees is worn.
+- On the page for the browser, text stays sharp even when the computer is slow and the picture drops in resolution.
+
 ## 2.1.0
 
 2026-12-24 ·

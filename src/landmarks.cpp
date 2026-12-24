@@ -382,62 +382,9 @@ void meshLandmark(const World& w, const Building& b, Mesh& m) {
             meshTerrace(w, m);
             break;
         case LM_HALL: parishHall(w, b, m); break;
-        case LM_CHAPEL: {  // Santo Antonio: bare granite, gabled front to the south-west, terrace with a low wall
-            OBB o = orientedBox(b.fp);
-            ChurchSpec s;
-            s.u = o.u.y > 0 ? o.u : -o.u;
-            s.half = o.hv;
-            s.len = 2 * o.hu;
-            s.front = o.c - s.u * o.hu;
-            s.eave = 5.6f;
-            s.pitch = .62f;
-            s.quatrefoil = s.brokenPediment = s.bellGable = true;
-            s.chancel = .27f;
-            s.mat = M_RUBBLE;
-            s.wall = Color(250, 244, 232);
-            s.whiteFront = true;
-            float lo, hi;
-            const vec2 v = perpL(s.u);
-            Ring yard = rectRing(o.c - s.u * .6f - v * 1.4f, s.u, o.hu + 3.2f, o.hv + 2.6f);
-            w.ter.range(yard, lo, hi);
-            s.base = hi + .35f;
-            walls(m, yard, lo - .7f, s.base - .12f, M_RUBBLE, Color(250, 244, 232));
-            {
-                Poly p;
-                p.outer = yard;
-                Ring q;
-                std::vector<uint32_t> ix;
-                triangulate(p, q, ix);
-                uint32_t f = uint32_t(m.v.size());
-                for (vec2 a : q) m.vert(toWorld(a, s.base - .12f), {0, 1, 0}, M_SETT, a.x, a.y, Color(224, 214, 200));
-                for (uint32_t k : ix) m.i.push_back(f + k);
-            }
-            band(m, yard, s.base - .3f, s.base - .1f, .07f);
-            church(w, s, m);
-            for (size_t i = 0; i < 4; i++) {  // parapet, open in front of the door
-                Wall q(yard[i], yard[(i + 1) % 4]);
-                if (dot(q.n, s.u) > -.9f) {
-                    q.slab(m, 0, q.L, s.base - .12f, s.base + .55f, -.32f, 0, M_RUBBLE, Color(250, 244, 232));
-                    continue;
-                }
-                const float c = dot(s.front - q.a, q.d);
-                q.slab(m, 0, c - 1.9f, s.base - .12f, s.base + .55f, -.32f, 0, M_RUBBLE, Color(250, 244, 232));
-                q.slab(m, c + 1.9f, q.L, s.base - .12f, s.base + .55f, -.32f, 0, M_RUBBLE, Color(250, 244, 232));
-                for (float k : {-1.f, 1.f}) {
-                    vec2 p = q.at(c + 2.1f * k, -.16f);
-                    m.box(p, s.u, .26f, .26f, s.base - .12f, s.base + .75f, M_GRANITE, GRANITE);
-                    for (int j = 0; j < 7; j++) {  // a ball of granite
-                        const float a = -1 + 2.f * float(j) / 7, e = a + 2.f / 7;
-                        m.tube(toWorld(p, s.base + 1.02f + a * .27f), toWorld(p, s.base + 1.02f + e * .27f),
-                               .27f * std::sqrt(std::max(0.f, 1 - a * a)), .27f * std::sqrt(std::max(0.f, 1 - e * e)),
-                               16, M_GRANITE, GRANITE);
-                    }
-                }
-                steps(m, q.at(c), q.d, q.n, 1.8f, s.base - .12f,
-                      std::min(s.base - .3f, w.ter.at(q.at(c, 1.6f)) + .02f));
-            }
-            break;
-        }
+        case LM_CHAPEL: meshChapel(w, b, m); break;
+        case LM_WAYSIDE: meshWayside(w, b, m); break;
+        case LM_ACADEMY: meshAcademy(w, b, m); break;
         case LM_OLDCHURCH: {
             ChurchSpec s;
             vec2 A(402.4f, -684.7f), B(400.8f, -678.8f), C(421.4f, -673.2f);

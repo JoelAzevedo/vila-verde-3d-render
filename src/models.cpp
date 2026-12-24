@@ -149,7 +149,7 @@ static const Plan& planOf(IT t) {
     static const Plan oak{2.2f, .27f, 4.f,  1.7f, 9.3f, 14, 7, 9, 900, .88f, 0, LF_OAK, Color(146, 126, 106),
                           5,    0,    .15f, .9f},
         plane{2.9f, .24f, 3.8f, 2.5f, 10.4f, 14, 7, 9, 980, .9f, -.1f, LF_PLANE, Color(196, 188, 166), 8, 0, .1f, .6f},
-        lime{2.1f, .2f,  3.2f, 1.8f, 9.6f, 14, 7, 9, 960, .78f, -.2f, LF_LIME, Color(140, 128, 112),
+        lime{2.9f, .19f, 3.2f, 2.6f, 9.9f, 14, 7, 9, 960, .78f, -.2f, LF_LIME, Color(140, 128, 112),
              21,   .25f, -.1f, .35f},
         orange{1.35f, .08f, 1.45f, 1.3f, 3.8f, 9, 5, 6, 520, .44f, 0, LF_SHRUB, Color(128, 118, 104), 31, 0, 0, .2f},
         avenue{4.2f, .38f, 5.4f, 4.2f, 12.6f, 0, 0, 0, 0, .86f, -.1f, LF_PLANE, Color(206, 200, 178, 90), 8, 0, 0, 0},
@@ -209,7 +209,9 @@ static Mesh avenueTree(int lod) {
     const int S = lod == 0 ? 11 : lod == 1 ? 8 : 5;
     const float leaf = p.leaf * (lod == 0 ? .74f : lod == 1 ? 1.f : 1.65f);
     const int per = lod == 0 ? 44 : lod == 1 ? 24 : 7;
+    std::vector<vec3> crowns;  // the middle of every clump
     auto clump = [&](vec3 c, float R) {
+        crowns.push_back(c);
         for (int k = 0; k < per; k++) {
             const float y = 1 - 2 * (float(k) + .5f) / float(per), a = float(k) * 2.39996f + g.range(-.3f, .3f),
                         q = std::sqrt(1 - y * y), r = g.range(.4f, 1.f);
@@ -281,6 +283,20 @@ static Mesh avenueTree(int lod) {
              normalize(vec3(std::cos(a), up, std::sin(a))), g.range(.17f, .23f), g.range(5.2f, 6.6f), 0);
     }
     limb({.12f, 4.6f, .04f}, normalize(vec3(.1f, 1, -.1f)), .23f, 5.2f, 0);
+    // more clumps close the dome, so that the crowns of neighbours meet over the road; a few gaps stay
+    for (int k = 0; k < 74; k++) {
+        const float y = 1.f - 1.22f * (float(k) + .5f) / 74, q = std::sqrt(std::max(0.f, 1 - y * y)),
+                    a = float(k) * 2.39996f + g.range(-.25f, .25f), r = g.range(.74f, .97f);
+        const vec3 c(.1f + 5.5f * r * q * std::cos(a), 8.f + (y > 0 ? 4.1f : 2.6f) * r * y, 5.5f * r * q * std::sin(a));
+        float near = 1e9f;
+        vec3 from = c;
+        for (vec3 o : crowns)
+            if (const float d = length(o - c); d < near) near = d, from = o;
+        if (near < 1.35f || g.chance(.12f)) continue;
+        if (lod < 2 && near < 4.5f)
+            sweep(m, {from, mix(from, c, .5f) + vec3(0, .18f, 0), c}, {.045f, .03f, .012f}, 4, p.bark);
+        clump(c, g.range(.95f, 1.25f));
+    }
     return m;
 }
 float crownWidth(IT t) { return 2 * planOf(t).wide + planOf(t).leaf * .7f; }
@@ -440,14 +456,28 @@ Mesh propMesh(IT t, int lod) {
             }
             return m;
         }
-        case I_BENCH: {
-            const Color w(150, 104, 66);
-            for (float x : {-.7f, .7f}) {
-                block(m, {x - .04f, 0, -.22f}, {x + .04f, .42f, .22f}, M_PLAIN, steel);
-                block(m, {x - .03f, .42f, .16f}, {x + .03f, .86f, .24f}, M_PLAIN, steel);
+        case I_BENCH: {  // a long seat of red-brown slats, a shorter back, two bent legs of dark steel
+            const Color w(142, 84, 60), dark(58, 60, 62);
+            for (int k = 0; k < 5; k++) {
+                const float z = -.24f + .1f * float(k);
+                block(m, {-1.3f, .425f + (k ? 0.f : -.008f), z - .042f}, {1.3f, .462f + (k ? 0.f : -.008f), z + .042f},
+                      M_WOOD, w.scale(.92f + .04f * float((k * 7) % 4)));
             }
-            for (float z : {-.18f, -.04f, .1f}) block(m, {-.9f, .42f, z - .055f}, {.9f, .465f, z + .055f}, M_WOOD, w);
-            for (float y : {.58f, .74f}) block(m, {-.9f, y, .14f}, {.9f, y + .1f, .17f}, M_WOOD, w);
+            for (int k = 0; k < 3; k++) {  // the back leans
+                const float y = .6f + .115f * float(k), z = .235f + .03f * float(k);
+                m.quad({-.64f, y, z}, {-.64f, y + .09f, z + .024f}, {.64f, y + .09f, z + .024f}, {.64f, y, z},
+                       {0, .25f, -.97f}, M_WOOD, w, {0, 0}, {.09f, 1.28f});
+                m.quad({.64f, y, z + .032f}, {.64f, y + .09f, z + .056f}, {-.64f, y + .09f, z + .056f},
+                       {-.64f, y, z + .032f}, {0, -.25f, .97f}, M_WOOD, w.scale(.95f), {0, 0}, {.09f, 1.28f});
+                m.quad({-.64f, y + .09f, z + .024f}, {-.64f, y + .09f, z + .056f}, {.64f, y + .09f, z + .056f},
+                       {.64f, y + .09f, z + .024f}, {0, 1, 0}, M_WOOD, w, {0, 0}, {.03f, 1.28f});
+            }
+            for (float x : {-.52f, .52f}) {
+                const vec3 way[] = {{x, 0, -.2f},  {x, .02f, .06f},  {x, .12f, .16f},
+                                    {x, .4f, .2f}, {x, .62f, .275f}, {x, .95f, .36f}};
+                for (int k = 0; k < 5; k++) bar(m, way[k], way[k + 1], .022f, dark, M_STEEL, 6);
+                bar(m, {x, .4f, .2f}, {x, .41f, -.27f}, .02f, dark, M_STEEL, 6);
+            }
             return m;
         }
         case I_BINS: {
@@ -563,11 +593,24 @@ Mesh propMesh(IT t, int lod) {
             }
             return m;
         }
-        case I_LITTER: {
-            const Color g(48, 74, 58);
-            m.tube({0, -.1f, 0}, {0, 1.05f, 0}, .028f, .028f, 8, M_PLAIN, Color(70, 76, 76));
-            m.tube({.2f, .42f, 0}, {.2f, .98f, 0}, .15f, .18f, 14, M_PLAIN, g, true);
-            m.tube({.2f, .98f, 0}, {.2f, 1.f, 0}, .19f, .19f, 14, M_PLAIN, g.scale(.8f), true);
+        case I_LITTER: {  // a box with a rounded hood, open on both sides
+            const Color g(112, 104, 96), in(24, 24, 26);
+            block(m, {-.2f, .06f, -.17f}, {.2f, .74f, .17f}, M_STEEL, g);
+            block(m, {-.17f, 0, -.14f}, {.17f, .06f, .14f}, M_STEEL, g.scale(.6f));
+            for (float x : {-.19f, .19f}) block(m, {x - .012f, .74f, -.17f}, {x + .012f, .94f, .17f}, M_STEEL, g);
+            block(m, {-.17f, .7f, -.14f}, {.17f, .745f, .14f}, M_PLAIN, in);
+            const int K = 6;
+            for (int k = 0; k < K; k++) {  // the hood is an arch from front to back
+                const float a = PI * float(k) / K, b = PI * float(k + 1) / K;
+                const vec3 p(0, .93f + .1f * std::sin(a), -.18f * std::cos(a)),
+                    q(0, .93f + .1f * std::sin(b), -.18f * std::cos(b)), h(.21f, 0, 0);
+                const vec3 n = normalize(vec3(0, std::sin((a + b) / 2), -.55f * std::cos((a + b) / 2)));
+                m.quad(p + h, p - h, q - h, q + h, n, M_STEEL, g, {0, 0}, {.42f, .1f});
+                m.quad(p - h, p + h, q + h, q - h, -n, M_STEEL, g.scale(.6f), {0, 0}, {.42f, .1f});
+                for (float s : {-1.f, 1.f})
+                    m.quad(vec3(.21f * s, .93f, p.z), vec3(.21f * s, .93f, q.z), q + h * s, p + h * s, {s, 0, 0},
+                           M_STEEL, g, {0, 0}, {.1f, .1f});
+            }
             return m;
         }
         default: return m;

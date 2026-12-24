@@ -1,0 +1,310 @@
+[
+  {
+    "name": {"en": "Library", "pt": "Biblioteca"},
+    "line": {"en": "The old town hall", "pt": "Os antigos Paços do Concelho"},
+    "at": [5.4, 16.4], "up": 3.4,
+    "view": [12.5, 47, 2.2, -1, 8, 5.6],
+    "events": [
+      {
+        "when": "1876",
+        "en": "On 16 March the council approved this building as its town hall. The work stood still for a time and was finished only in 1887.",
+        "pt": "A 16 de março, a Câmara aprovou a construção deste edifício para seus Paços do Concelho. As obras estiveram paradas algum tempo e só acabaram em 1887.",
+        "source": "Azevedo 1958; Library|Biblioteca"
+      },
+      {
+        "when": "1885",
+        "en": "While it was still being built, the council asked the government for a telegraph or telephone line.",
+        "pt": "Ainda decorriam as obras quando a Câmara pediu ao governo uma ligação por telégrafo ou por telefone.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": "1985–1986",
+        "en": "The council moved out. In April 1986 the municipal library opened here.",
+        "pt": "A Câmara saiu do edifício. Em abril de 1986 abriu aqui a biblioteca municipal.",
+        "source": "Library|Biblioteca"
+      },
+      {
+        "when": "1995",
+        "en": "The library was named after Professor Álvaro Machado Vilela, born in Barbudo in 1871 and a judge at the Mixed Courts of Egypt from 1922 to 1938.",
+        "pt": "A biblioteca recebeu o nome do Professor Álvaro Machado Vilela, nascido em Barbudo em 1871 e juiz nos Tribunais Mistos do Egito de 1922 a 1938.",
+        "source": "Library|Biblioteca; Machado Vilela"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Town square", "pt": "Praça do Município"},
+    "line": {"en": "The seat of the municipality", "pt": "A sede do concelho"},
+    "at": [-17, -72], "up": 3.2,
+    "view": [-5, -101, 7, -18, -58, 1.5],
+    "events": [
+      {
+        "when": {"en": "24 October 1855", "pt": "24 de outubro de 1855"},
+        "en": "A decree made Vila Verde a town and the seat of a new municipality. The street beside the church still carries the date.",
+        "pt": "Um decreto fez de Vila Verde vila e sede de um novo concelho. A rua junto à igreja ainda tem o nome dessa data.",
+        "source": "Azevedo 1958; Municipality|Município; OpenStreetMap"
+      },
+      {
+        "when": {"en": "5 December 1855", "pt": "5 de dezembro de 1855"},
+        "en": "Six weeks later the new council met for the first time.",
+        "pt": "Seis semanas depois, a nova Câmara reuniu pela primeira vez.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": "1985",
+        "en": "The council left the old town hall, now the library, and moved to a new building.",
+        "pt": "A Câmara deixou os antigos Paços do Concelho, hoje a biblioteca, e mudou-se para um edifício novo.",
+        "source": "Library|Biblioteca"
+      },
+      {
+        "when": "2005",
+        "en": "The municipality turned 150. Seven sculptors from Portugal and Spain worked in the open air on pieces for places all over it.",
+        "pt": "O concelho fez 150 anos. Sete escultores portugueses e espanhóis trabalharam ao ar livre em peças para vários pontos do concelho.",
+        "source": "RTP/Lusa 2005"
+      }
+    ]
+  },
+  {
+    "name": {"en": "New parish church", "pt": "Igreja nova"},
+    "line": {"en": "The parish church of São Paio", "pt": "A igreja matriz de São Paio"},
+    "at": [-7.5, -141], "up": 3.4,
+    "view": [-31, -128.5, 2.4, -1, -148.6, 11],
+    "events": [
+      {
+        "when": "1908",
+        "en": "On 9 March work began on the fairground, which was here at the time.",
+        "pt": "A 9 de março começaram as obras no Campo da Feira, que nessa altura ficava aqui.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": "1913",
+        "en": "Worship was first allowed on 7 December, more than five years after the work had begun.",
+        "pt": "O culto só foi autorizado a 7 de dezembro, mais de cinco anos depois do início das obras.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": "1957",
+        "en": "The old church of São Paio, some 670 m to the south-east, was restored. Renaissance frescoes came to light.",
+        "pt": "A igreja velha de São Paio, a uns 670 m para sudeste, foi restaurada. O restauro pôs a descoberto frescos da Renascença.",
+        "source": "Azevedo 1958; OpenStreetMap"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Chapel of Santo António", "pt": "Capela de Santo António"},
+    "line": {"en": "The saint of the municipal holiday", "pt": "O santo do feriado municipal"},
+    "at": [33.2, -14.4], "up": 3.2,
+    "view": [20.4, -14.8, 3.2, 37, -10.5, 3.8],
+    "events": [
+      {
+        "when": {"en": "13 June", "pt": "13 de junho"},
+        "en": "Santo António’s day is the municipal holiday, with a festival in his honour.",
+        "pt": "O dia de Santo António é feriado municipal, com festas em sua honra.",
+        "source": "Wikipedia; Chapel|Capela"
+      },
+      {
+        "when": {"en": "17th or 18th century", "pt": "Século XVII ou XVIII"},
+        "en": "The chapel is baroque, with a broken pediment and openings shaped like a four-leaf clover. The sources do not agree on the year.",
+        "pt": "A capela é barroca, com frontão quebrado e aberturas em forma de trevo de quatro folhas. As fontes não concordam quanto ao ano.",
+        "source": "Chapel|Capela; Azevedo 1958"
+      },
+      {
+        "when": "1964",
+        "en": "The fair of Santa Luzia, on 13 December, was one of the biggest in the north: the fair of honey and of Christmas. Her image was venerated in this chapel.",
+        "pt": "A feira de Santa Luzia, a 13 de dezembro, era das maiores do Norte: a Feira do Mel e do Natal. A imagem da santa era venerada nesta capela.",
+        "source": "O Vilaverdense 1964"
+      }
+    ]
+  },
+  {
+    "name": {"en": "War memorial", "pt": "Monumento aos mortos"},
+    "line": {"en": "To the dead of the Great War", "pt": "Aos mortos da Grande Guerra"},
+    "at": [56.9, 180.9], "up": 5.2,
+    "view": [62.4, 187.2, 1.75, 56.9, 180.9, 2.3],
+    "events": [
+      {
+        "when": {"en": "15 November 1931", "pt": "15 de novembro de 1931"},
+        "en": "The memorial was unveiled, thirteen years after the end of the war. The architect Ernesto Korrodi designed it.",
+        "pt": "O monumento foi inaugurado, treze anos depois do fim da guerra. O projeto é do arquiteto Ernesto Korrodi.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "Bronze crosses of the Order of Christ stand over the engraved lines. A ribbed dome of granite closes the top.",
+        "pt": "Cruzes de Cristo em bronze encimam as linhas gravadas. Uma cúpula de granito com nervuras fecha o topo.",
+        "source": "Street pictures 2026|Imagens de rua 2026"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Sweetheart handkerchiefs", "pt": "Lenços de Namorados"},
+    "line": {"en": "The memorial in the town square", "pt": "O monumento na Praça do Município"},
+    "at": [-20.5, -59.7], "up": 2.9,
+    "view": [-14.4, -56.6, 1.75, -20.5, -59.7, 1.1],
+    "events": [
+      {
+        "when": {"en": "The custom", "pt": "O costume"},
+        "en": "A girl embroidered a message on a handkerchief and gave it to the boy she loved. If he wore it in public, he had accepted her. If not, it came back.",
+        "pt": "A rapariga bordava uma mensagem num lenço e dava-o ao rapaz de quem gostava. Se ele o usasse em público, aceitava o namoro. Se não, o lenço voltava para trás.",
+        "source": "Mostra de Vila Verde"
+      },
+      {
+        "when": {"en": "Far from home", "pt": "Longe de casa"},
+        "en": "Women also embroidered them for sweethearts who left for Brazil and, later, for the war.",
+        "pt": "As mulheres também os bordavam para os namorados que partiam para o Brasil e, mais tarde, para a guerra.",
+        "source": "Council of Europe|Conselho da Europa"
+      },
+      {
+        "when": {"en": "26 May 2026", "pt": "26 de maio de 2026"},
+        "en": "The handkerchiefs of the Minho became protected across the European Union.",
+        "pt": "Os lenços de namorados do Minho passaram a ser protegidos em toda a União Europeia.",
+        "source": "Government of Portugal|Governo de Portugal"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Granite fountain", "pt": "Chafariz"},
+    "line": {"en": "Water for the new town", "pt": "Água para a nova vila"},
+    "at": [35.1, 111.9], "up": 5.4,
+    "view": [39.8, 119, 1.75, 35.1, 111.9, 2],
+    "events": [
+      {
+        "when": "1855",
+        "en": "The new town was short of water. The council had galleries dug in search of it, without success.",
+        "pt": "À nova vila faltava água. A Câmara mandou abrir minas à procura dela, sem resultado.",
+        "source": "O Vilaverdense 1971"
+      },
+      {
+        "when": "1865",
+        "en": "The council built a granite fountain beside the road from Braga to Monção, with two basins and a trough for animals.",
+        "pt": "A Câmara construiu um chafariz de granito à beira da estrada de Braga a Monção, com duas bacias e um bebedouro para os animais.",
+        "source": "O Vilaverdense 1971"
+      },
+      {
+        "when": "1971",
+        "en": "It was taken down to make room for a petrol station. The town’s paper wrote that it would be rebuilt under the trees of the avenue. Whether this is the same fountain, no source we found says.",
+        "pt": "Foi demolido para dar lugar a uma bomba de gasolina. O jornal da terra escreveu que seria reconstruído na avenida das árvores. Se este é o mesmo chafariz, nenhuma fonte que encontrámos o diz.",
+        "source": "O Vilaverdense 1971"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Fairground", "pt": "Campo da Feira"},
+    "line": {"en": "Fairs since before 1706", "pt": "Feiras desde antes de 1706"},
+    "at": [-152, 497], "up": 4,
+    "view": [-112, 452, 12, -190, 520, 0],
+    "events": [
+      {
+        "when": "1706",
+        "en": "The parish had only 68 households, but it already held a fair on the 13th of every month.",
+        "pt": "A freguesia tinha apenas 68 fogos, mas já fazia feira no dia 13 de cada mês.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": {"en": "Today", "pt": "Hoje"},
+        "en": "Vila Verde has a fair every other Saturday.",
+        "pt": "Vila Verde tem feira de quinze em quinze dias, ao sábado.",
+        "source": "Infopédia"
+      },
+      {
+        "when": {"en": "October 2024", "pt": "Outubro de 2024"},
+        "en": "The harvest festival, a showcase of the products of the region, filled the fairground for the 32nd time.",
+        "pt": "A Festa das Colheitas, mostra dos produtos da região, encheu o recinto pela 32.ª vez.",
+        "source": "Harvest festival 2024|Festa das Colheitas 2024"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Court", "pt": "Tribunal"},
+    "line": {"en": "The Palácio da Justiça", "pt": "O Palácio da Justiça"},
+    "at": [-23.5, 44], "up": 3.4,
+    "view": [3, 37, 2.2, -28, 46, 4.6],
+    "events": [
+      {
+        "when": "1964–1970",
+        "en": "The architect Amoroso Lopes designed the building. The project was approved in December 1964 and built in 1970.",
+        "pt": "O edifício é do arquiteto Amoroso Lopes. O projeto foi aprovado em dezembro de 1964 e construído em 1970.",
+        "source": "SIPA, the heritage register|SIPA, registo do património"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Music academy", "pt": "Academia de Música"},
+    "line": {"en": "The old jail", "pt": "A antiga cadeia"},
+    "at": [-167.5, 174.5], "up": 3.4,
+    "view": [-176.6, 166.6, 2.3, -168.6, 172.6, 3.7],
+    "events": [
+      {
+        "when": {"en": "At first", "pt": "No início"},
+        "en": "The building was put up as the jail of the judicial district.",
+        "pt": "O edifício foi construído para ser a cadeia da comarca.",
+        "source": "SIPA, the heritage register|SIPA, registo do património; Music academy|Academia de Música"
+      },
+      {
+        "when": "1982",
+        "en": "The town’s music school was founded. It now teaches in the old jail, which has become the Centre for Arts and Culture.",
+        "pt": "Foi fundada a Escola de Música de Vila Verde. Hoje ensina na antiga cadeia, que passou a Centro de Artes e Cultura.",
+        "source": "Music academy|Academia de Música"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Hospital", "pt": "Hospital"},
+    "line": {"en": "The Misericórdia of Vila Verde", "pt": "A Misericórdia de Vila Verde"},
+    "at": [119, 425], "up": 4,
+    "view": [160, 408, 8, 105, 428, 4],
+    "events": [
+      {
+        "when": {"en": "5 June 1943", "pt": "5 de junho de 1943"},
+        "en": "People from all over the municipality filled the council chamber. There the idea of a Misericórdia was launched, a charity to care for the sick and the poor.",
+        "pt": "Gente de todo o concelho encheu a sala de sessões da Câmara. Ali se lançou a ideia de uma Misericórdia, para cuidar dos doentes e dos pobres.",
+        "source": "O Vilaverdense 1956"
+      },
+      {
+        "when": {"en": "Soon after", "pt": "Pouco depois"},
+        "en": "The Misericórdia opened its first hospital in a temporary house.",
+        "pt": "A Misericórdia abriu o seu primeiro hospital numa casa provisória.",
+        "source": "O Vilaverdense 1962"
+      },
+      {
+        "when": "1962",
+        "en": "The town’s paper warned that the new hospital had still not been built.",
+        "pt": "O jornal da terra avisava que o novo hospital continuava por construir.",
+        "source": "O Vilaverdense 1962"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Adega Cultural", "pt": "Adega Cultural"},
+    "line": {"en": "The old wine cellar", "pt": "A antiga Adega Cooperativa"},
+    "at": [-259, 136], "up": 4,
+    "view": [-232, 100, 5, -272, 146, 4],
+    "events": [
+      {
+        "when": {"en": "At first", "pt": "No início"},
+        "en": "This was the cooperative wine cellar of Vila Verde, with more than 7,000 m² under cover.",
+        "pt": "Era a Adega Cooperativa de Vila Verde, com mais de 7000 m² de área coberta.",
+        "source": "Municipality 2018|Município 2018"
+      },
+      {
+        "when": {"en": "9 August 2018", "pt": "9 de agosto de 2018"},
+        "en": "The first stone was laid for turning it into a centre for arts and shows. The old wine vats were to become part of a museum.",
+        "pt": "Foi lançada a primeira pedra da sua transformação em centro de artes e espetáculos. As antigas cubas do vinho seriam parte de um museu.",
+        "source": "Municipality 2018|Município 2018"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Fire station", "pt": "Bombeiros"},
+    "line": {"en": "The volunteers of Vila Verde", "pt": "Os voluntários de Vila Verde"},
+    "at": [-208, 258], "up": 3.6,
+    "view": [-196, 252, 2.4, -215, 267, 5],
+    "events": [
+      {
+        "when": {"en": "15 August 1915", "pt": "15 de agosto de 1915"},
+        "en": "The volunteer fire brigade was founded.",
+        "pt": "Foi criada a corporação dos Bombeiros Voluntários.",
+        "source": "Azevedo 1958"
+      }
+    ]
+  }
+]

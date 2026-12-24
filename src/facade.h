@@ -71,6 +71,8 @@ inline Wall part(const Wall& q, float u0, float u1, float out = 0) { return Wall
 Wall wallNear(const Ring& r, vec2 p);  // the side of an outline that passes closest to p
 
 // civic.cpp
+void sashes(Mesh& m, const Wall& q, float u0, float u1, float z0, float z1, float panel, Color line, bool arch);
+void eaveTiles(Mesh& m, vec3 a, vec3 b, vec3 out, Color c, float step = .21f);
 void meshLibrary(const World& w, const Building& b, Mesh& m);
 void meshCourt(const World& w, const Building& b, Mesh& m);
 void meshTownHall(const World& w, const Building& b, Mesh& m);
@@ -84,8 +86,16 @@ inline bool isClipped(const Drawn& d) {  // trees cut into shapes are built one 
     const std::string& s = d.f->get("species");
     return d.kind == "tree" && (s == "umbrella" || s == "ball" || s == "cone");
 }
+bool isStanding(const Drawn& d);  // park.cpp: monuments, playground, racks, beds
+void meshStanding(const World& w, const Drawn& d, Mesh& m, bool detail);
+void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, bool detail = true,
+                const GeoFeature* f = nullptr);
 // A loose round bush; tint picks the colour of its leaves (see the leaf shader).
 void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count, float size);  // square.cpp
+
+void meshChapel(const World& w, const Building& b, Mesh& m);   // chapel.cpp
+void meshAcademy(const World& w, const Building& b, Mesh& m);  // the music academy, once the jail: civic.cpp
+void meshWayside(const World& w, const Building& b, Mesh& m);  // the small chapel of Senhor do Ribeiro
 
 // parish.cpp
 void meshParishChurch(const World& w, const Building& b, Mesh& m);
@@ -93,5 +103,6 @@ void meshTerrace(const World& w, Mesh& m);  // the raised ground round the churc
 Ring churchForecourt();
 Ring churchRamp();
 std::vector<Ring> churchLawns();
+float churchLawn(const World& w, vec2 p);
 
 }  // namespace vv

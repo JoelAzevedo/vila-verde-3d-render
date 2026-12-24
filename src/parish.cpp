@@ -16,8 +16,8 @@ static const Ring NORTH = {{3.9f, -125}, {23, -130.6f}, {40.6f, -135.6f}, {52.5f
 static const Ring SOUTH = {{33.6f, -177.5f}, {22, -180.4f}, {-8, -173.3f}, {-9, -170}};  // wall above the empty plot
 static const Ring LOW_N = {{1.5f, -119.6f},  {-.5f, -118.6f},   {-3, -118.3f},  {-6, -119.2f},
                            {-8.6f, -121.8f}, {-10.4f, -126.5f}, {-12.2f, -135}, {-12.8f, -138.5f}};
-static const Ring LOW_S = {{-15.6f, -152.4f}, {-18.2f, -160}, {-20.6f, -168},    {-22, -175},       {-22, -180.2f},
-                           {-20.4f, -182.3f}, {-18, -182.2f}, {-16.4f, -180.5f}, {-15.2f, -174.5f}, {-14.6f, -170.9f}};
+static const Ring LOW_S = {{-15.7f, -151.85f}, {-18.2f, -160}, {-20.6f, -168},    {-22, -175},       {-22, -180.2f},
+                           {-20.4f, -182.3f},  {-18, -182.2f}, {-16.4f, -180.5f}, {-15.2f, -174.5f}, {-14.6f, -170.9f}};
 
 static float along(const Ring& r, vec2 p) {  // distance to an open line
     float d = 1e9f;
@@ -207,6 +207,15 @@ static void saint(Mesh& m, vec2 p, float z) {  // on a granite column at the cor
                M_PLAIN, stone);
 }
 
+// Height of the lawns on the bank below the terrace.
+float churchLawn(const World& w, vec2 p) {
+    const float a = across(p), v = dot(p - PORCH, ALONG), kerb = w.ter.at(at(16.5f, clampv(v, -36.f, 23.f))) + .13f;
+    const float low = kerb + (v < 0 ? .72f + .3f * smoothst(-12, -28, v) : .5f);
+    const float d = std::min(along(LOW_N, p), along(LOW_S, p));
+    const float t = clampv(d / std::max(.4f, d + std::max(0.f, a - WALL)), 0.f, 1.f);
+    return lerp(low, std::max(low, w.terrace - 1.3f), v < -20 ? t * smoothst(-32, -20, v) : t);
+}
+
 void meshTerrace(const World& w, Mesh& m) {
     Rng g(77);
     const float top = w.terrace, street = w.ter.at(at(16.5f, 0));
@@ -257,13 +266,7 @@ void meshTerrace(const World& w, Mesh& m) {
                    .02f, .02f, 6, M_PLAIN, iron);
     }
     // ---- lawns on the bank, held by low walls along the pavement
-    auto lawn = [&](vec2 p) {
-        const float a = across(p), v = dot(p - PORCH, ALONG);
-        const float low = kerb(p) + (v < 0 ? .72f + .3f * smoothst(-12, -28, v) : .5f);
-        const float d = std::min(along(LOW_N, p), along(LOW_S, p));
-        const float t = clampv(d / std::max(.4f, d + std::max(0.f, a - WALL)), 0.f, 1.f);
-        return lerp(low, std::max(low, top - 1.3f), v < -20 ? t * smoothst(-32, -20, v) : t);
-    };
+    auto lawn = [&](vec2 p) { return churchLawn(w, p); };
     for (auto& r : churchLawns()) sheet(m, r, 2, M_GRASS, Color(146, 164, 106), lawn);
     rubbleWall(m, LOW_N, [&](vec2 p) { return kerb(p) + .66f; }, ground, OLD, .38f);
     rubbleWall(m, LOW_S, [&](vec2 p) { return lawn(p) + .16f; }, ground, OLD, .38f);
@@ -344,13 +347,16 @@ void meshTerrace(const World& w, Mesh& m) {
     };
     for (const Bush& b : {Bush{{-10.9f, -135.3f}, 1.5f, 2.2f, 1}, Bush{{-7.1f, -122.6f}, 1.2f, 1.7f, 1},
                           Bush{{-18.4f, -163.4f}, 1.5f, 2.1f, 1}, Bush{{-7.9f, -130.5f}, .9f, 1.4f, 15},
-                          Bush{{-5.4f, -127.6f}, .8f, 1.2f, 15}, Bush{{-1.6f, -120.4f}, .55f, .9f, 1}})
+                          Bush{{-5.4f, -127.6f}, .8f, 1.2f, 15}, Bush{{-1.6f, -120.4f}, .55f, .9f, 1},
+                          Bush{{-13.3f, -156.6f}, 1.6f, 2.5f, 1}})
         bush(m, g, toWorld(b.at, lawn(b.at) - .1f), b.r, b.h, b.tint, int(330 * b.r * b.r), .26f);
     globeLamp(m, at(6.4f, -8.8f), top + .03f);
     globeLamp(m, at(5.6f, 14.5f), top + .03f);
     lantern(m, {-8.4f, -120.2f}, kerb({-8.4f, -120.2f}) - .1f);
     lantern(m, {-20.6f, -178.6f}, lawn({-20.6f, -178.6f}) - .05f);
     saint(m, {-1.6f, -126.6f}, top + .03f);
+    placeModel(m, "shrine", {-14.3f, -153.3f}, 287, lawn({-14.3f, -153.3f}) - .06f);
+    placeModel(m, "green lantern", {-14.9f, -151.6f}, 287, lawn({-14.9f, -151.6f}) - .05f);
 }
 
 // ---------------------------------------------------------------- the church: a tiled front that narrows into the bell
@@ -384,6 +390,84 @@ static void framed(Mesh& m, const Wall& q, float u0, float u1, float z0,
         q.rect(m, x, x + e, z, z + n, o + .015f, M_PLAIN, NAVY);
         q.rect(m, a, a + n, y, y + e, o + .015f, M_PLAIN, NAVY);
     }
+}
+
+// The tiles of the front, line by line as they were measured on a picture of May 2024: x counts from the middle, z from
+// the threshold. Squares in three greys, navy bands round every field, thin frames with corners cut in.
+static void tiledFront(Mesh& m, const Wall& q, float c, float z0) {
+    const Color navy(34, 48, 104, 215),
+        shade[3] = {Color(240, 243, 244, 200), Color(216, 223, 230, 200), Color(197, 207, 217, 200)};
+    const float e = .2f;
+    auto top = [](float x) { return x < 1.8f ? 13.1f : 12.55f - (x - 1.8f) * .533f; };
+    for (int j = 0; j < 66; j++)
+        for (int i = -23; i < 23; i++) {
+            const float x0 = e * float(i), x = std::fabs(x0 + e / 2), z = -.07f + e * float(j) + e / 2;
+            if (x > 4.5f || z > top(x)) continue;
+            if (x < 2.1f && z < 4.15f) continue;  // behind the stone of the portal and of the three lights
+            if (z > 4 && length(vec2(x, z - 4.15f)) < 2) continue;
+            if (x < 1.9f && z > 7.3f && z < 10.7f) continue;
+            const Color k = shade[int(hash2(i + 71, j, 9) * 2.99f)];
+            q.rect(m, c + x0 + .004f, c + x0 + e - .004f, z0 + z - e / 2 + .004f, z0 + z + e / 2 - .004f, .012f, M_TRIM,
+                   k);
+        }
+    auto line = [&](std::vector<vec2> p, float w, bool closed) {
+        if (closed) p.push_back(p[0]);
+        for (int side = -1; side <= 1; side += 2)
+            for (size_t k = 0; k + 1 < p.size(); k++) {
+                const vec2 a(p[k].x * float(side), p[k].y), b(p[k + 1].x * float(side), p[k + 1].y),
+                    d = normalize(b - a), n = perpL(d) * (w / 2), t = d * (w / 2);
+                vec2 r[4] = {a - t - n, b + t - n, b + t + n, a - t + n};
+                m.quad(q.P(c + r[0].x, z0 + r[0].y, .02f), q.P(c + r[1].x, z0 + r[1].y, .02f),
+                       q.P(c + r[2].x, z0 + r[2].y, .02f), q.P(c + r[3].x, z0 + r[3].y, .02f), q.N(), M_TRIM, navy,
+                       {0, 0}, {1, 1});
+            }
+    };
+    line({{2.28f, 4.15f}, {2.28f, .02f}, {4.435f, .02f}, {4.435f, 11.15f}, {1.8f, 12.5f}, {1.8f, 13.08f}, {0, 13.08f}},
+         .17f, false);
+    line({{2.36f, 3.86f}, {4.435f, 3.86f}}, .17f, false);
+    line({{0, 6.4f}, {4.435f, 6.4f}}, .18f, false);
+    line({{2.2f, 10.94f}, {4.435f, 10.94f}}, .17f, false);
+    std::vector<vec2> arch = {{2.2f, 6.5f}, {2.2f, 10.5f}};
+    for (int k = 1; k <= 24; k++) {  // round the side light, then round the middle one
+        const float a = PI * float(k) / 24;
+        const vec2 p(1.25f + .97f * std::cos(a), 10.5f + .97f * std::sin(a));
+        if (length(p - vec2(0, 11.3f)) < 1.12f) break;
+        arch.push_back(p);
+    }
+    for (int k = 0; k <= 24; k++) {
+        const float a = PI / 2 * float(k) / 24;
+        const vec2 p(1.12f * std::cos(a), 11.3f + 1.12f * std::sin(a));
+        if (p.y > arch.back().y - .02f) arch.push_back(p);
+    }
+    line(arch, .16f, false);
+    std::vector<vec2> fan;
+    for (int k = 0; k <= 18; k++)
+        fan.push_back({2.34f * std::cos(PI / 2 * float(k) / 18), 4.15f + 2.34f * std::sin(PI / 2 * float(k) / 18)});
+    line(fan, .16f, false);
+    line({{4.2f, .33f},
+          {4.2f, 3.5f},
+          {2.78f, 3.5f},
+          {2.78f, 3.1f},
+          {2.55f, 3.1f},
+          {2.55f, .75f},
+          {2.7f, .75f},
+          {2.7f, .33f}},
+         .07f, true);
+    line({{4.18f, 4.17f},
+          {4.18f, 6.06f},
+          {2.42f, 6.06f},
+          {2.42f, 5.84f},
+          {2.6f, 5.53f},
+          {2.76f, 5.14f},
+          {2.86f, 4.7f},
+          {2.9f, 4.3f},
+          {2.9f, 4.17f}},
+         .07f, true);
+    line({{4.2f, 6.73f}, {4.2f, 10.6f}, {2.45f, 10.6f}, {2.45f, 7.75f}, {2.9f, 7.75f}, {2.9f, 6.73f}}, .07f, true);
+    for (float side : {-1.f, 1.f})
+        for (vec2 p : {vec2(1.24f, 12.67f), vec2(2.6f, 11.46f)})
+            q.rect(m, c + side * p.x - .165f, c + side * p.x + .165f, z0 + p.y - .165f, z0 + p.y + .165f, .024f, M_TRIM,
+                   navy);
 }
 
 void meshParishChurch(const World& w, const Building& b, Mesh& m) {
@@ -580,20 +664,9 @@ void meshParishChurch(const World& w, const Building& b, Mesh& m) {
             s ? Wall(q.at(L, 0), q.at(L, -1)) : Wall(q.at(0, -1), q.at(0, 0));  // the pilaster turns the corner
         r.slab(m, s ? 0 : .3f, s ? .7f : 1, z0, eave - .6f, 0, .1f, M_GRANITE, GRANITE);
         (void)x;
-        // tiles: a line beside the pilaster, three framed fields, small squares climbing with the gable
-        const float u0 = s ? c + 2.38f : .74f, u1 = s ? L - .74f : c - 2.38f;
-        q.rect(m, s ? L - .7f : .6f, s ? L - .6f : .7f, z0 + .25f, shoulder - .3f, .02f, M_PLAIN, NAVY);
-        framed(m, q, u0, u1, z0 + .3f, z0 + 4);
-        framed(m, q, u0, u1, z0 + 4.25f, z0 + 6.5f);
-        framed(m, q, u0, u1, z0 + 6.75f, z0 + 10.6f);
-        for (int k = 0; k < 4; k++) {
-            const float p = (float(k) + .55f) / 4, u = s ? lerp(L - .9f, c + th, p) : lerp(.9f, c - th, p),
-                        z = lerp(shoulder - .4f, neck - .5f, p);
-            q.rect(m, u - .15f, u + .15f, z - .15f, z + .15f, .02f, M_PLAIN, NAVY);
-        }
     }
+    tiledFront(m, q, c, z0);
     // portal: stone rings, pilasters, lintel, dark fan light, green leaves of which one stands open
-    lunette(m, q, c, spring, 2.34f, 2.34f, 0, .025f, M_PLAIN, NAVY, .95f);
     lunette(m, q, c, spring, 2.2f, 2.2f, 0, .3f, M_GRANITE, GRANITE, .8f);
     lunette(m, q, c, spring, 1.78f, 1.78f, 0, .16f, M_GRANITE, GRANITE_DK, .8f);
     lunette(m, q, c, spring, 1.46f, 1.46f, 0, .24f, M_GRANITE, GRANITE, .765f);

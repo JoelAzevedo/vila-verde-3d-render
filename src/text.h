@@ -16,6 +16,8 @@ class Text {
 public:
     bool init();  // builds the glyph atlas from data/fonts
     float width(const std::string& s, float size, int font = 0) const;
+    std::vector<std::string> lines(const std::string& s, float size, float room,
+                                   int font = 0) const;  // broken at spaces
     template <class F>
     void glyphs(const std::string& s, int font, F f) const;  // f(glyph, pen) in units of the font size
     GLuint atlas = 0;

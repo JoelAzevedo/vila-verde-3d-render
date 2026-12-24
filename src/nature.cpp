@@ -13,7 +13,10 @@ static vec2 rot(vec2 p, float a) {
 
 // Width of the paving around a landmark.
 static float apron(const Building& b) {
-    return b.landmark == LM_LIBRARY ? 5.5f : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL ? 1.6f : 4.f;
+    return b.landmark == LM_LIBRARY                               ? 5.5f
+           : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL    ? 1.6f
+           : b.landmark == LM_WAYSIDE || b.landmark == LM_ACADEMY ? .05f
+                                                                  : 4.f;
 }
 
 void World::landCover() {
@@ -133,12 +136,18 @@ void World::landCover() {
                     tints[id] = Color::hex(uint32_t(std::strtoul(own.c_str() + 1, nullptr, 16)));
                 Poly p;
                 p.outer = d.r;
-                const bool plots = d.kind == "garden";
+                const bool plots = d.kind == "garden", worn = d.f->is("look", "worn");
                 cls.fill(p, [&](uint8_t& v, int i, int j) {
                     size_t q = size_t(j) * N + size_t(i);
                     v = g;
                     pid[q] = id;
                     ang[q] = row;
+                    if (worn) {  // under the planes the grass is thin: bare soil shows between it
+                        const vec2 z = cls.centre(i, j);
+                        const float r =
+                            .62f * vnoise(z.x * .55f, z.y * .55f, 77) + .38f * vnoise(z.x * 1.5f, z.y * 1.5f, 78);
+                        v = r < .5f ? G_SOIL : G_LAWN;
+                    }
                     if (!plots) return;
                     vec2 z = cls.centre(i, j) - o.c;  // kitchen garden: beds, grass and bushes in small plots
                     int a = int(std::floor(dot(z, o.u) / 9)), b = int(std::floor(dot(z, o.v) / 6));
@@ -491,7 +500,9 @@ void World::vegetation() {
         const bool planes = d.f->is("species", "plane");
         if (d.kind == "tree" && !d.f->is("species", "maple") && !d.f->is("species", "plum") && !isClipped(d)) {
             const float w = d.f->num("crown", 6);
-            if (occ.get(d.c) & OC_BUILD) continue;
+            bool bank = false;  // on the lawns below the church, which lie higher than the ground
+            for (auto& r : churchLawns()) bank |= inside(r, d.c);
+            if ((occ.get(d.c) & OC_BUILD) && !bank) continue;
             const float r = hash2(int(d.c.x * 10), int(d.c.y * 10), 8);
             IT t = I_OAK;
             if (d.f->is("species", "ginkgo")) t = I_GINKGO;
@@ -508,7 +519,10 @@ void World::vegetation() {
             else if (w < 2.6f) t = I_SHRUB;
             else if (w < 4.4f) t = r < .5f ? I_ORANGE : r < .8f ? I_OLIVE : I_LIME;
             else t = r < .14f && w < 7 ? I_OLIVE : r < .32f ? I_PLANE : r < .6f ? I_LIME : I_OAK;
-            plant(t, d.c, w / crownWidth(t));
+            if (bank)
+                addAt(t, toWorld(d.c, churchLawn(*this, d.c) - .05f), w / crownWidth(t), g.f() * 2 * PI, g.f(), g.f()),
+                    stats.trees++;
+            else plant(t, d.c, w / crownWidth(t));
         } else if (d.kind == "trees") {
             const float w = d.f->num("crown", 8), st = w * .8f;
             const OBB o = orientedBox(d.r);
@@ -533,14 +547,6 @@ void World::vegetation() {
             for (size_t i = 0; i + 1 < d.r.size(); i++)
                 stripWall(*this, cAlways[size_t(chunkOf(d.r[i]))], d.r[i], d.r[i + 1], .15f, .24f, M_GRANITE,
                           Color(214, 211, 203), .3f, true);
-        } else if (d.kind == "hedge") {
-            const float h = d.f->num("height", 1.4f) / 1.4f;
-            for (size_t i = 0; i + 1 < d.r.size(); i++) {
-                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
-                for (float s = .8f; s < length(b - a); s += 1.5f)
-                    if (!(occ.get(a + e * s) & (OC_ROAD | OC_BUILD)))
-                        add(I_HEDGE, a + e * s, h * g.range(.95f, 1.08f), std::atan2(e.y, e.x), g.f());
-            }
         }
     }
     for (auto& [id, n] : osm.nodes)
@@ -606,8 +612,23 @@ void World::props() {
             lamp(q, -n, tall && length(q - vec2(5, -40)) > 130 ? I_LAMP : I_LAMP2);
         }
     }
+    bool own = false;  // drawn one by one
+    for (auto& d : drawn) {
+        const bool l = d.kind == "lamp", b = d.kind == "bench", c = d.kind == "bin";
+        if (d.kind == "sign") {  // of a pedestrian crossing; "turn" is where its face looks
+            const float t = d.f->num("turn", 0) * PI / 180;
+            add(I_ZEBRA, d.c, 1, std::atan2(std::cos(t), std::sin(t)));
+        }
+        if (!l && !b && !c) continue;
+        own = true;
+        const float t = d.f->num("turn", 0) * PI / 180;
+        const vec2 f(std::sin(t), std::cos(t));  // to its front
+        if (l) lamp(d.c, f, I_LAMP2);
+        else if (b) add(I_BENCH, d.c, 1, std::atan2(-f.x, f.y));
+        else add(I_LITTER, d.c, 1, std::atan2(-f.x, f.y));
+    }
     for (auto& a : areas)
-        if (a.kind == AK::Garden && a.area > 3000) {
+        if (a.kind == AK::Garden && a.area > 3000 && !own) {
             vec2 lo, hi;
             bounds(a.p.outer, lo, hi);
             for (float y = lo.y; y < hi.y; y += 24)
@@ -753,6 +774,9 @@ void World::props() {
             const Road& r = roads[size_t(k)];
             const bool zebra = n.tags.is("highway", "crossing");
             if (r.cls > RC::Living || (zebra && n.tags.is("crossing", "unmarked"))) continue;
+            bool none = false;  // street pictures show no sign here
+            for (auto& q : drawn) none |= q.kind == "nosign" && length(q.r[0] - n.p) < 4;
+            if (none) continue;
             vec2 d;
             float half;
             const vec2 f = roadPoint(r, s, &d, nullptr, &half);
@@ -1046,7 +1070,7 @@ void World::sports() {
             Paths q = subtract({toPath(a.p.outer)}, unite(pCycle));
             drapeAll(intersect(q, circle), cSurf, centre ? M_CONCRETE : M_GRAVEL,
                      centre ? Color(204, 116, 108) : Color(222, 206, 172), .02f);
-            playground(m, *this, a, b);
+            if (!centre) playground(m, *this, a, b);  // that one is drawn thing by thing, see park.cpp
         } else if (a.kind == AK::Platform) surface(a.p.outer, M_PAVER, Color(214, 210, 202), .06f);
         else if (a.kind == AK::Tank) {
             float h = a.area > 200 ? 5.2f : 4.2f;
@@ -1221,7 +1245,8 @@ void World::shopSigns() {
     for (auto& [id, n] : osm.nodes) {
         const std::string& s = n.tags.get("name");
         if (s.empty() || !in(n.p) || n.tags.is("amenity", "place_of_worship") || n.tags.is("amenity", "recycling") ||
-            n.tags.is("amenity", "charging_station") ||
+            n.tags.is("amenity", "charging_station") || n.tags.is("amenity", "music_school") ||
+            n.tags.is("amenity", "arts_centre") ||
             !(n.tags.has("shop") || n.tags.has("amenity") || n.tags.has("office") || n.tags.has("craft")))
             continue;
         const Building* at = buildingAt(n.p, 9);
