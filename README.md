@@ -1,12 +1,12 @@
-# Vila Verde Centro
+# Vila Verde 3D render
 
 O centro oficial de Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
 The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size.
 
 **[Português](#português)** · **[English](#english)**
 
-**Descarregar / Download:** [Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe) ·
-[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip) ·
+**Descarregar / Download:** [Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe) ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [todas as versões / all versions](CHANGELOG.md)
 
 ![A biblioteca e a praça a norte dela / The library and the square to the north of it](docs/images/library.jpg)
@@ -41,8 +41,8 @@ vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -194,7 +194,7 @@ faz-se com `--lang pt` ou `--lang en`.
 3. Execute `tools/release.sh` em Ubuntu, que também pode ser o do WSL no Windows.
 
 O script verifica a escala, cria os dois ficheiros e envia-os para o ramo
-[downloads](https://github.com/JoelAzevedo/Vila-Verde-Centro/tree/downloads), que tem uma pasta por versão. Os links do
+[downloads](https://github.com/JoelAzevedo/vila-verde-3d-render/tree/downloads), que tem uma pasta por versão. Os links do
 início passam a dar a versão nova e as anteriores mantêm os seus. `tools/release.sh --build` só cria os ficheiros, na pasta
 `dist`. As ferramentas de que precisa estão no início do script.
 
@@ -268,8 +268,8 @@ of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
@@ -420,7 +420,7 @@ the same.
 3. Run `tools/release.sh` on Ubuntu, which can be the one inside Windows (WSL).
 
 The script checks the scale, makes the two files and pushes them to the branch
-[downloads](https://github.com/JoelAzevedo/Vila-Verde-Centro/tree/downloads), which has one folder for each version. The
+[downloads](https://github.com/JoelAzevedo/vila-verde-3d-render/tree/downloads), which has one folder for each version. The
 links at the top then give the new version, and earlier versions keep theirs. `tools/release.sh --build` only makes the files,
 in the folder `dist`. The tools it needs are listed at the top of the script.
 

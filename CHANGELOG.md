@@ -8,14 +8,14 @@ to be installed. The repository is private, so the links only work while signed 
 to it.
 
 Sempre a mais recente / Always the newest:
-[browser](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip) ·
-[Windows](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe)
+[browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
+[Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
 ## 2.0.0
 
 2026-12-24 ·
-[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/2.0.0/vila-verde-2.0.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/2.0.0/vila-verde-2.0.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.0.0/vila-verde-2.0.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.0.0/vila-verde-2.0.0-windows.exe)
 
 **Português**
 
@@ -29,7 +29,6 @@ Sempre a mais recente / Always the newest:
 - **O que é real.** Esta vista mostra agora que fachadas foram vistas da rua, que edifícios só se veem do ar e as altitudes
   medidas, ponto a ponto.
 - **Sítios novos** nas teclas 6 a 9: Campo da Feira, quartel dos bombeiros, hospital e escola secundária.
-- O repositório chama-se agora Vila Verde Centro. Os links antigos continuam a funcionar.
 
 **English**
 
@@ -43,13 +42,12 @@ Sempre a mais recente / Always the newest:
 - **What is real.** This view now shows which fronts were seen from the street, which buildings are only seen from the air, and
   the measured heights, point by point.
 - **New places** on the keys 6 to 9: fairground, fire station, hospital and secondary school.
-- The repository is now called Vila Verde Centro. The old links still work.
 
 ## 1.2.0
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.2.0/vila-verde-1.2.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.2.0/vila-verde-1.2.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.2.0/vila-verde-1.2.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.2.0/vila-verde-1.2.0-windows.exe)
 
 **Português**
 
@@ -74,8 +72,8 @@ Sempre a mais recente / Always the newest:
 ## 1.1.0
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.1.0/vila-verde-1.1.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.1.0/vila-verde-1.1.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.1.0/vila-verde-1.1.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.1.0/vila-verde-1.1.0-windows.exe)
 
 **Português**
 
@@ -109,8 +107,8 @@ Sempre a mais recente / Always the newest:
 ## 1.0.1
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.1/vila-verde-1.0.1-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.1/vila-verde-1.0.1-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.1/vila-verde-1.0.1-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.1/vila-verde-1.0.1-windows.exe)
 
 **Português**
 
@@ -127,8 +125,8 @@ Sempre a mais recente / Always the newest:
 ## 1.0.0
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.0/vila-verde-1.0.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.0/vila-verde-1.0.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.0/vila-verde-1.0.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.0/vila-verde-1.0.0-windows.exe)
 
 **Português**
 
