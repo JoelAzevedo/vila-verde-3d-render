@@ -425,8 +425,13 @@ struct App {
             const vec3 q = a + step;
             const vec2 m = toMap(q);
             const Building* h = world.buildingAt(m, .6f);
-            if (!h || q.y >= above(m, *h) || !airy(a)) {
+            if (!h || q.y >= above(m, *h)) {
                 a = q;
+                continue;
+            }
+            if (!airy(a)) {  // squeezed between two houses: any way but into a wall, unless one is in it already
+                const Building *in = world.buildingAt(m, .05f), *was = world.buildingAt(toMap(a), 0);
+                if (!in || q.y >= above(m, *in) || (was && a.y < above(toMap(a), *was))) a = q;
                 continue;
             }
             const float top = above(m, *h);

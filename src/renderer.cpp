@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "facade.h"
 #include "shaders.h"
 
 #ifdef __EMSCRIPTEN__
@@ -389,6 +390,8 @@ void Renderer::placeLamps(const World& w) {
                 at.push_back({o.p.x + std::cos(o.yaw) * h.x, o.p.y + h.y - .1f, o.p.z - std::sin(o.yaw) * h.x,
                               t == I_LAMP ? 15.f : 7.5f});
             }
+    for (auto& d : w.drawn)
+        if (isStation(d)) stationLights(w, d, at);
     if (at.size() > size_t(W * LIST)) at.resize(size_t(W * LIST));
     std::vector<vec4> d(size_t(W) * (W + LIST), vec4{-1, -1, -1, -1});
     std::copy(at.begin(), at.end(), d.begin());

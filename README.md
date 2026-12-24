@@ -17,6 +17,7 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 | ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A avenida ao anoitecer / The avenue at dusk](docs/images/evening.jpg) |
 | ![Uma esplanada junto à biblioteca / Café tables by the library](docs/images/people.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
 | ![O hospital, com as lâminas brancas à frente das janelas / The hospital with its white fins](docs/images/hospital.jpg) | ![Carros numa rua calcetada / Cars in a street of granite setts](docs/images/cars.jpg) |
+| ![O posto de combustível na avenida / The filling station on the avenue](docs/images/station.jpg) | ![O cruzamento junto à capela de Santo António / The junction by the chapel of Santo António](docs/images/junction.jpg) |
 | ![O parque infantil e os plátanos do jardim / The playground and the planes of the park](docs/images/park.jpg) | ![A capela de Santo António no seu adro / The chapel of Santo António in its yard](docs/images/chapel.jpg) |
 | ![A capela do Senhor do Ribeiro / The small chapel of Senhor do Ribeiro](docs/images/ribeiro.jpg) | ![A academia de música, a antiga cadeia / The music academy, once the jail](docs/images/academy.jpg) |
 | ![Uma casa antiga com a pintura a cair, na Praça de Santo António / An old house losing its paint on Praça de Santo António](docs/images/street.jpg) | ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) |
@@ -77,10 +78,10 @@ Só é contado o que está numa fonte, e quando as fontes não chegam, o texto d
 | Contornos e telhados dos 430 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
 | Fachadas de 313 edifícios | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. Os lados que não se veem da rua são estimados. |
 | Os outros 117 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
-| Biblioteca, câmara municipal, tribunal, solar, igreja matriz, academia de música, capelas de Santo António e do Senhor do Ribeiro, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Biblioteca, câmara municipal, tribunal, solar, igreja matriz, academia de música, capelas de Santo António e do Senhor do Ribeiro, posto de combustível, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
 | Obras de artistas vivos: o monumento aos Lenços de Namorados, as pinturas do coração no parque infantil e a imagem do nicho | **Simplificadas de propósito.** Estão no sítio certo e com o tamanho certo, mas não são cópias. |
 | Ruas, caminhos, ribeiros, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos nas que foram medidas na fotografia aérea. |
-| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. |
+| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. Os cruzamentos ao longo da avenida foram desenhados um a um sobre a fotografia aérea. |
 | Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um. As espécies vêm das imagens da rua onde estas chegam. |
 | Materiais das paredes, dos telhados e do chão | **Digitalizações de materiais iguais**, com a cor de cada casa. Não são fotografias das próprias paredes. |
 | Carros, pessoas, candeeiros, bancos, plantas dos jardins privados | **Estimados.** É o programa que os coloca. Os carros não são de nenhuma marca e as pessoas não são ninguém em particular. |
@@ -263,7 +264,7 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 | `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; pavilhões, edifícios públicos e telhados |
 | `src/front.cpp`, `src/yards.cpp` | Fachadas a partir dos apontamentos feitos na rua; muros, gradeamentos, sebes, portões e árvores talhadas |
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal, solar e academia de música; Praça do Município; igreja matriz e o seu adro; outras igrejas |
-| `src/chapel.cpp`, `src/park.cpp`, `src/carve.h` | As duas capelas; monumentos, fontes, parque infantil e canteiros do jardim; o que ajuda a talhar pedra e ferro |
+| `src/chapel.cpp`, `src/park.cpp`, `src/station.cpp`, `src/carve.h` | As duas capelas; monumentos, fontes, parque infantil e canteiros do jardim; o posto de combustível e o que está à beira da estrada; o que ajuda a talhar pedra e ferro |
 | `src/nature.cpp`, `src/models.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e bancos |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | Os modelos dos carros, a partir das suas curvas; o trânsito |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | As figuras das pessoas e os seus movimentos; o que fazem; por onde vão |
@@ -360,10 +361,10 @@ Only what a source says is told, and where the sources fall short, the text says
 | Outlines and roofs of the 430 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
 | Fronts of 313 buildings | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Sides that cannot be seen from a street are estimated. |
 | The other 117 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
-| Library, town hall, court, manor, parish church, music academy, chapels of Santo António and Senhor do Ribeiro, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
+| Library, town hall, court, manor, parish church, music academy, chapels of Santo António and Senhor do Ribeiro, filling station, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
 | Works of living artists: the memorial to the sweetheart handkerchiefs, the paintings on the heart in the playground, the picture in the shrine | **Simplified on purpose.** They stand in the right place at the right size, but they are not copies. |
 | Streets, paths, streams, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except where they were measured on the aerial photo. |
-| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. |
+| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. The junctions along the avenue were drawn one by one on the aerial photo. |
 | Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one. Species come from street pictures where these reach. |
 | Materials of walls, roofs and ground | **Scans of the same kind of material**, in the colour of each house. They are not photos of the walls themselves. |
 | Cars, people, lamps, benches, plants in private gardens | **Estimated.** The program places them. The cars are of no make and the people are nobody in particular. |
@@ -545,7 +546,7 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; halls, public buildings and roofs |
 | `src/front.cpp`, `src/yards.cpp` | House fronts from the notes taken in the street; walls, railings, hedges, gates and clipped trees |
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Library, court, town hall, manor and music academy; Praça do Município; the parish church with its terrace; other churches |
-| `src/chapel.cpp`, `src/park.cpp`, `src/carve.h` | The two chapels; monuments, fountains, playground and beds of the park; tools for carving stone and iron |
+| `src/chapel.cpp`, `src/park.cpp`, `src/station.cpp`, `src/carve.h` | The two chapels; monuments, fountains, playground and beds of the park; the filling station and what stands beside the road; tools for carving stone and iron |
 | `src/nature.cpp`, `src/models.cpp` | Fields, woods, street furniture and names; trees, lamps and benches |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | The models of the cars, from their curves; the traffic |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | The figures of the people and how they move; what they do; which way they take |

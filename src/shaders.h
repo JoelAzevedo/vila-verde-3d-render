@@ -561,7 +561,7 @@ inline const char* const OBJ_FS = R"GLSL(
             vec2 uv = st * m1, gx = d1 * m1, gy = d2 * m1;
             float dug = 0.;  // how deep the seen point lies in the relief, 0..1
 #ifdef RELIEF
-            float deep = uRelief[vM] * m1 * (flaky ? .25 : 1.);
+            float deep = uRelief[vM] * m1 * (flaky ? .05 : 1.);
             if (framed && uRelief[vM] > .007 && eye < 26.) {  // follow the view ray down into the relief
                 vec3 q = vec3(dot(V, T * inv), dot(V, B * inv), max(dot(V, N), .2));
                 vec2 along = -q.xy / q.z * deep * ss(26., 16., eye);
@@ -593,7 +593,7 @@ inline const char* const OBJ_FS = R"GLSL(
                 t = mix(t, t2, k);
                 b = mix(b, b2, k);
             }
-            if (flaky) b.xy = mix(vec2(.5), b.xy, .35);
+            if (flaky) b.xy = mix(vec2(.5), b.xy, .13);
             alb = t.rgb * col;
             gloss = b.a;
             if (gGrid) {  // square tiles with wide joints that have gone dark
@@ -644,11 +644,11 @@ inline const char* const OBJ_FS = R"GLSL(
                 float a = textureLod(uNoise, q, 0.).r, c = textureLod(uNoise, q * 1.9 + .37, 0.).g,
                       e = textureLod(uNoise, q * 5.3 + .11, 0.).r - .5, low = ss(3.2, .4, vUV.y),
                       young = a + (c - .5) * .55 + e * .12 - low * .07, old = c + (a - .5) * .5 + e * .14 + low * .1;
-                vec3 k = mix(vec3(.27, .262, .16), vec3(.56, .505, .355), ss(.5, .515, young));
-                k = mix(k, vec3(.42, .39, .27), ss(.565, .58, young) * .6);
-                k = mix(k, vec3(.2, .163, .115), ss(.575, .59, old));
+                vec3 k = mix(vec3(.36, .335, .225), vec3(.6, .56, .425), ss(.5, .515, young));
+                k = mix(k, vec3(.47, .455, .31), ss(.565, .58, young) * .7);
+                k = mix(k, vec3(.27, .215, .155), ss(.575, .59, old));
                 float rim = ss(.022, .0, abs(young - .507)) + ss(.022, .0, abs(old - .582));
-                alb = k * (.82 + .7 * lum(t.rgb)) * (1. - .3 * min(rim, 1.));
+                alb = k * (.96 + .22 * lum(t.rgb)) * (1. - .26 * min(rim, 1.));
                 gloss = .16;
             }
             if (vM == 4) {  // asphalt: fine cracks, tones that change over some metres, bleached by the sun

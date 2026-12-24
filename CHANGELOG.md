@@ -11,6 +11,50 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.5.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.5.0/vila-verde-2.5.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.5.0/vila-verde-2.5.0-windows.exe)
+
+**Português**
+
+- **O posto da BP na avenida.** Onde estava um barracão cinzento está agora o posto de combustível: a cobertura verde e
+  amarela de 15 por 7 m sobre quatro pilares, as bombas na sua ilha, a cabina, o painel de preços, as botijas de gás, o ar e
+  a água, os canteiros e as saídas para as duas ruas. As medidas vêm de seis imagens do Street View e da fotografia aérea.
+  À noite a cobertura acende-se. Tem as letras BP, mas não o logótipo.
+- **Os cruzamentos ao longo da avenida foram redesenhados** a partir da fotografia aérea de 2025 e das imagens da rua: junto à
+  capela de Santo António, na Avenida Professor Machado Vilela, na Rua Maria do Céu Vilhena da Cunha, ao lado do posto, na
+  praça dos táxis e na Praça 5 de Outubro. Têm agora as passadeiras certas, umas pintadas e outras de cubos brancos, as linhas
+  de paragem, as ilhas com relva e as árvores no seu lugar.
+- **A rua a nascente da avenida** ganhou o passeio largo de lajes atrás da sebe e o estacionamento aos pares, com uma árvore
+  entre cada dois.
+- **A avenida estava até metro e meio a poente do sítio certo.** Está agora presa à fotografia aérea nas duas pontas.
+- **Duas ruas tinham o estacionamento do lado errado**, e outras duas estavam alcatroadas quando na verdade são de paralelos.
+  Os paralelos ficaram mais cinzentos, como são.
+- **A voar**, já não se entra numa parede por uma nesga entre duas casas.
+
+A revisão dos outros cruzamentos do mapa continua na próxima versão.
+
+**English**
+
+- **The BP station on the avenue.** Where a grey shed stood there is now the filling station: the green and yellow canopy of 15
+  by 7 m on four pillars, the pumps on their island, the kiosk, the price board, the gas bottles, air and water, the planted
+  beds and the exits to both streets. The measures come from six Street View pictures and the aerial photo. The canopy lights up
+  at night. It carries the letters BP, but not the logo.
+- **The junctions along the avenue were drawn again** from the aerial photo of 2025 and street pictures: by the chapel of Santo
+  António, at Avenida Professor Machado Vilela, at Rua Maria do Céu Vilhena da Cunha, beside the station, at the taxi rank and
+  on Praça 5 de Outubro. They now have the right crossings, some painted and some of white cubes, the stop lines, the grass
+  islands and the trees in their places.
+- **The street east of the avenue** has its wide pavement of slabs behind the hedge and its parking bays in pairs, with a tree
+  between one pair and the next.
+- **The avenue lay up to a metre and a half too far west.** It is now tied to the aerial photo at both ends.
+- **Two streets had their parking on the wrong side**, and two others were asphalt where they are really paved with setts. The
+  setts are greyer now, as they are.
+- **In the air**, a narrow gap between two houses no longer lets you into a wall.
+
+The review of the other junctions on the map goes on in the next version.
+
 ## 2.4.0
 
 2026-12-24 ·

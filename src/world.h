@@ -456,10 +456,11 @@ public:
     std::vector<Mesh> cSurf, cOver, cAlways, cFar, cWater;
     std::array<std::vector<Inst>, I_COUNT> cInst;
     Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBed, pBuild, pDrive, pYard, pApron,
-        pLawn, pRide;
+        pLawn, pRide, pRedo;
 
 private:
     Paths gardensDrawn() const;
+    bool redrawn(vec2 p) const;
     void readEdge();
     void trustSurvey();
     float shift = 0;  // what was added to the satellite heights to meet the surveyed ones

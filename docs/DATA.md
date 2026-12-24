@@ -127,11 +127,14 @@ share one long balcony of iron scrolls, and another tall window.
 | `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way), `surface`, `laid` for the direction of the setts, `moved` if the line itself replaces the mapped one |
 | `cubes` | Shade of the granite cubes on the pavements inside it |
 | `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge; traffic islands; painted lines with a `dash` |
-| `inset`, `sign` | Cubes of another colour let into a street, for crossings; the sign beside a crossing |
+| `inset`, `sign` | Cubes of another colour let into a street, for crossings, or other paving: `look` is `white`, `concrete`, `slabs`, `asphalt` or `cubes`; the sign beside a crossing |
+| `redo` | Nothing that follows from the map is drawn here: a junction that is drawn by hand instead |
+| `lane`, `pavement` | The carriageway and the raised pavements of such a junction |
+| `zebra` | A crossing from kerb to kerb: `length` along the street, `step` from stripe to stripe, `stripe` its width, `turn` its heading; `paint` = `0` if the stripes are of white cubes, drawn as `inset` |
 | `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
 | `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `heart`, `post box` and others at the end of `src/park.cpp` |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `heart`, `post box` and others at the end of `src/park.cpp` and `src/station.cpp` |
 | `hedge`, `shrubs`, `lilies` | Clipped hedges, loose bushes and beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
 | `noway`, `nosign` | No street, or no sign, is put here by the program |
@@ -151,6 +154,20 @@ were read from the same pictures, to about half a metre.
 The crowns and the trees beside the promenade come from close-ups of the aerial photo, one by one. The two agree: three
 trees that the street pictures show clearly stand within a metre of their crowns in the photo. The 17 planes along Praça da República were placed in one
 row with equal steps, between the ends that the photo shows, after two pictures of May 2024.
+
+### Junctions
+
+The map gives a street as a line. Where two lines meet, the program rounds the corners, and that is often not what is there. The
+junctions along the avenue were therefore drawn by hand, on the aerial photo of 2025 at 25 cm a point. Where trees or shadows
+hide the ground, street pictures of 2024 and 2026 were used. The place where such a picture says it was taken is off by one or
+two metres; it was corrected with kerbs and stripes that the photo from the air shows as well. What is hidden on both was
+continued in line with what can be seen. The error is about 30 cm in the open and up to a metre under the trees.
+
+### The filling station
+
+The canopy measures 15.0 by 7.0 m, with 4.3 m of clear height, and its long side runs to 15.7 degrees east of north. Its four
+corners were found on six street pictures of 2024 and 2026 at once and checked against the aerial photo. The pumps, the kiosk, the
+price board and the smaller things around them were placed from the same pictures.
 
 ## Ground
 

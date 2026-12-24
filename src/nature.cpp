@@ -593,7 +593,7 @@ void World::props() {
             vec2 p = roadPoint(r, s, &d, nullptr, &half), n = perpL(d) * float(side), q = p + n * (half + .4f);
             if (tall) side = -side;
             if (occ.get(q) & (OC_ROAD | OC_BUILD | OC_TREE)) q += d * 2.f;
-            if ((occ.get(q) & (OC_ROAD | OC_BUILD)) || inside(plaza, q)) continue;
+            if ((occ.get(q) & (OC_ROAD | OC_BUILD)) || inside(plaza, q) || redrawn(q)) continue;
             lamp(q, -n, tall && length(q - vec2(5, -40)) > 130 ? I_LAMP : I_LAMP2);
         }
     }
@@ -758,7 +758,7 @@ void World::props() {
             const Road& r = roads[size_t(k)];
             const bool zebra = n.tags.is("highway", "crossing");
             if (r.cls > RC::Living || (zebra && n.tags.is("crossing", "unmarked"))) continue;
-            bool none = false;  // street pictures show no sign here
+            bool none = redrawn(n.p);  // street pictures show no sign here
             for (auto& q : drawn) none |= q.kind == "nosign" && length(q.r[0] - n.p) < 4;
             if (none) continue;
             vec2 d;

@@ -87,6 +87,11 @@ inline bool isClipped(const Drawn& d) {  // trees cut into shapes are built one 
     return d.kind == "tree" && (s == "umbrella" || s == "ball" || s == "cone");
 }
 bool isStanding(const Drawn& d);  // park.cpp: monuments, playground, racks, beds
+struct Site;
+bool isStation(const Drawn& d);  // station.cpp: the filling station and what stands beside it
+void meshStation(const World& w, const Drawn& d, Mesh& m, bool detail);
+void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out);
+bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
 void meshStanding(const World& w, const Drawn& d, Mesh& m, bool detail);
 void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, bool detail = true,
                 const GeoFeature* f = nullptr);
