@@ -88,7 +88,7 @@ struct App {
     vec2 mouse;
     bool fly = false;
     Camera from, to;
-    float flyT = 0, flyD = 1;
+    float flyT = 0, flyD = 1, flyUp = 0;
     float axes[3] = {0, 0, 0};
     vec2 mid;  // middle of the model
     int fbW = 1280, fbH = 720;
@@ -130,25 +130,28 @@ struct App {
         flyT = 0;
         flyD = clampv(.9f + d / 900, 1.1f, 3.6f);
         walk = false;
+        // high enough to pass over the houses on the way
+        flyUp = 0;
+        for (int i = 1; i < 80; i++) {
+            const float s = float(i) / 80, bow = std::sin(PI * s);
+            const vec3 p = mix(from.eye, to.eye, s) + vec3(0, bow * std::min(220.f, d * .16f), 0);
+            if (const Building* b = world.buildingAt(toMap(p), 1); b && bow > .12f)
+                flyUp = std::max(flyUp, (above(toMap(p), *b) + 1.5f - p.y) / bow);
+        }
+        flyUp = std::min(flyUp, 90.f);
         while (to.yaw - from.yaw > PI) to.yaw -= 2 * PI;
         while (to.yaw - from.yaw < -PI) to.yaw += 2 * PI;
         say(tr(PLACES[k].en, PLACES[k].pt));
     }
+    static constexpr float BODY = .32f;  // half the width of whoever walks
     void setWalk(bool on) {
         walk = on;
         vy = 0;
         if (on) {
             vec2 p = toMap(cam.eye);
             if (!world.in(p, 2)) p = nearestInside(p);
-            for (float r2 = 0; r2 < 60 && world.blocked(p, .5f); r2 += 1.5f)
-                for (int a = 0; a < 16; a++) {
-                    vec2 q = toMap(cam.eye) + vec2(std::cos(a * PI / 8), std::sin(a * PI / 8)) * r2;
-                    if (!world.blocked(q, .5f)) {
-                        p = q;
-                        break;
-                    }
-                }
-            cam.eye = toWorld(p, world.groundAt(p) + 1.7f);
+            p = world.solid.nearest(p, BODY, 60);
+            cam.eye = toWorld(p, world.footAt(p) + 1.7f);
             cam.pitch = clampv(cam.pitch, -.4f, .5f);
             cam.fov = 66;
         }
@@ -278,6 +281,48 @@ struct App {
         fly = false;
     }
 
+    // Flying goes over the houses, not through them.
+    float above(vec2 m, const Building& h) const { return std::max(world.solid.roof(m), h.base + 2) + .7f; }
+    bool airy(vec3 p) const {
+        const Building* h = world.buildingAt(toMap(p), .35f);
+        return !h || p.y > above(toMap(p), *h) - .05f;
+    }
+    vec3 aloft(vec3 a, vec3 b) const {
+        const int n = clampv(int(length(b - a) / .5f) + 1, 1, 60);
+        const vec3 step = (b - a) / float(n);
+        for (int k = 0; k < n; k++) {
+            const vec3 q = a + step;
+            const vec2 m = toMap(q);
+            const Building* h = world.buildingAt(m, .6f);
+            if (!h || q.y >= above(m, *h) || !airy(a)) {
+                a = q;
+                continue;
+            }
+            const float top = above(m, *h);
+            const vec3 up(q.x, top, q.z), side = toWorld(beside(h->fp, m, .62f), q.y), lift(a.x, q.y, a.z);
+            if (top - a.y < 2.5f && world.buildingAt(toMap(a), .55f) && airy(up)) a = up;  // on a roof: along its slope
+            else if (length(side - a) < length(step) * 1.5f + .1f && airy(side)) a = side;
+            else if (airy(lift)) a = lift;
+        }
+        return a;
+    }
+    static vec2 beside(const Ring& r, vec2 p, float d) {  // the closest point that lies d outside an outline
+        float best = 1e9f;
+        vec2 at = p, n(0, 0);
+        for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
+            float t;
+            const float q = distToSegment(p, r[j], r[i], &t);
+            if (q < best) {
+                best = q;
+                at = mix(r[j], r[i], t);
+                n = perpR(normalize(r[i] - r[j]));
+            }
+        }
+        const vec2 o = p - at;
+        if (!inside(r, p) && length(o) > 1e-3f) n = normalize(o);
+        return at + n * d;
+    }
+
     void move(float dt) {
         auto K = [&](int k) { return win && glfwGetKey(win, k) == GLFW_PRESS; };
         vec3 f = cam.dir(), rt = normalize(cross(f, {0, 1, 0})), in(0);
@@ -291,7 +336,7 @@ struct App {
             vec3 a = from.eye, b = to.eye;
             vec3 p = mix(a, b, s);
             float d = length(b - a);
-            p.y += std::sin(PI * s) * std::min(220.f, d * .16f);
+            p.y += std::sin(PI * s) * (std::min(220.f, d * .16f) + flyUp);
             vec2 m = toMap(p);
             p.y = std::max(p.y, world.land(m) + 1.6f + std::sin(PI * s) * 14);
             cam.eye = p;
@@ -311,11 +356,16 @@ struct App {
             vec3 d = g * fw + rt * sd;
             float l = length(d);
             if (l > 1) d = d / l;
-            vec2 p = toMap(cam.eye), q = p + vec2(d.x, -d.z) * (v * dt);
-            if (!world.blocked(q, .35f)) p = q;
-            else if (!world.blocked({q.x, p.y}, .35f)) p.x = q.x;
-            else if (!world.blocked({p.x, q.y}, .35f)) p.y = q.y;
-            float gy = world.groundAt(p) + 1.7f;
+            const vec2 old = toMap(cam.eye);
+            vec2 p = world.solid.slide(old, old + vec2(d.x, -d.z) * (v * dt), BODY);
+            if (const vec2 q = r.around(p, BODY); length(q - p) > 1e-4f) p = world.solid.slide(p, q, BODY);
+            if (!world.in(p, 1)) {  // along the edge of the model
+                const vec2 x(p.x, old.y), y(old.x, p.y);
+                p = world.in(x, 1)   ? world.solid.slide(old, x, BODY)
+                    : world.in(y, 1) ? world.solid.slide(old, y, BODY)
+                                     : old;
+            }
+            float gy = world.footAt(p) + 1.7f;
             float bob = l > .1f ? std::sin(timeS * (fast ? 13 : 8.5f)) * .022f : 0;
             cam.eye = toWorld(p, lerp(cam.eye.y, gy + bob, std::min(1.f, dt * 12)));
         } else {
@@ -325,7 +375,7 @@ struct App {
             vec3 d = f * fw + rt * sd + vec3(0, 1, 0) * up;
             float l = length(d);
             if (l > 1) d = d / l;
-            cam.eye += d * (v * dt);
+            cam.eye = aloft(cam.eye, cam.eye + d * (v * dt));
             m = toMap(cam.eye);
             float R = length(m);
             if (R > FAR_OUT) {
@@ -631,7 +681,7 @@ struct App {
     std::mutex spentLock;
     std::vector<std::pair<std::string, double>> spent;  // seconds that each part of the start took
     static constexpr int MIXES = TEX_LAYERS + LEAF_LAYERS;
-    static constexpr float MIX = 2.2f, COMPILE = .6f, LIGHT = .9f;  // seconds of these on an ordinary computer
+    static constexpr float MIX = 3.8f, COMPILE = .6f, LIGHT = .6f;  // seconds of these on an ordinary computer
 
     void choose(int language) {
         lang = language ? Lang::Portuguese : Lang::English;
@@ -645,8 +695,8 @@ struct App {
     }
     void begin() {
         steps = world.steps();
-        steps.insert(steps.begin(), {tr("Opening the files", "A abrir os ficheiros"), .3f,
-                                     [this] { badMap = !world.load(mapError); }});
+        steps.insert(steps.begin(), {tr("Opening the files", "A abrir os ficheiros"), .08f,
+                                     [this] { badMap = !world.load(mapError) || !r.people.load(mapError); }});
         begunAt = stepFrom = glfwGetTime();
     }
     bool buildStep() {  // a part of the town; false when nothing is left
@@ -699,7 +749,9 @@ struct App {
             town += steps[i].seconds;
             if (i < k) before += steps[i].seconds;
         }
-        const float mix = MIX * std::min(1.f, float(texCount) / float(MIXES + 2)), card = COMPILE * r.programsDone();
+        const float mix = MIX * (.52f * std::min(1.f, float(texCount) / float(MIXES)) +
+                                 .48f * clampv(float(texCount - MIXES) / float(CAR_TYPES + 2), 0.f, 1.f)),
+                    card = COMPILE * r.programsDone();
         all = town + MIX + COMPILE + LIGHT;
         if (next)
             *next = k < steps.size()                        ? steps[k].seconds
@@ -834,6 +886,7 @@ struct App {
         const float jump = std::fabs(env.hours - drawnHours);
         if (std::min(jump, 24 - jump) > .9f) r.restart();  // nothing of the old light may linger in the new picture
         drawnHours = env.hours;
+        env.onFoot = walk;
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
         if (stats) {
@@ -1009,13 +1062,83 @@ static int check() {
             sum += d, squares += d * d;
             off.push_back(std::fabs(d));
         }
-    if (off.empty()) return worst < .25 ? 0 : 2;
-    std::sort(off.begin(), off.end());
-    const double rms = std::sqrt(squares / double(off.size()));
+    double rms = 0;
+    if (!off.empty()) {
+        std::sort(off.begin(), off.end());
+        rms = std::sqrt(squares / double(off.size()));
+        logf(
+            "Height check over %zu points of the 1:1000 survey\n  mean difference %+.2f m, root mean square %.2f m, half within %.2f m, nine in ten within %.2f m, largest %.2f m\n",
+            off.size(), sum / double(off.size()), rms, off[off.size() / 2], off[off.size() * 9 / 10], off.back());
+    }
+    // nobody gets into a house, neither on foot nor from the air, and neither do the people of the town
+    for (size_t k = 2; k < steps.size(); k++) steps[k].run();
+    Rng g(7);
+    vec2 lo, hi;
+    bounds(w.edge, lo, hi);
+    auto within = [&](vec2 p, float z) {
+        const Building* b = w.buildingAt(p, 0);
+        return b && b->kind != BK::Ruin && z < std::max(w.solid.roof(p), b->base + 2);
+    };
+    double km[3] = {0, 0, 0};
+    int inside_ = 0, walls = 0;
+    for (int t = 0; t < 6000; t++) {
+        const bool air = t % 3 == 2;
+        vec2 p(g.range(lo.x, hi.x), g.range(lo.y, hi.y));
+        if (!w.in(p, 4) || w.buildingAt(p, 1)) continue;
+        if (!air) p = w.solid.nearest(p, App::BODY, 4);
+        if (!air && !w.solid.room(p, App::BODY - .03f)) continue;
+        float a = g.range(0, 2 * PI);
+        vec3 eye = toWorld(p, w.footAt(p) + (air ? g.range(1, 14) : 1.7f));
+        if (air && within(p, eye.y)) continue;
+        for (int k = 0; k < 400; k++) {
+            if (k % 40 == 0) a += g.range(-1.2f, 1.2f);
+            const vec2 d = vec2(std::cos(a), std::sin(a)) * (air ? .5f : .09f);
+            const vec2 q = toMap(eye);
+            if (air) eye = app.aloft(eye, eye + vec3(d.x, g.range(-.12f, .12f), -d.y));
+            else {
+                const vec2 n = w.solid.slide(q, q + d, App::BODY);
+                eye = toWorld(n, w.footAt(n) + 1.7f);
+                walls += !w.solid.room(n, App::BODY - .06f);
+            }
+            if (!w.in(toMap(eye), 2)) break;
+            km[air] += double(length(toMap(eye) - q)) / 1000;
+            if (within(toMap(eye), eye.y)) {
+                if (inside_++ < 5)
+                    logf("  inside a building at %.1f east, %.1f north, %.1f m up%s\n", double(eye.x), double(-eye.z),
+                         double(eye.y - w.floorAt(toMap(eye))), air ? ", flying" : "");
+                break;
+            }
+        }
+    }
+    if (!app.r.people.load(e)) {
+        logf("%s\n", e.c_str());
+        return 1;
+    }
+    Traffic cars;
+    Walkers people;
+    cars.build(w);
+    people.build(w, app.r.people);
+    std::map<float, vec2> last;
+    for (vec2 at : {vec2(0, -30), vec2(40, 230), vec2(-60, -170)}) {
+        Walkers::Scene s{toWorld(at, w.floorAt(at) + 1.7f), 1.7f, 11, 0, .05f, 6, 1, nullptr, false};
+        for (int k = 0; k < 900; k++, s.time += s.dt) {
+            cars.step(w, s.eye, s.height, s.hours, s.dt, false, people.crossing);
+            people.step(w, s, cars.bodies);
+            for (auto& f : people.shown)
+                for (auto& o : f) {
+                    const vec2 p = toMap(o.p);
+                    auto i = last.find(o.seed);
+                    if (i != last.end() && length(i->second - p) < 1) km[2] += double(length(i->second - p)) / 1000;
+                    last[o.seed] = p;
+                    if (within(p, o.p.y + 1) && inside_++ < 5)
+                        logf("  somebody walks into a building at %.1f east, %.1f north\n", double(p.x), double(p.y));
+                }
+        }
+    }
     logf(
-        "Height check over %zu points of the 1:1000 survey\n  mean difference %+.2f m, root mean square %.2f m, half within %.2f m, nine in ten within %.2f m, largest %.2f m\n",
-        off.size(), sum / double(off.size()), rms, off[off.size() / 2], off[off.size() * 9 / 10], off.back());
-    return worst < .25 && rms < .75 ? 0 : 2;
+        "Collision check\n  %.1f km on foot, %.1f km in the air and %.1f km walked by the people of the town: %d times inside a building, %d times stuck in something\n",
+        km[0], km[1], km[2], inside_, walls);
+    return worst < .25 && rms < .75 && !inside_ && walls < 20 ? 0 : 2;
 }
 
 static void onKey(GLFWwindow*, int k, int, int a, int m) {
@@ -1074,7 +1197,7 @@ static void onWheel(GLFWwindow*, double, double y) {
     float s = clampv((app.cam.eye.y - g) * .14f, 1.5f, 160.f) * float(clampv(y, -3., 3.));
     vec3 e = app.cam.eye + app.cam.dir() * s;
     vec2 q = toMap(e);
-    if (length(q) < FAR_OUT && e.y > app.world.land(q) + 1.5f && e.y < FAR_OUT) app.cam.eye = e;
+    if (length(q) < FAR_OUT && e.y > app.world.land(q) + 1.5f && e.y < FAR_OUT) app.cam.eye = app.aloft(app.cam.eye, e);
 }
 
 #ifdef __EMSCRIPTEN__

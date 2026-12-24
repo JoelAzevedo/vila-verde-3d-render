@@ -5,6 +5,7 @@
 #include "cars.h"
 #include "footprints.h"
 #include "geojson.h"
+#include "solid.h"
 #include "terrain.h"
 
 namespace vv {
@@ -339,6 +340,11 @@ struct Drawn {  // a feature of data/traced.geojson in map coordinates
     vec2 c;
 };
 
+struct Crossing {  // a zebra crossing: its middle, the direction of the street and half the width of that
+    vec2 p, d;
+    float half;
+};
+
 struct Stats {
     int seen = 0, aerial = 0, trees = 0;  // buildings whose front is known, and those only seen from the air
     double roadKm = 0, pathKm = 0;
@@ -358,19 +364,19 @@ public:
     void buildDetail(int chunk, Mesh& out) const;  // close-up geometry of one chunk, made on demand
     std::string streetAt(vec2 p) const;
     const Building* buildingAt(vec2 p, float within) const;
-    bool blocked(vec2 p, float radius) const;  // walking collision
-    bool sees(vec3 from, vec3 to) const;       // true when no building stands between two points
-    float groundAt(vec2 p) const;              // terrain, or bridge deck where there is one
-    float platform(vec2 p) const;              // height of the raised square in front of the town hall
-    float floorAt(vec2 p) const;               // terrain, or the slabs of that square
+    Solid solid;                          // what one cannot walk through
+    bool sees(vec3 from, vec3 to) const;  // true when no building stands between two points
+    float groundAt(vec2 p) const;         // terrain, or bridge deck where there is one
+    float platform(vec2 p) const;         // height of the raised square in front of the town hall
+    float floorAt(vec2 p) const;          // terrain, or the slabs of that square
+    float footAt(vec2 p) const;           // what one stands on: pavement, step, bridge or ground
 
     static constexpr int GROUND_N = 2048, MINI_N = 1024;
     // Where the model ends: the line in data/centre.geojson, or a circle if there is no such file.
     Ring edge;
     bool in(vec2 p, float margin = 0) const { return float(depth.get(p, -127)) >= margin; }  // metres inside the line
     bool meets(const Ring& r) const;
-    float land(
-        vec2 p) const;  // height of the ground, also beyond the grid  // some part of an area or line lies inside
+    float land(vec2 p) const;  // height of the ground, also beyond the grid
     Projection proj;
     OsmData osm;
     std::vector<Footprint> outlines;          // building outlines, see footprints.h
@@ -402,6 +408,8 @@ public:
     std::vector<Label> labels;
     std::vector<StreetLabel> streetLabels;
     std::vector<Sign> signs;
+    std::vector<Crossing> crossings;
+    std::vector<int> spans;  // roads that are bridges
     Poly town;
     Ring plaza, square;
     std::vector<float> avenue;  // heights of the avenue beside the plaza, every 5 m

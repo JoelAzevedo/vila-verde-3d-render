@@ -858,7 +858,6 @@ const Building* World::buildingAt(vec2 p, float within) const {
         }
     return nullptr;
 }
-bool World::blocked(vec2 p, float rad) const { return !in(p, 1) || buildingAt(p, rad); }
 
 bool World::sees(vec3 from, vec3 to) const {
     vec2 a = toMap(from), b = toMap(to);
@@ -906,7 +905,7 @@ void World::buildDetail(int c, Mesh& out) const {
 
 std::vector<World::Step> World::steps() {
     return {
-        {tr("Reading the map", "A ler o mapa"), .45f,
+        {tr("Reading the map", "A ler o mapa"), .27f,
          [this] {
              chunks.resize(NCH * NCH);
              cSurf.resize(NCH * NCH);
@@ -925,7 +924,7 @@ std::vector<World::Step> World::steps() {
              parseBuildings();
              parseRoads();
          }},
-        {tr("Shaping the ground", "A moldar o terreno"), .25f,
+        {tr("Shaping the ground", "A moldar o terreno"), .4f,
          [this] {
              dem.smooth(1.05f);
              ter.fromDem(dem, proj);
@@ -933,36 +932,37 @@ std::vector<World::Step> World::steps() {
              parseStreams();
              shapeTerrain();
          }},
-        {tr("Paving streets", "A pavimentar as ruas"), 2.9f, [this] { surfaces(); }},
-        {tr("Painting markings", "A pintar as marcas rodoviárias"), .15f,
+        {tr("Paving streets", "A pavimentar as ruas"), .45f, [this] { surfaces(); }},
+        {tr("Painting markings", "A pintar as marcas rodoviárias"), .05f,
          [this] {
              markings();
              bridges();
              waterMesh();
          }},
-        {tr("Placing buildings", "A colocar os edifícios"), 1.f,
+        {tr("Placing buildings", "A colocar os edifícios"), .15f,
          [this] {
              occupancy();
              infill();
          }},
-        {tr("Colouring fields", "A colorir os campos"), 1.2f, [this] { landCover(); }},
-        {tr("Planting trees", "A plantar as árvores"), .1f, [this] { vegetation(); }},
-        {tr("Setting up lamps and benches", "A instalar o mobiliário urbano"), 1.05f,
+        {tr("Colouring fields", "A colorir os campos"), .6f, [this] { landCover(); }},
+        {tr("Planting trees", "A plantar as árvores"), .03f, [this] { vegetation(); }},
+        {tr("Setting up lamps and benches", "A instalar o mobiliário urbano"), .13f,
          [this] {
              props();
              power();
              sports();
              cemeteries();
          }},
-        {tr("Raising walls", "A levantar as paredes"), .4f, [this] { buildFar(); }},
-        {tr("Naming places", "A dar nome aos lugares"), 1.2f,
+        {tr("Raising walls", "A levantar as paredes"), .06f, [this] { buildFar(); }},
+        {tr("Naming places", "A dar nome aos lugares"), .5f,
          [this] {
              labelsPass();
              shopSigns();
              minimap();
              finishGround();
          }},
-        {tr("Putting it all together", "A juntar as peças"), 1.f, [this] { pack(); }},
+        {tr("Putting it all together", "A juntar as peças"), .12f, [this] { pack(); }},
+        {tr("Making the walls solid", "A tornar sólidas as paredes"), .6f, [this] { solid.build(*this); }},
     };
 }
 

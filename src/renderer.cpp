@@ -125,13 +125,16 @@ bool Renderer::startPrograms() {
             pGtxt.start(GTXT_VS, GTXT_FS);
             pSign.start(GTXT_VS, SIGN_FS);
             pPane.start(OBJ_VS, C + PANE_FS, M + "#define INST\n#define ONE\n");
-            for (Program* p : {&pSha, &pShaI, &pShaImp, &pWire, &pGlow, &pGtxt, &pSign, &pPane}) go(*p);
+            pFolk.start(FOLK_VS, C + FOLK_FS, F + M);
+            pFolkDark.start(FOLK_VS, DARK_FS, "#define DARK\n");
+            for (Program* p : {&pSha, &pShaI, &pShaImp, &pWire, &pGlow, &pGtxt, &pSign, &pPane, &pFolk, &pFolkDark})
+                go(*p);
             break;
         case 6:
             post.start();
             for (Program* p : post.programs()) go(*p);
-            around.start();
-            for (Program* p : around.programs()) go(*p);
+            surround.start();
+            for (Program* p : surround.programs()) go(*p);
             break;
         case 7:
             if (!q.probe) break;
@@ -243,7 +246,8 @@ enum {
     T_BOUNCE,
     T_CLOUD,
     T_GNDH,
-    T_TOWN
+    T_TOWN,
+    T_MOVES
 };
 void Renderer::bindTextures() const {
     bindTex(T_ALB, GL_TEXTURE_2D_ARRAY, tAlb);
@@ -263,11 +267,12 @@ void Renderer::bindTextures() const {
     glBindSampler(T_SHADOWZ, plainRead);
     bindTex(T_ENV, GL_TEXTURE_2D, sky.env ? sky.env : tNoise);
     bindTex(T_CUBE, GL_TEXTURE_CUBE_MAP, tCube);
-    bindTex(T_SEEN, GL_TEXTURE_3D, around.seen);
-    bindTex(T_BOUNCE, GL_TEXTURE_2D, around.bounce ? around.bounce : tNoise);
+    bindTex(T_SEEN, GL_TEXTURE_3D, surround.seen);
+    bindTex(T_BOUNCE, GL_TEXTURE_2D, surround.bounce ? surround.bounce : tNoise);
     bindTex(T_CLOUD, GL_TEXTURE_2D, sky.shadow ? sky.shadow : tNoise);
-    bindTex(T_GNDH, GL_TEXTURE_2D, around.ground ? around.ground : tNoise);
-    bindTex(T_TOWN, GL_TEXTURE_2D, around.town ? around.town : tNoise);
+    bindTex(T_GNDH, GL_TEXTURE_2D, surround.ground ? surround.ground : tNoise);
+    bindTex(T_TOWN, GL_TEXTURE_2D, surround.town ? surround.town : tNoise);
+    bindTex(T_MOVES, GL_TEXTURE_2D, tMoves ? tMoves : tNoise);
 }
 static void samplers(const Program& p) {
     static const std::pair<const char*, int> S[] = {
@@ -276,7 +281,8 @@ static void samplers(const Program& p) {
         {"uGroundV", T_GROUND},  {"uClass", T_CLASS},   {"uClassV", T_CLASS}, {"uImpA", T_IMPA},
         {"uImpN", T_IMPN},       {"uFont", T_FONT},     {"uMini", T_MINI},    {"uHgt", T_HGT},
         {"uShadowZ", T_SHADOWZ}, {"uEnv", T_ENV},       {"uProbe", T_CUBE},   {"uSeen", T_SEEN},
-        {"uBounce", T_BOUNCE},   {"uCloudSh", T_CLOUD}, {"uGndH", T_GNDH},    {"uTown", T_TOWN}};
+        {"uBounce", T_BOUNCE},   {"uCloudSh", T_CLOUD}, {"uGndH", T_GNDH},    {"uTown", T_TOWN},
+        {"uMoves", T_MOVES}};
     for (auto& s : S) p.set(s.first, s.second);
     float metres[TEX_LAYERS], relief[TEX_LAYERS];
     for (int k = 0; k < TEX_LAYERS; k++) {
@@ -375,6 +381,37 @@ void Renderer::upload(World& w) {
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(w.inst.size() * sizeof(Inst)), w.inst.data(), GL_STATIC_DRAW);
     glGenBuffers(1, &bMove);
     traffic.build(w);
+    walkers.build(w, people);
+    glGenBuffers(1, &bFolk);
+    glActiveTexture(GL_TEXTURE0);
+    tMoves =
+        tex2D({GL_RGBA32F, GL_RGBA, GL_FLOAT, false}, PEOPLE_BONES * 3, PEOPLE_BODIES * MOVES, people.moves.data());
+    for (size_t f = 0; f < people.figures.size(); f++)
+        for (int l = 0; l < 3; l++) {
+            GpuMesh& g = folk[f][l];
+            const auto& v = people.figures[f].v[l];
+            const auto& i = people.figures[f].i[l];
+            glGenVertexArrays(1, &g.vao);
+            glBindVertexArray(g.vao);
+            glGenBuffers(1, &g.vbo);
+            glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
+            glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(SkinVertex)), v.data(), GL_STATIC_DRAW);
+            const GLsizei V = sizeof(SkinVertex);
+            for (GLuint a = 0; a < 5; a++) glEnableVertexAttribArray(a);
+            glVertexAttribPointer(0, 3, GL_SHORT, GL_TRUE, V, (void*)0);
+            glVertexAttribPointer(1, 3, GL_BYTE, GL_TRUE, V, (void*)8);
+            glVertexAttribPointer(2, 2, GL_UNSIGNED_BYTE, GL_FALSE, V, (void*)6);
+            glVertexAttribIPointer(3, 4, GL_UNSIGNED_BYTE, V, (void*)12);
+            glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_TRUE, V, (void*)16);
+            glGenBuffers(1, &g.ibo);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ibo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(i.size() * 2), i.data(), GL_STATIC_DRAW);
+            g.count = GLsizei(i.size());
+        }
+    glBindVertexArray(0);
+    people.moves = {};
+    for (auto& f : people.figures)
+        for (int l = 0; l < 3; l++) f.v[l] = {}, f.i[l] = {};
     glGenVertexArrays(1, &gWire.vao);
     glBindVertexArray(gWire.vao);
     glGenBuffers(1, &gWire.vbo);
@@ -467,7 +504,7 @@ void Renderer::upload(World& w) {
     tMini = tex2D(small, World::MINI_N, World::MINI_N, w.miniRGBA.data(), true);
     float tall[I_COUNT], wide[I_COUNT];
     for (int t = 0; t < I_COUNT; t++) tall[t] = props[t].tall, wide[t] = props[t].wide;
-    around.build(w, tall, wide, q.seen);
+    surround.build(w, tall, wide, q.seen);
     w.tv = {};
     w.ti = {};
     w.surf = Mesh();
@@ -767,27 +804,52 @@ void Renderer::shadows(const World& w, const Camera& c, float ground, bool all) 
     bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, tShadow);
 }
 
-// Moves the cars and draws what they shade.
-void Renderer::drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float dt,
+// Moves cars and people and draws what they shade.
+void Renderer::drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float time, float dt,
                        bool still) {
     moving = 0;
     for (auto& r : moved) r = {};
+    for (auto& a : shown)
+        for (auto& f : a)
+            for (auto& r : f) r = {};
     if (!e.traffic) return;
-    traffic.step(w, c.eye, height, e.hours, dt, still);
+    traffic.step(w, c.eye, height, e.hours, dt, still, walkers.crossing);
+    const vec2 me = toMap(c.eye);
+    walkers.step(w, {c.eye, height, e.hours, time, dt, e.month, q.crowd, e.onFoot ? &me : nullptr, still},
+                 traffic.bodies);
     std::vector<Inst> v;
-    for (int t = 0; t < 5; t++) {
+    for (int t = 0; t < CAR_TYPES; t++) {
         moved[t].first = uint32_t(v.size());
         moved[t].count = uint32_t(traffic.cars[t].size());
         v.insert(v.end(), traffic.cars[t].begin(), traffic.cars[t].end());
     }
-    if (v.empty()) return;
-    glBindBuffer(GL_ARRAY_BUFFER, bMove);
-    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(Inst)), v.data(), GL_STREAM_DRAW);
-    if (!q.soft || light.colour.y < .0004f || height > 45) return;
+    if (!v.empty()) {
+        glBindBuffer(GL_ARRAY_BUFFER, bMove);
+        glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.size() * sizeof(Inst)), v.data(), GL_STREAM_DRAW);
+    }
+    // somebody sits at the wheel
+    for (auto& b : traffic.bodies) {
+        const Inst& i = traffic.cars[b.type][size_t(b.number)];
+        if (length(i.p - c.eye) > q.carClose * 1.15f) continue;
+        static const int WHO[] = {0, 3, 4, 7, 9, 10, 13, 3, 4, 7, 10, 6};
+        const vec3 s = carFacts(b.type).seat;
+        const float cs = std::cos(i.yaw), sn = std::sin(i.yaw), x = cs * s.x + sn * s.z, z = cs * s.z - sn * s.x;
+        Shown o;
+        o.p = i.p + vec3(x, s.y - (i.a * x + i.b * z), z);
+        o.yaw = i.yaw + PI / 2;
+        o.a = o.b = float(MOVE_DRIVE);
+        o.seed = b.who;
+        walkers.shown[size_t(WHO[size_t(b.who * 11.99f)])].push_back(o);
+    }
     const float rad = 38;
     const vec3 d = c.dir(), at(c.eye.x + d.x * 27, ground, c.eye.z + d.z * 27);
+    const bool dark = q.soft && light.colour.y >= .0004f && height <= 45;
+    crowd(c, at, dark ? rad * 1.5f : 0);
+    if (!dark) return;
     bool near = false;
     for (auto& i : v) near |= std::fabs(i.p.x - at.x) < rad * 1.6f && std::fabs(i.p.z - at.z) < rad * 1.6f;
+    for (auto& f : shown[1])
+        for (auto& r : f) near |= r.count > 0;
     if (!near) return;
     const vec3 L = light.dir, up = std::fabs(L.y) > .98f ? vec3(0, 0, -1) : vec3(0, 1, 0);
     const mat4 V = lookDir({0, 0, 0}, -L, up);
@@ -814,11 +876,78 @@ void Renderer::drivers(const World& w, const Camera& c, const Env& e, float grou
     pShaI.set("uVP", shM[4]);
     pShaI.set("uEyeV", c.eye);
     movers(pShaI, true);
+    pFolkDark.use();
+    samplers(pFolkDark);
+    pFolkDark.set("uVP", shM[4]);
+    person(pFolkDark, true);
     glBindFramebuffer(GL_FRAMEBUFFER, GLuint(old));
     glViewport(vp[0], vp[1], vp[2], vp[3]);
     bindTex(T_SHADOW, GL_TEXTURE_2D_ARRAY, tShadow);
     bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, tShadow);
     moving = 1;
+}
+// Sorts the people by how closely they are looked at, and leaves out those nobody sees.
+void Renderer::crowd(const Camera& c, vec3 shadowAt, float shadowReach) {
+    const Planes pl = planesOf(viewProj);
+    std::vector<Shown> all;
+    for (int s = 0; s < 2; s++)
+        for (size_t f = 0; f < size_t(FIGURES); f++) {
+            std::vector<Shown> by[3];
+            for (auto& o : walkers.shown[f]) {
+                const float d = length(o.p + vec3(0, 1, 0) - c.eye);
+                if (s ? std::max(std::fabs(o.p.x - shadowAt.x), std::fabs(o.p.z - shadowAt.z)) > shadowReach
+                      : !pl.sees(o.p - vec3(.9f, .3f, .9f), o.p + vec3(.9f, 2.1f, .9f)))
+                    continue;
+                by[s ? (d < 22 ? 1 : 2) : d < q.folkClose ? 0 : d < q.folkNear ? 1 : 2].push_back(o);
+            }
+            for (int l = 0; l < 3; l++) {
+                shown[s][f][l] = {uint32_t(all.size()), uint32_t(by[l].size())};
+                all.insert(all.end(), by[l].begin(), by[l].end());
+            }
+        }
+    if (all.empty()) return;
+    glBindBuffer(GL_ARRAY_BUFFER, bFolk);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(all.size() * sizeof(Shown)), all.data(), GL_STREAM_DRAW);
+}
+void Renderer::person(const Program& p, bool shadow) {
+    static const float GREY[PEOPLE_BODIES] = {0, .25f, 1, 0, .1f, 1, 0, 0};
+    for (size_t f = 0; f < people.figures.size(); f++) {
+        const int b = people.figures[f].body;
+        for (int l = 0; l < 3; l++) {
+            const Range& r = shown[shadow][f][l];
+            if (!r.count) continue;
+            p.set("uBody", b);
+            if (!shadow) {
+                p.set("uFigure", int(f));
+                p.set("uWho", vec2(people.height[b], GREY[b]));
+            }
+            const GpuMesh& g = folk[f][l];
+            glBindVertexArray(g.vao);
+            instPointers(bFolk, r.first);
+            glDrawElementsInstanced(GL_TRIANGLES, g.count, GL_UNSIGNED_SHORT, nullptr, GLsizei(r.count));
+            drawn++;
+            trisDrawn += size_t(g.count) / 3 * r.count;
+        }
+    }
+}
+vec2 Renderer::around(vec2 p, float r) const {
+    for (auto& c : traffic.bodies) {
+        const vec2 q = p - c.p;
+        const float a = dot(q, c.d), s = cross(c.d, q), x = std::fabs(a) - c.half, y = std::fabs(s) - c.wide;
+        if (x > r || y > r) continue;
+        const vec2 along = c.d * (a < 0 ? -1.f : 1.f), beside = perpL(c.d) * (s < 0 ? -1.f : 1.f);
+        if (x > 0 && y > 0) {
+            const float l = std::hypot(x, y);
+            if (l < r) p += (along * x + beside * y) * ((r - l) / std::max(l, 1e-3f));
+        } else if (x > y) p += along * (r - x);
+        else p += beside * (r - y);
+    }
+    for (size_t i = 0; i < walkers.here.size(); i++) {
+        const vec2 q = p - walkers.here[i].p;
+        const float l = length(q), need = r + walkers.here[i].r;
+        if (i != walkers.self && l < need) p += (l > 1e-3f ? q / l : vec2(1, 0)) * (need - l);
+    }
+    return p;
 }
 void Renderer::movers(const Program& p, bool shadow) {
     p.set("uKind", 1);
@@ -972,6 +1101,8 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     common(pObjI, v.moved, c.eye, e, time, number);
     instances(w, pObjI, vis, c.eye, false, 1e9f);
     movers(pObjI, false);
+    common(pFolk, v.moved, c.eye, e, time, number);
+    person(pFolk, false);
     common(pImp, v.moved, c.eye, e, time, number);
     pImp.set("uOrtho", 0);
     impostors(w, pImp, vis, c.eye, q.treeMid);
@@ -1134,7 +1265,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     }
     light.dir = sun.dir;
     light.colour = sky.air.sun;
-    if (!offline || first) around.light(light.dir, light.colour, sky.air.skyE);
+    if (!offline || first) surround.light(light.dir, light.colour, sky.air.skyE);
     // morning mist lies low, summer haze reaches higher
     const float mist = smoothst(15, 3, sun.elevation) * (e.hours < 13 ? 1.f : .4f);
     PostSettings& s = q.post;
@@ -1168,7 +1299,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     bindTextures();
     if (!offline || first) {
         shadows(w, c, ground, offline);
-        drivers(w, c, e, ground, h, dt, offline);
+        drivers(w, c, e, ground, h, time, dt, offline);
         if (q.probe && h < 90) mirror(w, c, e, time, offline);
         else cubeDone = 0;
     }

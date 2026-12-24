@@ -7,7 +7,7 @@
 #include "sun.h"
 #include "surround.h"
 #include "text.h"
-#include "traffic.h"
+#include "walkers.h"
 
 namespace vv {
 
@@ -21,12 +21,14 @@ struct Env {
     float hours = 10.6f;
     float clouds = .42f;
     bool streetNames = true, source = false, traffic = true;
+    bool onFoot = false;  // the camera walks: people and cars take care of it
 };
 struct Quality {
     int shadow = 2048, tex = 1024, impostor = 256;
     float detail = 230;                                  // metres within which buildings are drawn with real windows
     float treeClose = 20, treeNear = 62, treeMid = 200;  // where simpler models of a tree take over
     float carClose = 18, carNear = 62;                   // and of a car
+    float folkClose = 10, folkNear = 38, crowd = 1;      // and of a person; how many people there are
     bool grass = true, soft = true, relief = true, probe = true;
     int skyW = 3072, skyH = 640, skySteps = 64, seen = 1024;
     PostSettings post;
@@ -42,6 +44,9 @@ struct Quality {
         q.treeMid = 380;
         q.carClose = 32;
         q.carNear = 120;
+        q.folkClose = 18;
+        q.folkNear = 70;
+        q.crowd = 1.25f;
         q.skyW = 4096;
         q.skyH = 832;
         q.skySteps = 80;
@@ -65,6 +70,9 @@ struct Quality {
         q.treeMid = 110;
         q.carClose = 7;
         q.carNear = 34;
+        q.folkClose = 5;
+        q.folkNear = 18;
+        q.crowd = .6f;
         q.grass = q.soft = q.relief = q.probe = false;
         q.skyW = 1280;
         q.skyH = 256;
@@ -103,13 +111,15 @@ public:
         post.forget();
         anew = true;
     }
+    vec2 around(vec2 p, float r) const;  // moves somebody on foot out of the way of cars and people
     mat4 viewProj;
     SunInfo sun;
+    People people;
 
 private:
     bool anew = false;  // the whole sky is due in one frame, instead of row by row
     Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
-        pImpP, pPane;
+        pImpP, pPane, pFolk, pFolkDark;
     std::vector<Program*> waiting;
     size_t started = 0;              // programs in all
     const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
@@ -131,11 +141,15 @@ private:
     Traffic traffic;
     GLuint bMove = 0;
     Range moved[CAR_TYPES];
+    Walkers walkers;
+    GLuint bFolk = 0, tMoves = 0;
+    GpuMesh folk[FIGURES][3];
+    Range shown[2][FIGURES][3];  // of bFolk: for the picture, and for the shadows
     uint64_t frame = 0, detailStamp = 1;
 
     Post post;
     Sky sky;
-    Surround around;
+    Surround surround;
     Sunlight light;
     float night = 0;
     // Shadows in four squares around the camera, each about four times as wide as the one before. They are kept and
@@ -164,7 +178,10 @@ private:
     void instances(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, bool shadow, float maxDist);
     void impostors(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, float from);
     void shadows(const World& w, const Camera& c, float ground, bool all);
-    void drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float dt, bool still);
+    void drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float time, float dt,
+                 bool still);
+    void crowd(const Camera& c, vec3 shadowAt, float shadowReach);
+    void person(const Program& p, bool shadow);
     void movers(const Program& p, bool shadow);
     void panes(const World& w, const Camera& c, const Env& e, const View& v, float time);
     void mirror(const World& w, const Camera& c, const Env& e, float time, bool all);

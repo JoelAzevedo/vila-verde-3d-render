@@ -184,6 +184,17 @@ Everything in `data/textures` was made with `tools/make_textures.py` from photo 
 Portuguese pavings, rubble walls and most leaves are arranged by the script out of pieces of these scans. Setts and paving
 cubes are laid stone by stone, each with its own size, shade and tilt.
 
+## People
+
+`data/people.bin` was made with `tools/make_people.py`. Nobody in it exists: the sixteen figures are blends of the basic body
+shapes in [MakeHuman](https://github.com/makehumancommunity/makehuman) (base mesh, shapes, skeleton and weights; CC0, see
+`LICENSE.ASSETS.md` there). The clothes are cut out of the loose layer round that body, and the hair grows out of its scalp.
+Walking follows the usual curves of the hip, the knee, the ankle and the toes over one stride, and the length of the stride is
+measured on the foot that stands on the ground, so that feet do not slide.
+
+What they do is not based on any count: where they go, how many there are at each hour and who sits outside which café is made
+up by the program.
+
 ## Centre and scale
 
 The centre is the middle of the library's outline (OpenStreetMap way 347382497), at 41.64925280 N, 8.43605065 W. East,

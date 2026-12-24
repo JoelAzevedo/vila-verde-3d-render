@@ -901,6 +901,8 @@ void World::markings() {
                                 .25f, .25f));
     }
     stats.crossings = int(zebra.size());
+    crossings.clear();
+    for (auto& [c, d, hw] : zebra) crossings.push_back({c, d, hw});
     for (auto& d : drawn) {  // lines seen in pictures: "dash" gives the length of paint and of gap
         if (d.kind != "mark") continue;
         const float hw = d.f->num("width", .12f) / 2;
@@ -1026,8 +1028,10 @@ void World::markings() {
 }
 
 void World::bridges() {
+    spans.clear();
     for (auto& r : roads)
         if (r.bridge) {
+            spans.push_back(int(&r - roads.data()));
             std::vector<vec2> p;
             std::vector<float> h;
             for (int k : r.v) {
@@ -1165,18 +1169,21 @@ std::string World::streetAt(vec2 p) const {
     int k = nearestRoad(p, 45, nullptr, true);
     return k < 0 ? std::string() : roads[size_t(k)].name;
 }
+float World::footAt(vec2 p) const {
+    const float f = floorAt(p);
+    const float slab = f > ter.at(p) + .02f ? 0.f : (occ.get(p) & OC_WALK) ? .13f : .012f;
+    return std::max({f + slab, solid.stair(p), spans.empty() ? f : groundAt(p)});
+}
 float World::groundAt(vec2 p) const {
     float g = floorAt(p);
-    for (auto& r : roads)
-        if (r.bridge) {
-            float a = 0;
-            for (size_t i = 0; i + 1 < r.v.size(); i++) {
-                auto &u = rv[size_t(r.v[i])], &w = rv[size_t(r.v[i + 1])];
-                float t, d = distToSegment(p, u.p, w.p, &t);
-                if (d < r.hw + 1.3f) g = std::max(g, lerp(u.h, w.h, t) + .03f);
-                a += 1;
-            }
+    for (int k : spans) {
+        const Road& r = roads[size_t(k)];
+        for (size_t i = 0; i + 1 < r.v.size(); i++) {
+            auto &u = rv[size_t(r.v[i])], &w = rv[size_t(r.v[i + 1])];
+            float t, d = distToSegment(p, u.p, w.p, &t);
+            if (d < r.hw + 1.3f) g = std::max(g, lerp(u.h, w.h, t) + .03f);
         }
+    }
     return g;
 }
 

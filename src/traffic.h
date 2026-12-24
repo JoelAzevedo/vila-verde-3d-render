@@ -10,9 +10,23 @@ namespace vv {
 class Traffic {
 public:
     void build(const World& w);
+    struct OnFoot {  // somebody on the road, or waiting beside a crossing: `wide` metres to each side count as in the
+                     // way
+        vec2 p;
+        float wide;
+    };
+    struct Body {
+        vec2 p, d;
+        float v, half, wide;  // speed, half its length and width
+        CarType type;
+        int number;  // its place in `cars`
+        float who;   // stays the same for as long as the car drives
+    };
     // `still`: places the cars for a picture without moving time on.
-    void step(const World& w, vec3 eye, float height, float hours, float dt, bool still);
+    void step(const World& w, vec3 eye, float height, float hours, float dt, bool still,
+              const std::vector<OnFoot>& people);
     std::array<std::vector<Inst>, CAR_TYPES> cars;
+    std::vector<Body> bodies;
 
 private:
     struct Link {
@@ -23,8 +37,8 @@ private:
         std::vector<int> way;   // corners of the street graph still ahead; the first one lies behind
         std::vector<Link> via;  // via[k] leads from way[k] to way[k + 1]
         vec2 p, d;
-        float v = 0, tint = 0, wait = 0;
-        float roll = 0;  // of the wheels
+        float v = 0, tint = 0, wait = 0, who = 0, spin = 0;  // the last: how far it has turned lately
+        float roll = 0;                                      // of the wheels
         CarType type = CAR_SMALL;
         bool on = false;
     };
@@ -36,7 +50,7 @@ private:
     vec2 corner(const World& w, const Car& c, size_t k) const;
     bool extend(const World& w, Car& c);
     bool place(const World& w, Car& c, vec2 eye, float nearest, float farthest);
-    void drive(const World& w, Car& c, float dt);
+    void drive(const World& w, Car& c, float dt, const std::vector<OnFoot>& people);
 };
 
 }  // namespace vv

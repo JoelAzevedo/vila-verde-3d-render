@@ -11,6 +11,32 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.1.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.1.0/vila-verde-2.1.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.1.0/vila-verde-2.1.0-windows.exe)
+
+**Português**
+
+- **Carros novos.** Onze modelos sem marca, do citadino ao autocarro, no lugar dos antigos: carroçarias curvas, vidros por
+  onde se vê o interior e quem conduz, faróis, matrículas, rodas que giram.
+- **Pessoas.** Andam pelos passeios, praças e jardins, sozinhas, aos pares ou com crianças, atravessam nas passadeiras, param
+  nas montras, conversam e sentam-se nos bancos e nas esplanadas. De noite são poucas. Os carros param para as deixar passar.
+- **Colisões.** Já não se passa através de paredes, muros, gradeamentos, árvores, canteiros, postes, carros nem pessoas:
+  desliza-se ao longo deles. As escadas sobem-se. A voar, passa-se por cima das casas, mas não através delas.
+- O programa verifica-se a si próprio: `--check` faz 50 km a pé e 100 km no ar e confirma que nunca entra num edifício.
+
+**English**
+
+- **New cars.** Eleven models without a make, from a city car to a coach, in place of the old ones: curved bodies, windows that
+  show the inside and the driver, lamps, number plates, wheels that turn.
+- **People.** They walk along pavements, squares and gardens, alone, in twos or with children, cross at the crossings, stop at
+  shop windows, talk, and sit on the benches and outside the cafés. At night there are few of them. Cars stop to let them cross.
+- **Collisions.** Nobody passes through walls, fences, trees, flower beds, posts, cars or people any more: you slide along them.
+  Stairs can be climbed. In the air you go over the houses, not through them.
+- The program checks itself: `--check` goes 50 km on foot and 100 km through the air and makes sure it never enters a building.
+
 ## 2.0.0
 
 2026-12-24 ·

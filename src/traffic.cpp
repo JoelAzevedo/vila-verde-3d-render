@@ -48,7 +48,7 @@ bool Traffic::extend(const World& w, Car& c) {
         for (const Link& l : out[size_t(at)]) {
             if (l.to == from) continue;
             const float ahead = dot(d, normalize(w.rv[size_t(l.to)].p - p));
-            if (ahead < -.75f) continue;
+            if (ahead < -.45f) continue;
             // mostly straight on, sooner into a wide street than into a narrow one
             const float x = (.35f + 1.3f * smoothst(-.2f, .95f, ahead)) * l.limit;
             pick.push_back({x, l});
@@ -86,6 +86,7 @@ bool Traffic::place(const World& w, Car& c, vec2 eye, float nearest, float farth
         const CarChoice pick = anyCar(g, false);
         c.type = pick.type;
         c.tint = pick.tint;
+        c.who = g.f();
         if (g.chance(.02f)) {
             c.type = CAR_COACH;
             c.tint = .03f;
@@ -95,7 +96,7 @@ bool Traffic::place(const World& w, Car& c, vec2 eye, float nearest, float farth
     return c.on = false;
 }
 
-void Traffic::drive(const World& w, Car& c, float dt) {
+void Traffic::drive(const World& w, Car& c, float dt, const std::vector<OnFoot>& people) {
     // drop the corners that lie behind
     while (c.way.size() > 2 && dot(c.p - corner(w, c, 1), corner(w, c, 1) - corner(w, c, 0)) > 0) {
         c.way.erase(c.way.begin());
@@ -127,20 +128,35 @@ void Traffic::drive(const World& w, Car& c, float dt) {
         if (a <= 0 || a > 8 + 2 * c.v || std::fabs(cross(c.d, r)) > 1.7f || dot(o.d, c.d) < .1f) continue;
         want = std::min(want, std::max(0.f, o.v * .9f + gap * .55f));
     }
-    c.v += clampv(want - c.v, -5.f * dt, 1.9f * dt);
+    for (auto& q : people) {  // and let people cross
+        const vec2 r = q.p - c.p;
+        const float a = dot(r, c.d) - carFacts(c.type).length / 2;
+        if (a < -.5f || a > 6 + c.v * c.v / 5 || std::fabs(cross(c.d, r)) > carFacts(c.type).width / 2 + q.wide)
+            continue;
+        want = std::min(want, std::max(0.f, (a - 2.4f) * .9f));
+    }
+    c.v += clampv(want - c.v, -6.f * dt, 1.9f * dt);
     c.wait = c.v < .3f ? c.wait + dt : 0;
     // steer: a car cannot turn on the spot
     const float turn = std::atan2(cross(c.d, to), dot(c.d, to)),
                 most = std::max(c.v, .5f) / std::min(carFacts(c.type).length, 7.f) * 1.05f * dt,
                 y = clampv(turn, -most, most);
     c.d = normalize(vec2(c.d.x * std::cos(y) - c.d.y * std::sin(y), c.d.x * std::sin(y) + c.d.y * std::cos(y)));
+    c.spin = c.spin * std::exp(-dt / 7) + y;
+    if (std::fabs(c.spin) > 4 && c.way.size() > 3) {  // it drives round a corner that it cannot reach: on to the next
+        c.way.erase(c.way.begin());
+        c.via.erase(c.via.begin());
+        c.spin = 0;
+    }
     c.p += c.d * (c.v * dt);
     c.roll = std::fmod(c.roll + c.v * dt / carFacts(c.type).radius, 2 * PI);
-    if (!w.in(c.p, 3) || c.wait > 12) c.on = false;
+    if (!w.in(c.p, 3)) c.on = false;
 }
 
-void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt, bool still) {
+void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt, bool still,
+                   const std::vector<OnFoot>& people) {
     for (auto& k : cars) k.clear();
+    bodies.clear();
     if (starts.empty()) return;
     const vec2 at = toMap(eye);
     const float reach = clampv(520 + height * 4, 520.f, 1900.f),
@@ -154,14 +170,15 @@ void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt
         for (auto& c : all) place(w, c, at, 10, reach);
         for (int k = 0; k < 60; k++)
             for (auto& c : all)
-                if (c.on) drive(w, c, .05f);
+                if (c.on) drive(w, c, .05f, people);
     }
     all.resize(n);
     if (!still)
         for (auto& c : all) {
-            if (c.on && length(c.p - at) > reach * 1.25f) c.on = false;
+            const float l = length(c.p - at);
+            if (l > reach * 1.25f || (c.wait > 15 && l > 90 + height)) c.on = false;  // the second: stuck somewhere
             if (!c.on) place(w, c, at, reach * .55f, reach);
-            for (float t = std::min(dt, .1f); t > 0 && c.on; t -= .034f) drive(w, c, std::min(t, .034f));
+            for (float t = std::min(dt, .1f); t > 0 && c.on; t -= .034f) drive(w, c, std::min(t, .034f), people);
         }
     for (auto& c : all) {
         if (!c.on) continue;
@@ -172,6 +189,8 @@ void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt
             z = std::max(z, lerp(a.h, b.h, l > 0 ? clampv(length(c.p - a.p) / l, 0.f, 1.f) : 0.f));
         }
         const vec3 m = w.ter.normal(c.p);
+        bodies.push_back({c.p, c.d, c.v, carFacts(c.type).length / 2, carFacts(c.type).width / 2, c.type,
+                          int(cars[c.type].size()), c.who});
         cars[c.type].push_back({toWorld(c.p, z + .012f), 1 + c.roll, std::atan2(c.d.y, c.d.x), c.tint, m.x, m.z});
     }
 }

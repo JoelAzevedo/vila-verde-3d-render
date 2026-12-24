@@ -14,9 +14,9 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 | | |
 |---|---|
 | ![A igreja matriz no seu adro elevado / The parish church on its terrace](docs/images/church.jpg) | ![Os plátanos antigos da avenida / The old plane trees of the avenue](docs/images/avenue.jpg) |
-| ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A praça à luz dos candeeiros / The square by lamp light](docs/images/evening.jpg) |
-| ![Casas da Praça da República / Houses on Praça da República](docs/images/houses.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
-| ![O hospital, com as lâminas brancas à frente das janelas / The hospital with its white fins](docs/images/hospital.jpg) | ![A Rua da Misericórdia / Rua da Misericórdia](docs/images/misericordia.jpg) |
+| ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A avenida ao anoitecer / The avenue at dusk](docs/images/evening.jpg) |
+| ![Uma esplanada junto à biblioteca / Café tables by the library](docs/images/people.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
+| ![O hospital, com as lâminas brancas à frente das janelas / The hospital with its white fins](docs/images/hospital.jpg) | ![Carros numa rua calcetada / Cars in a street of granite setts](docs/images/cars.jpg) |
 | ![Uma casa antiga com a pintura a cair, na Praça de Santo António / An old house losing its paint on Praça de Santo António](docs/images/street.jpg) | ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) |
 
 ![O centro inteiro, sobre o relevo medido / The whole centre, on the measured ground](docs/images/overview.jpg)
@@ -30,7 +30,9 @@ lado de fora dessa linha só há o relevo, com uma curva de nível a cada 5 metr
 As versões até à 1.2.0 iam até 2 km da biblioteca. Os dados dessa área continuam neste repositório, para alargar o modelo
 mais tarde: [como se faz](docs/DATA.md#the-edge-of-the-model).
 
-Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mudar a hora e a data e medir distâncias.
+Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mudar a hora e a data e medir distâncias. Há
+pessoas nos passeios e nas esplanadas e carros a circular. Tal como na rua, não se passa através de paredes, muros,
+árvores, carros nem pessoas.
 
 Ao abrir, o programa pergunta se quer continuar em português ou em inglês. Enquanto carrega, mostra factos da história da
 vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
@@ -65,7 +67,7 @@ Estes dois links dão sempre a versão mais recente. As versões numeradas, com 
 | Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. |
 | Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um. As espécies vêm das imagens da rua onde estas chegam. |
 | Materiais das paredes, dos telhados e do chão | **Digitalizações de materiais iguais**, com a cor de cada casa. Não são fotografias das próprias paredes. |
-| Carros, candeeiros, bancos, plantas dos jardins privados | **Estimados.** É o programa que os coloca. |
+| Carros, pessoas, candeeiros, bancos, plantas dos jardins privados | **Estimados.** É o programa que os coloca. Os carros não são de nenhuma marca e as pessoas não são ninguém em particular. |
 
 Carregue em `V` no programa para ver isto a cores: a azul os edifícios com a fachada vista da rua, a laranja os que só se
 veem do ar e a verde os pontos medidos pelos topógrafos, com a sua altitude.
@@ -84,6 +86,12 @@ A luz vem de um modelo físico da atmosfera sobre Vila Verde, com o sol na posi�
 As nuvens têm volume e fazem sombra na vila. As paredes e as ruas devolvem luz umas às outras. Os vidros, os azulejos, a
 pedra polida, a pintura dos carros e a água refletem o céu e as casas que têm mesmo à frente, e as sombras ficam mais
 suaves com a distância. Ao anoitecer acendem-se os candeeiros, as janelas e os faróis.
+
+Os carros são onze modelos sem marca, do citadino ao autocarro, calculados a partir de poucas curvas. Os vidros deixam ver
+o interior e quem vai ao volante, e as rodas giram. As pessoas são dezasseis figuras de oito idades e feitios. As cores e
+os padrões da roupa mudam de uma para outra, e nos meses frios há menos mangas curtas. Escolhem um destino, seguem pelos
+passeios e pelas passadeiras, esperam pelos carros, desviam-se umas das outras e param nas montras. Os carros param para as
+deixar passar.
 
 Há três níveis de qualidade: 0 para máquinas modestas, 1 para o uso normal e 2 para placas gráficas rápidas. O programa
 escolhe o nível pela placa gráfica e baixa a resolução quando ela não acompanha. Para o escolher, inicie-o com `--quality 0`,
@@ -126,7 +134,7 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 | `Q` `E` | Descer e subir |
 | `Shift` | Mais depressa |
 | Roda do rato | Avançar ou recuar; a andar a pé, faz zoom |
-| `F` | Andar a pé ou voar. A pé, os olhos ficam a 1,70 m do chão e não se passa através das paredes |
+| `F` | Andar a pé ou voar. A pé, os olhos ficam a 1,70 m do chão, sobem-se escadas e passeios, e tudo o resto trava ou desvia: paredes, muros, árvores, canteiros, postes, carros, pessoas. A voar, passa-se por cima dos telhados, mas não através das casas |
 | `1` a `9`, `0` | Ir para um ponto de interesse; `0` mostra tudo |
 | `T`, `Shift` `T` | Mais tarde ou mais cedo no dia |
 | `Y`, `Shift` `Y` | Uma semana depois ou antes. O sol fica onde está em Vila Verde nessa data |
@@ -151,7 +159,8 @@ a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o
 
 Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 4129 pontos do mapa até
 1 km da biblioteca. O maior erro é de 2,7 cm. Compara também o terreno já acabado, com as ruas niveladas, com 614 pontos do
-levantamento topográfico: o desvio típico é de 27 cm. `ctest --test-dir build` faz a mesma verificação.
+levantamento topográfico: o desvio típico é de 27 cm. Por fim, percorre 50 km a pé e 100 km no ar em direções ao acaso e
+confirma que nunca se entra num edifício. `ctest --test-dir build` faz a mesma verificação.
 
 | Da biblioteca até | Modelo | Real |
 |---|---|---|
@@ -211,7 +220,10 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; pavilhões, edifícios públicos e telhados |
 | `src/front.cpp`, `src/yards.cpp` | Fachadas a partir dos apontamentos feitos na rua; muros, gradeamentos, sebes, portões e árvores talhadas |
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal e solar; Praça do Município; igreja matriz e o seu adro; capela e outras igrejas |
-| `src/nature.cpp`, `src/models.cpp`, `src/traffic.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e carros; trânsito em movimento |
+| `src/nature.cpp`, `src/models.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e bancos |
+| `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | Os modelos dos carros, a partir das suas curvas; o trânsito |
+| `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | As figuras das pessoas e os seus movimentos; o que fazem; por onde vão |
+| `src/solid.cpp` | Tudo em que se pode esbarrar, numa grelha de 20 cm, e as escadas que se podem subir |
 | `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Cor do céu, nuvens, posição do sol |
 | `src/surround.cpp` | Quanto céu se vê de cada sítio e quanta luz lhe devolve o que está à volta |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Desenho: sombras, reflexos, neblina, fusão de fotogramas, curva de tons |
@@ -220,7 +232,7 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Janela, câmara, controlos e painéis; dados e ícone dentro do `.exe` de Windows |
 | `web/` | Página à volta da versão para o navegador, com o seu próprio ecrã de carregamento |
 | `tools/release.sh`, `tools/standalone.py` | Criam e publicam uma versão; juntam a versão para o navegador num só ficheiro |
-| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; desenham o ícone |
+| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; criam as pessoas; desenham o ícone |
 
 ### Dados e licenças
 
@@ -237,6 +249,8 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
   NASA SRTM, domínio público.
 - Materiais: digitalizações fotográficas do [ambientCG](https://ambientcg.com), CC0. Ramos e casca de árvore do
   [ez-tree](https://github.com/dgreenheck/ez-tree), licença MIT.
+- Pessoas: os corpos vêm do modelo base do [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0. A roupa, o
+  cabelo e os movimentos são criados por `tools/make_people.py`.
 - O Google Maps e o Street View serviram apenas para consulta visual. Não há neste repositório nenhuma imagem, nenhum
   mosaico de mapa nem nenhum modelo 3D da Google.
 - O tipo de letra Inter e as letras do letreiro da vila, um subconjunto da Playfair Display, têm a licença SIL Open Font
@@ -257,7 +271,8 @@ Versions up to 1.2.0 reached 2 km from the library. The data of that area is sti
 grow again later: [how to do it](docs/DATA.md#the-edge-of-the-model).
 
 Written in C++17 with OpenGL. You can fly over the town or walk through its streets, change the time and date, and measure
-distances.
+distances. There are people on the pavements and outside the cafés, and cars on the road. As in the street, nobody passes
+through walls, fences, trees, cars or people.
 
 When it opens, the program asks whether to go on in English or in Portuguese. While it loads, it shows facts from the history
 of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
@@ -292,7 +307,7 @@ These two links always give the newest version. The numbered versions, each with
 | Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. |
 | Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one. Species come from street pictures where these reach. |
 | Materials of walls, roofs and ground | **Scans of the same kind of material**, in the colour of each house. They are not photos of the walls themselves. |
-| Cars, lamps, benches, plants in private gardens | **Estimated.** The program places them. |
+| Cars, people, lamps, benches, plants in private gardens | **Estimated.** The program places them. The cars are of no make and the people are nobody in particular. |
 
 Press `V` in the program to see it in colour: buildings whose front was seen from the street are blue, the ones seen only from
 the air are orange, and the points that surveyors measured are green, each with its height.
@@ -310,6 +325,12 @@ Light comes from a physical model of the air over Vila Verde, with the sun where
 Clouds are volumes that cast shadows on the town. Walls and streets throw light back onto each other. Windows, glazed
 tiles, polished stone, car paint and water mirror the sky and the very houses that stand opposite, and shadows get softer
 with distance. Lamps, windows and headlights come on at dusk.
+
+The cars are eleven models without a make, from a city car to a coach, worked out from a few curves each. One can see the
+inside and the driver through their windows, and the wheels turn. The people are sixteen figures of eight ages and builds.
+The colours and patterns of their clothes change from one to the next, and there are fewer short sleeves in the cold months.
+They choose where to go, follow pavements and crossings, wait for cars, step around each other and stop at shop windows.
+Cars stop to let them cross.
 
 There are three levels of quality: 0 for modest hardware, 1 as the usual and 2 for fast graphics cards. The program picks
 the level by the graphics card and lowers the resolution when the card cannot keep up. To choose it, start the program with
@@ -352,7 +373,7 @@ Windows PC yet. It has not been tried on macOS.
 | `Q` `E` | Down and up |
 | `Shift` | Faster |
 | Wheel | Move forward or back; zoom while walking |
-| `F` | Walk or fly. Walking puts your eyes at 1.70 m and walls stop you |
+| `F` | Walk or fly. On foot, your eyes are 1.70 m above the ground, stairs and kerbs can be climbed, and everything else stops you or makes you slide along it: walls, fences, trees, flower beds, posts, cars, people. In the air you pass over the roofs, not through the houses |
 | `1` to `9`, `0` | Go to a landmark; `0` is the view of everything |
 | `T`, `Shift` `T` | Later or earlier in the day |
 | `Y`, `Shift` `Y` | A week later or earlier. The sun stands where it does in Vila Verde on that date |
@@ -377,7 +398,8 @@ República (5), the fairground (6), the fire station (7), the hospital (8) and t
 
 This compares the model with distances on the WGS84 ellipsoid, the one GPS uses, for all 4,129 map points up to 1 km from the
 library. The largest error is 2.7 cm. It also compares the finished ground, with its levelled streets, with 614 points of the
-survey: the typical difference is 27 cm. `ctest --test-dir build` runs the same check.
+survey: the typical difference is 27 cm. Last, it goes 50 km on foot and 100 km through the air in random directions and makes
+sure that it never ends up inside a building. `ctest --test-dir build` runs the same check.
 
 | From the library to | Model | Real |
 |---|---|---|
@@ -437,7 +459,10 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; halls, public buildings and roofs |
 | `src/front.cpp`, `src/yards.cpp` | House fronts from the notes taken in the street; walls, railings, hedges, gates and clipped trees |
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Library, court, town hall and manor; Praça do Município; the parish church with its terrace; chapel and other churches |
-| `src/nature.cpp`, `src/models.cpp`, `src/traffic.cpp` | Fields, woods, street furniture and names; trees, lamps and cars; moving traffic |
+| `src/nature.cpp`, `src/models.cpp` | Fields, woods, street furniture and names; trees, lamps and benches |
+| `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | The models of the cars, from their curves; the traffic |
+| `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | The figures of the people and how they move; what they do; which way they take |
+| `src/solid.cpp` | Everything one can bump into, on a grid of 20 cm, and the stairs one can climb |
 | `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Colour of the sky, clouds, position of the sun |
 | `src/surround.cpp` | How much sky each place sees and how much light its surroundings throw back |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Drawing: shadows, mirror images, haze, frame blending, tone curve |
@@ -446,7 +471,7 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Window, camera, controls and panels; data and icon inside the Windows `.exe` |
 | `web/` | The page around the browser version, with a loading screen of its own |
 | `tools/release.sh`, `tools/standalone.py` | Make and publish a version; pack the browser version into one file |
-| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; draw the icon |
+| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; make the people; draw the icon |
 
 ### Data and licences
 
@@ -463,6 +488,8 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
   NASA SRTM, public domain.
 - Materials: photo scans from [ambientCG](https://ambientcg.com), CC0. Twigs and bark from
   [ez-tree](https://github.com/dgreenheck/ez-tree), MIT licence.
+- People: the bodies come from the base model of [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0. Their
+  clothes, hair and movements are made by `tools/make_people.py`.
 - Google Maps and Street View were only looked at. No Google image, map tile or 3D model is in this repository.
 - The Inter typeface and the letters of the town sign, a subset of Playfair Display, are under the SIL Open Font License.
   Clipper2, Earcut and stb are included in `third_party/` with their licences. The OpenGL loader there was generated with
