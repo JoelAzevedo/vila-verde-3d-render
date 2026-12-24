@@ -11,6 +11,48 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.3.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.3.0/vila-verde-2.3.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.3.0/vila-verde-2.3.0-windows.exe)
+
+**Português**
+
+- **Muito mais rápido.** Só se desenham as árvores, os carros e a relva que se veem, cada um com o pormenor que a distância
+  pede. Num PC com uma Radeon RX 6700 XT, no Chrome a 2560 × 1168, a placa gráfica leva agora 7 a 17 ms por imagem, o que
+  chega para cerca de 60 imagens por segundo. Na versão anterior, o mesmo PC fazia entre 4 e 17 e acabava por desenhar com
+  menos de metade da resolução. A resolução volta agora a subir quando pode; antes ficava em baixo.
+- **Árvores.** Cada folha apanha a luz à sua maneira ou deixa-a passar, e o sol filtra-se pelas copas. De perto, os ramos
+  são feitos de peças mais pequenas. Ao aproximar-se, uma árvore já não muda de forma de repente.
+- **Movimento nítido.** Folhas, relva, carros e pessoas deixaram de ficar esborratados quando se mexem.
+- **Relvados e sebes.** Trevo, manchas secas e alturas diferentes na relva; sebes mais cheias, com luz lá dentro.
+- **Noite.** Cada candeeiro ilumina a partir do sítio onde está, com as casas a fazer sombra. Os faróis clareiam a rua. Atrás
+  das janelas acesas há quartos.
+- **Luz do dia.** Sol um pouco mais quente, sombras menos azuis, mais contraste.
+- **À volta do centro.** O terreno tem agora as cores da carta oficial de uso do solo de 2025, em vez de curvas de nível. Estas
+  aparecem com a tecla `V`.
+- **Arranque.** A página já não espera pelo ecrã entre dois passos e carrega também num separador que não está à vista.
+- A tecla `G` mostra o tempo de cada parte do desenho.
+
+**English**
+
+- **Much faster.** Only the trees, cars and grass that can be seen are drawn, each with the detail that its distance calls for.
+  On a PC with a Radeon RX 6700 XT, in Chrome at 2560 × 1168, the graphics card now takes 7 to 17 ms for a picture, enough for
+  about 60 pictures per second. With the version before, the same PC made between 4 and 17 and ended up drawing at less than
+  half the resolution. The resolution now rises again when it can; before, it stayed low.
+- **Trees.** Every leaf catches the light in its own way or lets it through, and the sun filters through the crowns. Up close,
+  twigs are made of smaller pieces. A tree no longer changes its shape all of a sudden as you come near.
+- **Sharp movement.** Leaves, grass, cars and people no longer smear when they move.
+- **Lawns and hedges.** Clover, dry patches and different heights in the grass; fuller hedges with light inside them.
+- **Night.** Every street lamp shines from where it stands, and houses block its light. Headlights brighten the road. There are
+  rooms behind the lit windows.
+- **Daylight.** A slightly warmer sun, less blue in the shade, more contrast.
+- **Around the centre.** The land now has the colours of the official land-use map of 2025 instead of contour lines, which
+  appear with the `V` key.
+- **Start.** The page no longer waits for the screen between two steps, and also loads in a tab that is out of sight.
+- The `G` key shows how long each part of the drawing takes.
+
 ## 2.2.0
 
 2026-12-24 ·

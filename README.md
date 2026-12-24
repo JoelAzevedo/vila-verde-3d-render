@@ -20,6 +20,7 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 | ![O parque infantil e os plátanos do jardim / The playground and the planes of the park](docs/images/park.jpg) | ![A capela de Santo António no seu adro / The chapel of Santo António in its yard](docs/images/chapel.jpg) |
 | ![A capela do Senhor do Ribeiro / The small chapel of Senhor do Ribeiro](docs/images/ribeiro.jpg) | ![A academia de música, a antiga cadeia / The music academy, once the jail](docs/images/academy.jpg) |
 | ![Uma casa antiga com a pintura a cair, na Praça de Santo António / An old house losing its paint on Praça de Santo António](docs/images/street.jpg) | ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) |
+| ![O monumento aos mortos da Grande Guerra / The memorial to the dead of the Great War](docs/images/memorial.jpg) | ![A praça da biblioteca à noite, à luz dos candeeiros / The square of the library at night, lit by its lamps](docs/images/night.jpg) |
 
 ![O centro inteiro, sobre o relevo medido / The whole centre, on the measured ground](docs/images/overview.jpg)
 
@@ -27,7 +28,8 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 
 O centro de Vila Verde como modelo 3D à escala real: uma unidade no programa é um metro na vila. O modelo termina na linha
 da «zona central» que a câmara municipal definiu em 2022 no programa de reabilitação urbana da vila, com 56 hectares. Do
-lado de fora dessa linha só há o relevo, com uma curva de nível a cada 5 metros de altitude, e nada é inventado.
+lado de fora dessa linha só há a forma do terreno, com as cores da carta oficial de uso do solo de 2025: campos, bosques e
+terrenos urbanos, sem casas nem ruas.
 
 As versões até à 1.2.0 iam até 2 km da biblioteca. Os dados dessa área continuam neste repositório, para alargar o modelo
 mais tarde: [como se faz](docs/DATA.md#the-edge-of-the-model).
@@ -45,8 +47,8 @@ vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 21 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 32 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 22 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -86,7 +88,7 @@ Só é contado o que está numa fonte, e quando as fontes não chegam, o texto d
 Carregue em `V` no programa para ver isto a cores: a azul os edifícios com a fachada vista da rua, a laranja os que só se
 veem do ar e a verde os pontos medidos pelos topógrafos, com a sua altitude.
 
-![A azul as fachadas vistas da rua, a laranja os edifícios só vistos do ar, a verde as altitudes medidas](docs/images/mapped-estimated.jpg)
+![A azul as fachadas vistas da rua, a laranja os edifícios só vistos do ar, a verde as altitudes medidas](docs/images/real-pt.jpg)
 
 ### Como é desenhado
 
@@ -99,7 +101,12 @@ asfalto e tinta gasta nas passadeiras.
 A luz vem de um modelo físico da atmosfera sobre Vila Verde, com o sol na posição certa para a data e a hora escolhidas.
 As nuvens têm volume e fazem sombra na vila. As paredes e as ruas devolvem luz umas às outras. Os vidros, os azulejos, a
 pedra polida, a pintura dos carros e a água refletem o céu e as casas que têm mesmo à frente, e as sombras ficam mais
-suaves com a distância. Ao anoitecer acendem-se os candeeiros, as janelas e os faróis.
+suaves com a distância.
+
+Nas árvores, cada folha está virada para o seu lado: umas apanham o sol, outras deixam-no passar, e a luz vai-se perdendo
+para dentro da copa. A relva tem trevo e manchas secas. Ao anoitecer, cada candeeiro ilumina a partir do sítio onde está e
+as casas fazem sombra a essa luz, os faróis dos carros clareiam a rua à frente deles, e atrás das janelas acesas vê-se um
+quarto com paredes, móveis e um candeeiro no teto.
 
 Os carros são onze modelos sem marca, do citadino ao autocarro, calculados a partir de poucas curvas. Os vidros deixam ver
 o interior e quem vai ao volante, e as rodas giram. As pessoas são dezasseis figuras de oito idades e feitios. As cores e
@@ -108,7 +115,8 @@ passeios e pelas passadeiras, esperam pelos carros, desviam-se umas das outras e
 deixar passar.
 
 Há três níveis de qualidade: 0 para máquinas modestas, 1 para o uso normal e 2 para placas gráficas rápidas. O programa
-escolhe o nível pela placa gráfica e baixa a resolução quando ela não acompanha. Para o escolher, inicie-o com `--quality 0`,
+escolhe o nível pela placa gráfica, baixa a resolução quando ela não acompanha e volta a subi-la quando pode. A tecla `G`
+mostra quantas imagens faz por segundo e quanto tempo leva cada parte do trabalho. Para escolher o nível, inicie-o com `--quality 0`,
 `1` ou `2`.
 
 ### Compilar e executar
@@ -158,7 +166,7 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 | `V` | Mostrar o que é real |
 | `M`, `U` | Minimapa; esconder todos os painéis |
 | `P` | Guardar uma imagem |
-| `G` | Velocidade do desenho, em imagens por segundo |
+| `G` | Velocidade do desenho e tempo de cada parte do trabalho |
 | Clique numa marca verde | Ler a história do sítio |
 | `I`, `Enter` | Lista das histórias; ir para a seguinte |
 | `H` | Mostrar estes controlos |
@@ -195,7 +203,8 @@ Isto diz respeito às posições no mapa. A fidelidade do mapa ao terreno depend
 ```
 
 `--cam` recebe os metros para leste e para norte da biblioteca, a altura acima do chão em metros, a direção da bússola, a
-inclinação e o campo de visão. `--story 5` mostra a quinta história com o seu cartão. `--samples` define quantos fotogramas se juntam numa imagem, 24 se não indicar nada.
+inclinação e o campo de visão. `--story 5` mostra a quinta história com o seu cartão. `--samples` define quantos fotogramas se juntam numa imagem, 24 se não indicar nada. `--live 2` deixa a vila mexer-se durante dois
+segundos antes de tirar a imagem.
 `--help` mostra as restantes opções. Num computador sem ecrã, ponha `xvfb-run` antes do comando.
 
 ### No navegador
@@ -283,7 +292,8 @@ ponto de interesse.
 
 The centre of Vila Verde as a 3D model at real size: one unit in the program is one metre in the town. The model ends at the
 line of the "central zone" that the town council set in 2022 in its programme for the renewal of the town, 56 hectares.
-Outside that line there is only the relief, with a contour line for every 5 metres of height, and nothing is made up.
+Outside that line there is only the lie of the land, in the colours of the official land-use map of 2025: fields, woods and
+built-up land, without houses or streets.
 
 Versions up to 1.2.0 reached 2 km from the library. The data of that area is still in this repository, so that the model can
 grow again later: [how to do it](docs/DATA.md#the-edge-of-the-model).
@@ -301,8 +311,8 @@ of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 21 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 32 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 22 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
@@ -342,7 +352,7 @@ Only what a source says is told, and where the sources fall short, the text says
 Press `V` in the program to see it in colour: buildings whose front was seen from the street are blue, the ones seen only from
 the air are orange, and the points that surveyors measured are green, each with its height.
 
-![Fronts seen from the street in blue, buildings seen only from the air in orange, measured heights in green](docs/images/mapped-estimated.jpg)
+![Fronts seen from the street in blue, buildings seen only from the air in orange, measured heights in green](docs/images/real-en.jpg)
 
 ### How it is drawn
 
@@ -354,7 +364,12 @@ damp at the foot, tiles grow lichen, setts have oil and moss, asphalt has patche
 Light comes from a physical model of the air over Vila Verde, with the sun where it stands on the chosen date and time.
 Clouds are volumes that cast shadows on the town. Walls and streets throw light back onto each other. Windows, glazed
 tiles, polished stone, car paint and water mirror the sky and the very houses that stand opposite, and shadows get softer
-with distance. Lamps, windows and headlights come on at dusk.
+with distance.
+
+In the trees every leaf faces its own way: some catch the sun, others let it through, and the light fades towards the inside
+of the crown. Lawns have clover and dry patches. At dusk every street lamp shines from where it stands and houses block its
+light, the headlights of cars brighten the road ahead, and behind a lit window one sees a room with walls, furniture and a
+lamp under the ceiling.
 
 The cars are eleven models without a make, from a city car to a coach, worked out from a few curves each. One can see the
 inside and the driver through their windows, and the wheels turn. The people are sixteen figures of eight ages and builds.
@@ -363,8 +378,9 @@ They choose where to go, follow pavements and crossings, wait for cars, step aro
 Cars stop to let them cross.
 
 There are three levels of quality: 0 for modest hardware, 1 as the usual and 2 for fast graphics cards. The program picks
-the level by the graphics card and lowers the resolution when the card cannot keep up. To choose it, start the program with
-`--quality 0`, `1` or `2`.
+the level by the graphics card, lowers the resolution when the card cannot keep up and raises it again when it can. The `G`
+key shows how many pictures it makes per second and how long each part of the work takes. To choose the level, start the
+program with `--quality 0`, `1` or `2`.
 
 ### Build and run
 
@@ -413,7 +429,7 @@ Windows PC yet. It has not been tried on macOS.
 | `V` | Show what is real |
 | `M`, `U` | Minimap; hide all panels |
 | `P` | Save a picture |
-| `G` | Drawing speed, in pictures per second |
+| `G` | Drawing speed, and the time that each part of the work takes |
 | Click a green marker | Read the story of the place |
 | `I`, `Enter` | List of the stories; go to the next one |
 | `H` | Show these controls |
@@ -450,7 +466,8 @@ This is about positions on the map. How closely the map follows the ground is up
 ```
 
 `--cam` takes metres east and north of the library, metres above the ground, compass direction, tilt and field of view.
-`--story 5` shows the fifth story with its card. `--samples` sets how many frames are blended into a picture, 24 if you leave it out. `--help` lists the rest. On a machine
+`--story 5` shows the fifth story with its card. `--samples` sets how many frames are blended into a picture, 24 if you leave it out. `--live 2` lets the town move for two
+seconds before the picture is taken. `--help` lists the rest. On a machine
 without a screen, put `xvfb-run` in front.
 
 ### In a web browser

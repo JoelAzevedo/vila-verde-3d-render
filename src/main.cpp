@@ -670,7 +670,7 @@ struct App {
         };
         std::vector<Point> near;
         for (auto& q : world.measured)
-            if (world.in(q.p))
+            if (world.in(q.p) && !world.buildingAt(q.p, 0))  // under a house the ground cannot be seen
                 if (const float d = length(toWorld(q.p, q.h) - cam.eye); d < 420) near.push_back({d, &q});
         std::sort(near.begin(), near.end(), [](const Point& a, const Point& b) { return a.d < b.d; });
         int shown = 0;
@@ -1348,9 +1348,8 @@ EMSCRIPTEN_KEEPALIVE void vv_dolly(float s) { onWheel(nullptr, 0, s); }
 EMSCRIPTEN_KEEPALIVE void vv_tap(float x, float y) {
     if (app.ready) app.click({x, y});
 }
-EMSCRIPTEN_KEEPALIVE void vv_sharp(float share) {
-    app.base = clampv(share, .3f, 1.f);
-}  // on small screens with many dots
+// The most of the resolution that may be drawn, less on small screens with many dots.
+EMSCRIPTEN_KEEPALIVE void vv_sharp(float share) { app.base = clampv(share, .3f, 1.f); }
 EMSCRIPTEN_KEEPALIVE void vv_touch(int on) { app.touch = on; }
 EMSCRIPTEN_KEEPALIVE void vv_language(int portuguese) { app.choose(portuguese); }
 EMSCRIPTEN_KEEPALIVE int vv_state() {
@@ -1418,7 +1417,7 @@ int main(int argc, char** argv) {
             app.env.hours = h + m / 60.f;
         } else if (a == "--date") std::sscanf(next().c_str(), "%d-%d", &app.env.month, &app.env.day);
         else if (a == "--source") app.env.source = true;
-        else if (a == "--no-ui") noUi = true;
+        else if (a == "--no-ui") noUi = true, app.env.streetNames = false;
         else if (a == "--fullscreen") full = true;
         else if (a == "--quality") app.r.q = Quality::of(std::atoi(next().c_str())), picked = true;
         else if (a == "--lang") spoken = readLang(next(), lang);

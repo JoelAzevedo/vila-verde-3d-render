@@ -7,7 +7,9 @@ urban renewal area of Vila Verde (*Programa estratégico de reabilitação urban
 2022, pages 27 and 28, map drawn at 1:5,000), read by eye. `model` is where the model ends, 57.53 hectares: the same line,
 widened so that the streets that run along it keep both their sides and the houses that stand on it stay whole.
 
-The program builds what lies inside `model` and shows the bare relief outside. Everything it knows about the 2 km around the
+The program builds what lies inside `model`. Outside it shows the lie of the land in the colours of the land-use map (see
+[Land use](#land-use)), without houses, streets or trees; the texture on the woods only looks like tree tops. With the `V` key
+the land outside turns into plain relief with a contour line for every 5 metres of height. Everything it knows about the 2 km around the
 library stays in `data/`, so the model can grow again:
 
 - **Up to 1 km from the library:** draw the outline `model` wider, for example in [QGIS](https://qgis.org) or
@@ -71,6 +73,7 @@ used there.
 Território, the Portuguese mapping office, read from its public web service in December 2026 and simplified to about 2 m.
 Licence: CC BY 4.0. It says where woods are and of which trees, and where fields, vineyards, orchards, scrub and built-up
 land lie. The program divides large areas into single fields; their crops and borders are invented unless they were traced.
+Outside the model the areas are only painted onto the relief, one colour for each kind of use.
 
 ## Traced by eye on the aerial photo of 2025
 
@@ -204,7 +207,8 @@ Everything in `data/textures` was made with `tools/make_textures.py` from photo 
 - [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT licence: bark and twigs.
 
 Portuguese pavings, rubble walls and most leaves are arranged by the script out of pieces of these scans. Setts and paving
-cubes are laid stone by stone, each with its own size, shade and tilt.
+cubes are laid stone by stone, each with its own size, shade and tilt. For every picture of a twig the script makes a second
+one that says which way each leaf faces and how much light it lets through; the tilt of the leaves is made up.
 
 ## People
 

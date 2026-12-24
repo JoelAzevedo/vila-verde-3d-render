@@ -1137,8 +1137,10 @@ inline const char* const OBJ_FS = R"GLSL(
     }
     else if (vM == 44) {  // leaves
         float leaf = floor(a8 + .5);
-        vec4 t = textureGrad(uLeaf, vec3(vUV, leaf), d1, d2);
-        float size = float(textureSize(uLeaf, 0).x), mip = max(0., .5 * log2(max(dot(d1, d1), dot(d2, d2)) * size * size));
+        // read finer than the dots of the picture: the blending of frames sorts it out, and leaves stay apart from afar
+        vec4 t = textureGrad(uLeaf, vec3(vUV, leaf), d1 * .5, d2 * .5);
+        float size = float(textureSize(uLeaf, 0).x),
+              mip = max(0., .5 * log2(max(dot(d1, d1), dot(d2, d2)) * size * size * .25));
         alpha = t.a * (1. + mip * .13);
         alpha = sat((alpha - .42) / max(fwidth(alpha), 1e-3) + .5);
         if (alpha < .1) discard;
@@ -1157,7 +1159,7 @@ inline const char* const OBJ_FS = R"GLSL(
         alb = t.rgb * mix(vec3(1.16, 1.03, .8), vec3(.88, .98, .95), vC.g) * (.72 + .28 * vC.r);
         trans = 1.15;
         // the leaves of a twig do not lie flat: each one faces its own way, and we see one side or the other of it
-        vec3 w = textureGrad(uLeafN, vec3(vUV, leaf), d1, d2).xyz, px = dFdx(P), py = dFdy(P),
+        vec3 w = textureGrad(uLeafN, vec3(vUV, leaf), d1 * .5, d2 * .5).xyz, px = dFdx(P), py = dFdy(P),
              T = (px * d2.y - py * d1.y), B = (py * d1.x - px * d2.x);
         float turn = d1.x * d2.y - d2.x * d1.y < 0. ? -1. : 1.;
         T *= turn / max(length(T), 1e-9);
@@ -1165,13 +1167,13 @@ inline const char* const OBJ_FS = R"GLSL(
         vec3 G = normalize(cross(T, B) + N * 1e-4);
         vec2 l = w.xy * 2. - 1.;
         if (dot(G, V) < 0.) G = -G, l = -l;
-        vec3 own = T * l.x + B * l.y + G * sqrt(max(1. - dot(l, l), .04));
-        N = normalize(mix(N, normalize(own), .72 * ss(170., 40., eye)));
+        vec3 own = (T * l.x + B * l.y) * 2.1 + G * sqrt(max(1. - dot(l, l), .04));
+        N = normalize(mix(N, normalize(own), .8 * ss(260., 60., eye)));
         gThrough = w.z;
         gloss = .36;
         f0 = .03;
 #ifdef INST
-        alb *= mix(vec3(1.16, 1.02, .78), vec3(.86, .98, .92), vI.x) * (.86 + .28 * fract(vI.x * 13.7));
+        alb *= mix(vec3(1.1, 1.01, .82), vec3(.88, .98, .92), vI.x) * (.86 + .28 * fract(vI.x * 13.7));
 #endif
         ao = .36 + .74 * vC.r;
     }
