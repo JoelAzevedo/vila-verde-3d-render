@@ -297,7 +297,7 @@ struct App {
             if (k == GLFW_KEY_ENTER || k == GLFW_KEY_KP_ENTER || k == GLFW_KEY_SPACE) choose(start.marked);
             else if (k == GLFW_KEY_E || k == GLFW_KEY_P) choose(k == GLFW_KEY_P);
             else if (k == GLFW_KEY_TAB) start.marked ^= 1;
-            else if (k == GLFW_KEY_LEFT || k == GLFW_KEY_RIGHT) start.marked = k == GLFW_KEY_RIGHT;
+            else if (k == GLFW_KEY_LEFT || k == GLFW_KEY_RIGHT) start.marked = k == GLFW_KEY_LEFT;
             return;
         }
 #endif
@@ -865,6 +865,7 @@ struct App {
     void choose(int language) {
         lang = language ? Lang::Portuguese : Lang::English;
         start.choosing = false;
+        start.chosen(glfwGetTime());
     }
     void took(const char* what, double began) {
         const std::lock_guard<std::mutex> hold(spentLock);
@@ -956,6 +957,7 @@ struct App {
         if (bytes) logf("%.1f MB of close-up detail made ready\n", double(bytes) / 1e6);
         took(lighting(), began);
         stories.load();
+        start.close();
         ready = true;
         readyAt = glfwGetTime();
         cam = placeCam(1);
@@ -1003,7 +1005,7 @@ struct App {
         glClearColor(.075f, .1f, .105f, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         const float W = float(fbW), H = float(fbH);
-        if (start.choosing) start.choice(r.ui, W, H, ui);
+        if (start.choosing) start.choice(r.ui, W, H, ui, glfwGetTime());
         else if (failed()) {
             const std::string& e = badMap ? mapError : cardError;
             r.ui.text((W - r.text.width(e, 15 * ui)) / 2, H / 2, 15 * ui, e, Color(255, 180, 170));

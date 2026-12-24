@@ -11,7 +11,7 @@ target_link_options(vila_verde PRIVATE -O3 -fno-exceptions
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s INITIAL_MEMORY=402653184" "SHELL:-s ${STACK_OPTION}=5242880"
   --no-entry "SHELL:-s ENVIRONMENT=web" "SHELL:-s ASSERTIONS=0"
   "SHELL:--embed-file ${DATA}/vila_verde.osm@/data/vila_verde.osm" "SHELL:--embed-file ${DATA}/terrain_srtm1.asc@/data/terrain_srtm1.asc" "SHELL:--embed-file ${DATA}/fonts@/data/fonts" "SHELL:--embed-file ${DATA}/textures@/data/textures")
-foreach(NAME buildings.geojson landuse.geojson traced.geojson centre.geojson heights.csv stories.json people.bin)
+foreach(NAME buildings.geojson landuse.geojson traced.geojson centre.geojson heights.csv stories.json people.bin figures.bin)
   if(EXISTS ${DATA}/${NAME})
     target_link_options(vila_verde PRIVATE "SHELL:--embed-file ${DATA}/${NAME}@/data/${NAME}")
   endif()
@@ -21,5 +21,5 @@ set(WEB ${CMAKE_SOURCE_DIR}/web)
 set(FONTS ${DATA}/fonts/Inter-Medium-latin.ttf ${DATA}/fonts/Inter-SemiBold-latin.ttf)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/index.html
   COMMAND ${CMAKE_COMMAND} -DWEB=${WEB} -DDATA=${DATA} -DOUT=${CMAKE_BINARY_DIR} -P ${WEB}/page.cmake
-  DEPENDS vila_verde ${WEB}/index.html ${WEB}/page.cmake ${DATA}/history.json ${FONTS})
+  DEPENDS vila_verde ${WEB}/index.html ${WEB}/page.cmake ${DATA}/history.json ${DATA}/embroidery.json ${DATA}/arms.png ${FONTS})
 add_custom_target(page ALL DEPENDS ${CMAKE_BINARY_DIR}/index.html)

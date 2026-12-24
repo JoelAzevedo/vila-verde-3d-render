@@ -238,6 +238,22 @@ measured on the foot that stands on the ground, so that feet do not slide.
 What they do is not based on any count: where they go, how many there are at each hour and who sits outside which café is made
 up by the program.
 
+## Statues and reliefs
+
+`data/figures.bin` was made with `tools/make_figures.py`. Each figure is a body from MakeHuman (CC0), bent into its pose, with robes,
+hair and the things it holds modelled round it as distance fields; the whole is then turned into one skin and thinned out. How open
+to the sky each point lies is stored with it, and the shader uses that for the patina of the bronze and the dirt in the folds.
+
+## The opening screens
+
+The coat of arms, `data/arms.png`, is drawn by `tools/make_arms.py` from the description that the town council gives under
+[Heráldica](https://www.cm-vilaverde.pt/visitar/cultura/heraldica/): on silver, a red millstone between two green poplars with black
+trunks, uprooted; round each of them a black vine that ends in a purple bunch of grapes; in the base a wavy blue band; a silver
+mural crown of four towers; a white scroll with VILA VERDE in black. No existing drawing was copied.
+
+`data/embroidery.json` holds the cross-stitch patterns, one letter for each stitch, with the colours of the threads at the top. Doves,
+hearts, letters and flowers are old motifs of the lovers' handkerchiefs of Vila Verde; these patterns were drawn for this model.
+
 ## Centre and scale
 
 The centre is the middle of the library's outline (OpenStreetMap way 347382497), at 41.64925280 N, 8.43605065 W. East,
@@ -251,8 +267,10 @@ metres on the towers.
 
 | Landmark | Follows the pictures | Guessed |
 |---|---|---|
-| Municipal library, in the former town hall | North front with its granite centre, three arches, long iron balcony and the arms in a round gable; eight windows a floor on the long sides; tile picture, lantern, dormer | Exact shape of the arms, sides seen only from afar |
-| Court | Two floors, iron balconies, granite portal, relief, north block with obelisks and arms, gallery beside it, dark roofs | South and west sides, content of the relief |
+| Municipal library, in the former town hall | North front measured on two pictures of June 2026 and one of April 2015 that agree to about 10 cm: granite centre with three arches and arched leaves, long iron balcony, door with its fan, steps and ramp, parapet with the arms in a round gable; eight windows a floor on the long sides; tile picture, lantern, dormer | Exact shape of the arms, sides seen only from afar |
+| Court | Sizes from ten street pictures of 2010, 2015, 2024 and 2026 and the aerial photo: seven bays with balconies above barred windows, entrance with the great window, pilasters with obelisks, north block with its window and arms, open gallery with tiles and dark beams, west wing, steps and ramp | The rear, seen only in part; the relief, which has its real place, size and theme but figures of our own |
+| Café and tourist office | Thin roof, glass walls, timber block, louvres, letters, parasols and steps, placed with two pictures of May 2024 and the aerial photo | The glass rooms on the side of the park |
+| Statue of Professor Machado Vilela | Place, height, dress, pedestal and inscription, from pictures of 2024 and 2026 | The figure itself, which is our own |
 | Town hall | Pale stone with three bands of green glass, 10.7 m high; white north wing with ribbon windows, glass stairs and dark metal block; entrance with 11 steps, canopy and the name on the wall | West side, roof equipment |
 | Granite manor on the avenue | Rubble granite, square tower with pinnacles, niche, porch and outside stair, long wing, green doors, small panes | Outline, placed by eye; the rear |
 | Chapel of Santo António | White front between granite corners with pinnacles and a cross, broken pediment with its volutes, four-lobed openings, nave and lower chancel in rubble granite; the raised yard with its walls, stone balls and fan of six steps. Every corner of the outline was seen in street pictures under the right angle to a few centimetres | The side towards the houses |
@@ -270,8 +288,9 @@ metres on the towers.
 
 The descriptions come from the municipality's website, cm-vilaverde.pt, and from visitors on Google Maps.
 
-Works of living artists are simple stand-ins on purpose, not copies: the handkerchief memorial by Maciel Cardeira on Praça do
-Município, the paintings on the heart in the playground and the picture in the shrine. The war memorial of 1931 follows the
+Works of living or recent artists are stand-ins on purpose, not copies: the handkerchief memorial by Maciel Cardeira on Praça do
+Município, the relief on the courthouse, the statue of Professor Machado Vilela, the paintings on the heart in the playground and
+the picture in the shrine. The war memorial of 1931 follows the
 original; its architect, Ernesto Korrodi, died in 1944.
 
 ## Stories of the places

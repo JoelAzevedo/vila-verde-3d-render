@@ -1110,6 +1110,23 @@ inline const char* const OBJ_FS = R"GLSL(
         gMetal = .55;
         alb *= .8 + .3 * textureLod(uNoise, P.xz * .9 + P.y * .6, 0.).g;
     }
+    else if (vM == 58) {  // bronze in the open air: brown where it stands out, green where the rain stays
+        vec3 q = P * .8;
+        float open = vC.a, n1 = textureLod(uNoise, q.xz + q.y * vec2(.31, .47), 0.).r,
+              n2 = textureLod(uNoise, vec2((P.x + P.z) * 1.3, P.y * .4), 0.).g;
+        float green = sat(.1 + ss(.34, .8, n1 * .6 + n2 * .4 + N.y * .15) * (1.05 - .45 * open) + ss(.55, .15, open) * .4);
+        alb = mix(col * mix(.5, 1.25, ss(.4, 1., open)), vec3(.12, .18, .145) * (.85 + .3 * n1), green * .72);
+        gMetal = .55 * (1. - green);
+        gloss = mix(.47, .2, green);
+        ao = mix(.35, 1., open);
+    }
+    else if (vM == 59) {  // carved stone: grain, dirt in the hollows, dark runs from the rain
+        float open = vC.a, n1 = textureLod(uNoise, vUV * 3.1, 0.).r, n2 = textureLod(uNoise, vUV * vec2(1.9, .16), 0.).g;
+        alb = col * (.88 + .24 * n1) * mix(vec3(.42, .41, .385), vec3(1.03), ss(.12, .92, open)) *
+              mix(1., .8, ss(.55, .8, n2) * (.35 + .65 * sat(1. - N.y)));
+        gloss = .14;
+        ao = mix(.3, 1., open);
+    }
     else if (vM == 56) {
         gloss = .16;
         alb *= .85 + .5 * textureLod(uNoise, P.xz * .7 + P.y * .4, 0.).r;
@@ -1145,17 +1162,18 @@ inline const char* const OBJ_FS = R"GLSL(
         alpha = sat((alpha - .42) / max(fwidth(alpha), 1e-3) + .5);
         if (alpha < .1) discard;
         int tone = int(vC.b * 255. / 16. + .5);
-        if (tone < 10)  // clipped hedges in other colours, flowers
-            t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(.3, .6, .1))), .8) * (tone == 0   ? vec3(1.9, .42, .36)
-                                                                          : tone == 1 ? vec3(1.75, 1.55, .32)
-                                                                          : tone == 2 ? vec3(2.1, .95, .38)
-                                                                          : tone == 3 ? vec3(1.2, 1.3, 1.05)
-                                                                          : tone == 4 ? vec3(4.2, 3.4, .35)
-                                                                          : tone == 5 ? vec3(5.2, .75, .18)
-                                                                          : tone == 6 ? vec3(.7, .95, .42)
-                                                                          : tone == 7 ? vec3(5.6, .22, .2)
-                                                                          : tone == 8 ? vec3(2.3, .38, .34)
-                                                                                      : vec3(.86, .3, .36));
+        if (tone < 11)  // clipped hedges in other colours, flowers
+            t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(.3, .6, .1))), .8) * (tone == 0    ? vec3(1.9, .42, .36)
+                                                                          : tone == 1  ? vec3(1.75, 1.55, .32)
+                                                                          : tone == 2  ? vec3(2.1, .95, .38)
+                                                                          : tone == 3  ? vec3(1.2, 1.3, 1.05)
+                                                                          : tone == 4  ? vec3(4.2, 3.4, .35)
+                                                                          : tone == 5  ? vec3(5.2, .75, .18)
+                                                                          : tone == 6  ? vec3(.7, .95, .42)
+                                                                          : tone == 7  ? vec3(5.6, .22, .2)
+                                                                          : tone == 8  ? vec3(2.3, .38, .34)
+                                                                          : tone == 10 ? vec3(1.62, 1.3, .8)
+                                                                                       : vec3(.86, .3, .36));
         alb = t.rgb * mix(vec3(1.16, 1.03, .8), vec3(.88, .98, .95), vC.g) * (.72 + .28 * vC.r);
         trans = 1.15;
         // the leaves of a twig do not lie flat: each one faces its own way, and we see one side or the other of it
@@ -1983,7 +2001,31 @@ inline const char* const UI_FS = R"GLSL(
     in vec4 vC;
     flat in vec4 vK;
     uniform sampler2D uFont, uMini;
-    layout(location = 0) out vec4 oC;  // vK.x: 0 box, 1 text, 2 minimap, 3 ring
+    layout(location = 0) out vec4 oC;  // vK.x: 0 box, 1 text, 2 minimap, 3 ring, 4 picture, 5 stitch, 6 cloth, 7 shadow
+    float thread(vec2 p, vec2 a, vec2 b) {
+        vec2 d = b - a;
+        return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.));
+    }
+    // A cross-stitch, p in stitches: one thread over the other, round, with its shadow on the cloth.
+    // web/index.html draws them the same way.
+    vec4 crossStitch(vec2 p, vec3 c, float dots, float r) {
+        float d1 = thread(p, vec2(.13, .87), vec2(.87, .13)), d2 = thread(p, vec2(.13), vec2(.87)),
+              a1 = clamp(.5 - (d1 - r) * dots, 0., 1.), a2 = clamp(.5 - (d2 - r) * dots, 0., 1.),
+              s1 = .56 + .36 * sqrt(max(1. - d1 * d1 / (r * r), 0.)),
+              s2 = .7 + .48 * sqrt(max(1. - d2 * d2 / (r * r), 0.));
+        p -= vec2(.05, .1);
+        float d = min(thread(p, vec2(.13, .87), vec2(.87, .13)), thread(p, vec2(.13), vec2(.87))),
+              s = .34 * clamp(1. - (d - r * .6) / .2, 0., 1.), a = 1. - (1. - a1) * (1. - a2), all = a + s * (1. - a);
+        return vec4(mix(vec3(.235, .17, .11), min(c * mix(s1, s2, a2), 1.), a / max(all, 1e-3)), all);
+    }
+    vec3 cloth(vec2 p, vec3 c, float t) {  // threads of t dots, over and under
+        vec2 k = floor(p / t), f = p / t - k - .5;
+        bool over = mod(k.x + k.y, 2.) < .5;
+        float q = over ? f.x : f.y, s = 1. - .62 * q * q;
+        s += (fract(sin(mod(over ? k.x : k.y + 31., 64.) * 12.9898) * 43758.5453) - .5) * .05;
+        if (abs(f.x) > .36 && abs(f.y) > .36) s *= .8;
+        return c * mix(.94, s, ss(1., 2., t));
+    }
     void main() {
         if (vK.x < .5) {
             vec2 h = vK.yz * .5;
@@ -2011,10 +2053,23 @@ inline const char* const UI_FS = R"GLSL(
             float r = length(q);
             m.rgb = mix(vec3(.13, .16, .17), m.rgb, m.a);
             oC = vec4(m.rgb, vC.a * clamp(vK.w - r + .5, 0., 1.));
-        } else {
+        } else if (vK.x < 3.5) {
             vec2 q = vT;
             float r = length(q);
             oC = vec4(vC.rgb, vC.a * clamp(vK.y - r + .5, 0., 1.) * clamp(r - vK.z + .5, 0., 1.));
+        } else if (vK.x < 4.5) {
+            vec4 c = texture(uMini, vT);
+            oC = vec4(c.rgb / max(c.a, 1e-3), c.a * vC.a);
+        } else if (vK.x < 5.5) {
+            oC = crossStitch(vT, vC.rgb, vK.y, vK.z);
+            oC.a *= vC.a;
+        } else if (vK.x < 6.5) {
+            vec3 c = cloth(vT, vC.rgb, vK.y * .5);
+            if (vK.z > 0.) c *= 1.09 - .3 * length((vT / vK.zw - vec2(.42, .36)) * vec2(1.05, .95));  // a lamp above it
+            oC = vec4(c, vC.a);
+        } else {
+            vec2 q = 1. - vec2(ss(-vK.w, vK.w, abs(vT.x) - vK.y), ss(-vK.w, vK.w, abs(vT.y) - vK.z));
+            oC = vec4(vC.rgb, vC.a * q.x * q.y);
         }
     })GLSL";
 }  // namespace glsl

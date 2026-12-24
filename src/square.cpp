@@ -92,14 +92,16 @@ void World::pavePlaza(const Paths& ground) {
     static const std::map<std::string, Look> LOOK = {
         {"dark", {M_SETT, Color(118, 122, 122), .012f}},      {"ochre", {M_SETT, Color(196, 172, 128), .014f}},
         {"white", {M_CONCRETE, Color(252, 251, 247), .012f}}, {"slot", {M_PLAIN, Color(62, 64, 66), .008f}},
-        {"soil", {M_SOIL, Color(176, 146, 118), .02f}},       {"buff", {M_GRAVEL, Color(238, 204, 180), .03f}}};
+        {"soil", {M_SOIL, Color(176, 146, 118), .02f}},       {"buff", {M_GRAVEL, Color(238, 204, 180), .03f}},
+        {"cubes", {M_CUBES, Color(184, 180, 175), .006f}}};
+    const Paths all = unite(ground, intersect(intersect(pWalk, {toPath(plaza)}), circle));  // with its outer pavements
     for (auto& d : drawn) {
         if (d.kind != "inlay") continue;
         auto l = LOOK.find(d.f->get("look"));
         if (l == LOOK.end()) continue;
         const Paths p =
             d.f->shape == GeoFeature::Area ? Paths{toPath(d.r)} : ribbon({d.r}, d.f->num("width", .5f) / 2, false);
-        layDeck(t, intersect(p, ground), cOver, l->second.m, l->second.c, LIFT + l->second.lift);
+        layDeck(t, intersect(p, all), cOver, l->second.m, l->second.c, LIFT + l->second.lift);
     }
     // the parterre lies on pale gravel
     layDeck(t, {toPath(rectRing({-16.8f, -47.6f}, EAST, 5.2f, 5.6f))}, cOver, M_GRAVEL, Color(240, 206, 184),
@@ -115,14 +117,14 @@ struct Plant {
 };
 static const Plant& plantOf(const std::string& n) {
     static const std::map<std::string, Plant> P = {
-        {"green", {Color(128, 160, 98), 15, .05f}},   {"gold", {Color(214, 206, 92), 1, .06f}},
-        {"red", {Color(150, 74, 66), 0, .06f}},       {"orange", {Color(188, 128, 78), 2, .08f}},
-        {"sage", {Color(150, 164, 134), 3, .12f}},    {"yellow", {Color(150, 164, 90), 15, .1f, 4}},
-        {"poppy", {Color(106, 132, 76), 15, .12f, 5}}};
+        {"green", {Color(128, 160, 98), 15, .05f}},    {"gold", {Color(214, 206, 92), 1, .06f}},
+        {"brown", {Color(150, 132, 98), 10, .05f}},    {"red", {Color(150, 74, 66), 0, .06f}},
+        {"orange", {Color(188, 128, 78), 2, .08f}},    {"sage", {Color(150, 164, 134), 3, .12f}},
+        {"yellow", {Color(150, 164, 90), 15, .1f, 4}}, {"poppy", {Color(106, 132, 76), 15, .12f, 5}}};
     auto i = P.find(n);
     return i == P.end() ? P.at("green") : i->second;
 }
-static void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint, float open = 1) {
+void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint, float open) {
     const vec3 a = normalize(out * .8f + onUnit(g) * .75f), x = normalize(cross(a, onUnit(g))) * (size * .5f);
     const vec3 n = normalize(out + vec3(0, .5f, 0));
     const Color c(int(g.range(170, 255) * open), int(g.range(90, 165)), tint * 16, LF_SHRUB);
@@ -553,7 +555,7 @@ void meshSquares(const World& w, Mesh& m) {
 
     // ---- the wall that holds the square above the streets in the west, with a rail, and the steps beside the court
     // house
-    const Color rail(168, 172, 174);
+    const Color rail(226, 228, 226);
     for (size_t i = 0; i + 1 < WEST.size(); i++) {
         const Wall q(WEST[i], WEST[i + 1]);
         if (i == 6 || i == 7) continue;  // the ramp stands there
@@ -561,7 +563,7 @@ void meshSquares(const World& w, Mesh& m) {
         for (int k = 0; k < n; k++) {
             const float a = q.L * float(k) / float(n), b = q.L * float(k + 1) / float(n), za = Z(q.at(a)),
                         zb = Z(q.at(b)), lo = std::min(w.ter.at(q.at(a, .5f)), w.ter.at(q.at(b, .5f))) - .5f;
-            const Color c = Color(192, 191, 186).scale(g.range(.9f, 1.08f));
+            const Color c = Color(214, 211, 202).scale(g.range(.9f, 1.06f));
             m.quad(q.P(a, lo), q.P(b, lo), q.P(b, zb), q.P(a, za), q.N(), M_GRANITE, c, {a, lo}, {b, za});
             const float mid = za - (k % 3 ? .52f : .38f);
             q.rect(m, a, a + .014f, lo, za, .004f, M_PLAIN, Color(84, 83, 80));
@@ -572,16 +574,38 @@ void meshSquares(const World& w, Mesh& m) {
                    q.N(), M_GRANITE, cap, {a, 0}, {b, .09f});
             const bool stairs = i == 1 && a > .9f && b < 5;
             if (i > 5 || stairs) continue;
-            m.tube(q.P(a, za, -.15f), q.P(a, za + .95f, -.15f), .018f, .018f, 6, M_PLAIN, rail);
-            m.tube(q.P(a, za + .95f, -.15f), q.P(b, zb + .95f, -.15f), .02f, .02f, 6, M_PLAIN, rail);
+            m.tube(q.P(a, za, -.15f), q.P(a, za + .95f, -.15f), .021f, .021f, 6, M_STEEL, rail);
+            m.tube(q.P(a, za + .95f, -.15f), q.P(b, zb + .95f, -.15f), .024f, .024f, 6, M_STEEL, rail);
+            if (i < 3) {
+                m.tube(q.P(a, za + .5f, -.15f), q.P(b, zb + .5f, -.15f), .014f, .014f, 5, M_STEEL, rail);
+                continue;
+            }
+            m.tube(q.P(a, za + .1f, -.15f), q.P(b, zb + .1f, -.15f), .016f, .016f, 5, M_STEEL, rail);  // upright bars
+            for (int j = 1; j < 13; j++) {
+                const float u = lerp(a, b, float(j) / 13), zu = lerp(za, zb, float(j) / 13);
+                m.tube(q.P(u, zu + .1f, -.15f), q.P(u, zu + .95f, -.15f), .0095f, .0095f, 4, M_STEEL, rail);
+            }
         }
     }
     {
         const Wall q(WEST[1], WEST[2]);
         const vec2 c = q.at(2.9f);
-        steps(m, c, q.d, q.n, 1.6f, Z(c), w.ter.at(q.at(2.9f, 2.2f)) + .02f, .33f);
-        for (float u : {1.25f, 4.55f})
-            m.tube(q.P(u, Z(c) + .9f), q.P(u, w.ter.at(q.at(u, 2)) + .9f, 2), .02f, .02f, 6, M_PLAIN, rail);
+        const float top = Z(c), foot = w.ter.at(q.at(2.9f, 2.2f)) + .02f;
+        const int n = std::max(1, int(std::ceil((top - foot) / .17f)));
+        for (int k = 0; k < n; k++) {
+            const float out = .36f * float(n - k);
+            m.box(c + q.n * (out / 2), q.d, 1.6f, out / 2, foot - .3f, foot + (top - foot) * float(k + 1) / float(n),
+                  M_CONCRETE, Color(206, 203, 194).scale(k & 1 ? .95f : 1.f));
+        }
+        const float run = .36f * float(n);
+        for (float u : {1.36f, 4.44f}) {
+            for (float h : {.92f, .5f})
+                m.tube(q.P(u, top + h, -.1f), q.P(u, foot + h, run), .022f, .022f, 7, M_STEEL, rail, true);
+            for (float t : {-.1f, run * .5f, run}) {
+                const float z = t < 0 ? top : lerp(top, foot, t / run);
+                m.tube(q.P(u, z - .1f, t), q.P(u, z + .92f, t), .022f, .022f, 7, M_STEEL, rail);
+            }
+        }
     }
 }
 

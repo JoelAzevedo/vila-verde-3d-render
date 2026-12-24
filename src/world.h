@@ -220,6 +220,8 @@ enum IT : int {
     I_GINKGO,
     I_AVENUE,  // old plane tree of the avenue
     I_SHRUB,
+    I_LINDEN,   // limes that were kept low and grew wide
+    I_SAPLING,  // a young plane with a bare stem
     I_TREES,
     I_VINE = I_TREES,
     I_LAMP,
@@ -473,6 +475,7 @@ private:
     void raisePlaza();                    // square.cpp
     void raiseTerrace();                  // parish.cpp
     void raiseYard();                     // chapel.cpp
+    void raiseCourt();                    // court.cpp
     void pavePlaza(const Paths& ground);  // square.cpp
     Terrain deck() const;
     void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;
@@ -533,7 +536,8 @@ enum {
     LM_HALL,
     LM_RURALCHURCH,
     LM_WAYSIDE,
-    LM_ACADEMY
+    LM_ACADEMY,
+    LM_PAVILION
 };
 
 }  // namespace vv

@@ -13,10 +13,11 @@ static vec2 rot(vec2 p, float a) {
 
 // Width of the paving around a landmark.
 static float apron(const Building& b) {
-    return b.landmark == LM_LIBRARY                               ? 5.5f
-           : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL    ? 1.6f
-           : b.landmark == LM_WAYSIDE || b.landmark == LM_ACADEMY ? .05f
-                                                                  : 4.f;
+    return b.landmark == LM_LIBRARY                            ? 5.5f
+           : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL ? 1.6f
+           : b.landmark == LM_WAYSIDE || b.landmark == LM_ACADEMY || b.landmark == LM_COURT || b.landmark == LM_PAVILION
+               ? .05f
+               : 4.f;
 }
 
 void World::landCover() {
@@ -158,6 +159,7 @@ void World::landCover() {
                 });
             }
     }
+    for (auto& q : toPolys(inflate({toPath(courtTerrace())}, .8f))) paint(q.outer, G_PAVED);  // no green at its edge
     ownGround.assign(size_t(N) * N, 0);
     for (size_t q = 0; q < ownGround.size(); q++) ownGround[q] = pid[q] >= 40000;
     // contact shading around buildings
@@ -511,6 +513,8 @@ void World::vegetation() {
             else if (d.f->is("species", "orange")) t = I_ORANGE;
             else if (d.f->is("species", "olive")) t = I_OLIVE;
             else if (d.f->is("species", "lime")) t = I_LIME;
+            else if (d.f->is("species", "linden")) t = I_LINDEN;
+            else if (d.f->is("species", "young plane")) t = I_SAPLING;
             else if (d.f->is("species", "palm")) t = I_PALM;
             else if (d.f->is("species", "cypress")) t = I_CYPRESS;
             else if (d.f->is("species", "shrub")) t = I_SHRUB;
@@ -625,16 +629,10 @@ void World::props() {
                     }
                 }
         }
-    // the square: lamp posts with two discs of light along the avenue; the one north of it: round the plane trees
-    static const vec2 posts[] = {{13.3f, -21.8f}, {6.7f, -43.6f}, {.9f, -62.4f}, {-4.4f, -79.4f},
-                                 {-9.9f, -97.5f}, {-13.2f, 27},   {-8.2f, 44},   {-3.2f, 60},
-                                 {12.5f, 20},     {16, 38},       {20, 57}};
+    // the square: lamp posts with two discs of light along the avenue
+    static const vec2 posts[] = {{13.3f, -21.8f}, {6.7f, -43.6f}, {.9f, -62.4f}, {-4.4f, -79.4f}, {-9.9f, -97.5f}};
     for (vec2 p : posts) lamp(p, normalize(vec2(.29f, .957f)), I_LAMP2);
-    for (int k : {0, 2, 3, 5, 7, 8}) add(I_LITTER, posts[k] + vec2(-.5f, 1.3f), 1, .4f * float(k), 0, 0, 0, .02f);
-    for (int k = 0; k < 6; k++) {
-        vec2 p = vec2(15.5f, 21) + vec2(1.95f, 6.05f) * float(k);
-        if (!(occ.get(p) & (OC_BUILD | OC_ROAD | OC_TREE))) add(I_BENCH, p, 1, 1.28f + PI);
-    }
+    for (int k : {0, 2, 3}) add(I_LITTER, posts[k] + vec2(-.5f, 1.3f), 1, .4f * float(k), 0, 0, 0, .02f);
     // cars: mapped car parks half full, some along residential kerbs
     auto car = [&](vec2 p, float yaw) {
         if (!in(p, 2)) return;
@@ -643,7 +641,7 @@ void World::props() {
         add(IT(I_CARS + c.type), p, 1 + g.range(0, 6.28f), yaw, c.tint, n.x, n.z, .01f);  // the wheels stand anyhow
     };
     for (auto& a : areas)
-        if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {
+        if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0") && !(a.id > 0 && redrawn(a.c))) {
             OBB b = orientedBox(a.p.outer);
             bool strip = b.hv < 4;
             float row = strip ? b.hv * 2 : 16, step = strip && b.hv < 1.6f ? 5.5f : 2.5f;
@@ -697,8 +695,13 @@ void World::props() {
             for (size_t i = 0; i + 1 < d.r.size(); i++) {  // rows of parked cars, side by side or nose to tail
                 const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
                 const bool tail = d.f->is("side", "1");
-                for (float s = 1.3f; s < length(b - a); s += tail ? 5.9f : 2.55f) {
-                    const vec2 p = a + e * s, h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
+                for (float s = 1.3f; s < length(b - a); s += d.f->num("step", tail ? 5.9f : 2.55f)) {
+                    vec2 h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
+                    if (!d.f->get("turn").empty()) {  // they stand at an angle to the row
+                        const float t = d.f->num("turn", 0) * PI / 180;
+                        h = vec2(std::sin(t), std::cos(t)) * (g.chance(.8f) ? 1.f : -1.f);
+                    }
+                    const vec2 p = a + e * s;
                     if (!(occ.get(p) & OC_BUILD) && g.chance(.86f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
                 }
             }
@@ -730,6 +733,7 @@ void World::props() {
     for (auto& [id, n] : osm.nodes) {
         if (!in(n.p, 3)) continue;
         if (n.tags.is("amenity", "recycling")) {
+            if (redrawn(n.p)) continue;
             int k = nearestRoad(n.p, 40);
             vec2 d(1, 0);
             if (k >= 0) {

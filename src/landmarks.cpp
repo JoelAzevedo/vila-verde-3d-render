@@ -385,6 +385,7 @@ void meshLandmark(const World& w, const Building& b, Mesh& m) {
         case LM_CHAPEL: meshChapel(w, b, m); break;
         case LM_WAYSIDE: meshWayside(w, b, m); break;
         case LM_ACADEMY: meshAcademy(w, b, m); break;
+        case LM_PAVILION: meshPavilion(w, b, m); break;
         case LM_OLDCHURCH: {
             ChurchSpec s;
             vec2 A(402.4f, -684.7f), B(400.8f, -678.8f), C(421.4f, -673.2f);

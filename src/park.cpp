@@ -904,11 +904,21 @@ void shrubs(const World& w, const Drawn& d, Mesh& m, bool detail) {  // loose bu
                                                     {"green", 15}, {"dark", 6}, {"mixed", -1}};
     const auto t = TINT.find(d.f->get("plant"));
     const int tint = t == TINT.end() ? 15 : t->second;
+    const std::string& bloom = d.f->get("bloom");
     auto one = [&](vec2 p) {
         const float q = g.range(.8f, 1.2f);
         const int c = tint >= 0 ? tint : int(std::array<int, 4>{0, 15, 1, 15}[size_t(g.f() * 3.99f)]);
-        bush(m, g, toWorld(p, w.floorAt(p) - .05f), r * q, h * g.range(.85f, 1.15f), c,
-             int((detail ? 360.f : 40.f) * r * h / .63f), detail ? .21f : .42f);
+        const float tall = h * g.range(.85f, 1.15f);
+        const vec3 foot = toWorld(p, w.floorAt(p) - .05f);
+        bush(m, g, foot, r * q, tall, c, int((detail ? 360.f : 40.f) * r * h / .63f), detail ? .21f : .42f);
+        if (bloom.empty()) return;
+        for (int k = 0; k < 13; k++) {  // hydrangeas: heads of flowers all over the upper half
+            const float y = 1 - .92f * (float(k) + .5f) / 13, a = float(k) * 2.4f + q * 9, e = std::sqrt(1 - y * y);
+            const Color col = bloom == "blue" ? mix(Color(122, 138, 206), Color(170, 160, 214), g.f())
+                                              : mix(Color(236, 238, 226), Color(206, 220, 178), g.f() * g.f());
+            flowerHead(m, g, foot + vec3(e * std::cos(a) * r * q, tall * (.5f + .5f * y), e * std::sin(a) * r * q),
+                       g.range(.085f, .125f), col, detail);
+        }
     };
     if (d.f->shape != GeoFeature::Area) {
         for (size_t i = 0; i + 1 < d.r.size(); i++) {
@@ -982,7 +992,7 @@ bool isStanding(const Drawn& d) {
 
 void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, bool detail, const GeoFeature* f) {
     const Site s(m, p, turn, z, detail);
-    if (roadside(s, model, f)) return;
+    if (roadside(s, model, f) || streetThing(s, model, f)) return;
     auto num = [&](const char* key, float usual) { return f ? f->num(key, usual) : usual; };
     if (model == "phone box") phoneBox(s);
     if (model == "war memorial") warMemorial(s);

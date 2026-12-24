@@ -184,7 +184,10 @@ static const Plan& planOf(IT t) {
             55,   .25f, .1f,  1.3f},
         cypress{.5f, .13f, .82f, .25f, 9.f, 10, 2, 4, 760, .58f, 1.1f, LF_CYPRESS, Color(130, 104, 84),
                 33,  .55f, 0,    .2f},
-        bush{.12f, .035f, .8f, .02f, 1.5f, 7, 3, 4, 150, .42f, .3f, LF_SHRUB, Color(120, 100, 80), 3, 0, 0, .8f};
+        bush{.12f, .035f, .8f, .02f, 1.5f, 7, 3, 4, 150, .42f, .3f, LF_SHRUB, Color(120, 100, 80), 3, 0, 0, .8f},
+        linden{2.f, .2f, 3.7f, 1.7f, 6.9f, 14, 7, 9, 1050, .8f, -.4f, LF_LIME, Color(124, 112, 98), 63, 0, .05f, .3f},
+        sapling{4.5f, .1f,  1.9f, 4.f, 9.8f, 10, 5, 7, 330, .84f, -.1f, LF_PLANE, Color(186, 180, 156),
+                71,   .15f, 0,    .9f};
     switch (t) {
         case I_PLANE: return plane;
         case I_LIME: return lime;
@@ -196,6 +199,8 @@ static const Plan& planOf(IT t) {
         case I_EUCALYPT: return gum;
         case I_CYPRESS: return cypress;
         case I_SHRUB: return bush;
+        case I_LINDEN: return linden;
+        case I_SAPLING: return sapling;
         default: return oak;
     }
 }
@@ -395,6 +400,8 @@ Mesh propMesh(IT t, int lod) {
         case I_EUCALYPT:
         case I_CYPRESS:
         case I_OLIVE:
+        case I_LINDEN:
+        case I_SAPLING:
         case I_SHRUB: return grow(planOf(t), lod);
         case I_AVENUE: return avenueTree(lod);
         case I_VINE: {  // one 5 m length of trellis

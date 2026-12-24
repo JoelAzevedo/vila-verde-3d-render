@@ -17,6 +17,7 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 | ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A avenida ao anoitecer / The avenue at dusk](docs/images/evening.jpg) |
 | ![Uma esplanada junto à biblioteca / Café tables by the library](docs/images/people.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
 | ![O hospital, com as lâminas brancas à frente das janelas / The hospital with its white fins](docs/images/hospital.jpg) | ![Carros numa rua calcetada / Cars in a street of granite setts](docs/images/cars.jpg) |
+| ![O tribunal, com a entrada, o relevo e o topo norte / The courthouse with its entrance, the relief and the north end](docs/images/court.jpg) | ![A estátua do Professor Machado Vilela / The statue of Professor Machado Vilela](docs/images/statue.jpg) |
 | ![O posto de combustível na avenida / The filling station on the avenue](docs/images/station.jpg) | ![O cruzamento junto à capela de Santo António / The junction by the chapel of Santo António](docs/images/junction.jpg) |
 | ![O parque infantil e os plátanos do jardim / The playground and the planes of the park](docs/images/park.jpg) | ![A capela de Santo António no seu adro / The chapel of Santo António in its yard](docs/images/chapel.jpg) |
 | ![A capela do Senhor do Ribeiro / The small chapel of Senhor do Ribeiro](docs/images/ribeiro.jpg) | ![A academia de música, a antiga cadeia / The music academy, once the jail](docs/images/academy.jpg) |
@@ -39,8 +40,11 @@ Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, le
 a hora e a data e medir distâncias. Há pessoas nos passeios e nas esplanadas e carros a circular. Tal como na rua, não se
 passa através de paredes, muros, árvores, carros nem pessoas.
 
-Ao abrir, o programa pergunta se quer continuar em português ou em inglês. Enquanto carrega, mostra factos da história da
-vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+Ao abrir, o programa mostra o brasão da vila e pergunta se quer continuar em português ou em inglês: há um lenço de namorados
+para cada língua. Enquanto carrega, borda uma videira e conta factos da história da vila; as fontes de cada um estão em
+[docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+
+![A escolha da língua: o brasão e dois lenços bordados](docs/images/choice.jpg)
 
 ![O programa a carregar, com um facto da história da vila](docs/images/start-pt.jpg)
 
@@ -78,10 +82,10 @@ Só é contado o que está numa fonte, e quando as fontes não chegam, o texto d
 | Contornos e telhados dos 430 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
 | Fachadas de 313 edifícios | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. Os lados que não se veem da rua são estimados. |
 | Os outros 117 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
-| Biblioteca, câmara municipal, tribunal, solar, igreja matriz, academia de música, capelas de Santo António e do Senhor do Ribeiro, posto de combustível, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
-| Obras de artistas vivos: o monumento aos Lenços de Namorados, as pinturas do coração no parque infantil e a imagem do nicho | **Simplificadas de propósito.** Estão no sítio certo e com o tamanho certo, mas não são cópias. |
+| Biblioteca, câmara municipal, tribunal, solar, igreja matriz, academia de música, capelas de Santo António e do Senhor do Ribeiro, café e posto de turismo, posto de combustível, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Obras de artistas vivos ou recentes: o relevo do tribunal, a estátua do Professor Machado Vilela, o monumento aos Lenços de Namorados, as pinturas do coração no parque infantil e a imagem do nicho | **De desenho próprio.** Estão no sítio certo, com o tamanho, o material e o tema dos verdadeiros, mas não são cópias. |
 | Ruas, caminhos, ribeiros, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos nas que foram medidas na fotografia aérea. |
-| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. Os cruzamentos ao longo da avenida foram desenhados um a um sobre a fotografia aérea. |
+| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. Os cruzamentos ao longo da avenida e à volta do tribunal e da biblioteca foram desenhados um a um sobre a fotografia aérea. |
 | Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um. As espécies vêm das imagens da rua onde estas chegam. |
 | Materiais das paredes, dos telhados e do chão | **Digitalizações de materiais iguais**, com a cor de cada casa. Não são fotografias das próprias paredes. |
 | Carros, pessoas, candeeiros, bancos, plantas dos jardins privados | **Estimados.** É o programa que os coloca. Os carros não são de nenhuma marca e as pessoas não são ninguém em particular. |
@@ -263,8 +267,10 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 | `src/roads.cpp` | Ruas, passeios, lancis, marcas, passadeiras, pontes, água; nivela o terreno à volta |
 | `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; pavilhões, edifícios públicos e telhados |
 | `src/front.cpp`, `src/yards.cpp` | Fachadas a partir dos apontamentos feitos na rua; muros, gradeamentos, sebes, portões e árvores talhadas |
-| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Biblioteca, tribunal, câmara municipal, solar e academia de música; Praça do Município; igreja matriz e o seu adro; outras igrejas |
+| `src/library.cpp`, `src/court.cpp`, `src/pavilion.cpp` | Biblioteca; tribunal; café e posto de turismo |
+| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Câmara municipal, solar e academia de música; Praça do Município; igreja matriz e o seu adro; outras igrejas |
 | `src/chapel.cpp`, `src/park.cpp`, `src/station.cpp`, `src/carve.h` | As duas capelas; monumentos, fontes, parque infantil e canteiros do jardim; o posto de combustível e o que está à beira da estrada; o que ajuda a talhar pedra e ferro |
+| `src/street.cpp`, `src/figures.cpp`, `data/figures.bin` | Candeeiros, sinais, contentores, esplanadas e canteiros à volta da biblioteca; estátuas e relevos |
 | `src/nature.cpp`, `src/models.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e bancos |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | Os modelos dos carros, a partir das suas curvas; o trânsito |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | As figuras das pessoas e os seus movimentos; o que fazem; por onde vão |
@@ -274,12 +280,12 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 | `src/surround.cpp` | Quanto céu se vê de cada sítio e quanta luz lhe devolve o que está à volta |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Desenho: sombras, reflexos, neblina, fusão de fotogramas, curva de tons |
 | `src/textures.cpp`, `data/textures/` | Materiais e folhas |
-| `src/start.cpp`, `src/words.h`, `data/history.json` | Escolha da língua, ecrã de carregamento e factos da história da vila, em português e em inglês |
+| `src/start.cpp`, `src/words.h`, `data/history.json`, `data/embroidery.json`, `data/arms.png` | Escolha da língua, ecrã de carregamento e factos da história da vila, em português e em inglês; os bordados, ponto por ponto; o brasão |
 | `src/stories.cpp`, `data/stories.json` | Marcas, cartões e textos das histórias dos sítios, em português e em inglês |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Janela, câmara, controlos e painéis; dados e ícone dentro do `.exe` de Windows |
 | `web/` | Página à volta da versão para o navegador, com o seu próprio ecrã de carregamento |
 | `tools/release.sh`, `tools/standalone.py` | Criam e publicam uma versão; juntam a versão para o navegador num só ficheiro |
-| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; criam as pessoas; desenham o ícone |
+| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_figures.py`, `tools/make_arms.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; criam as pessoas; esculpem as estátuas; bordam o brasão; desenham o ícone |
 
 ### Dados e licenças
 
@@ -296,8 +302,11 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
   NASA SRTM, domínio público.
 - Materiais: digitalizações fotográficas do [ambientCG](https://ambientcg.com), CC0. Ramos e casca de árvore do
   [ez-tree](https://github.com/dgreenheck/ez-tree), licença MIT.
-- Pessoas: os corpos vêm do modelo base do [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0. A roupa, o
-  cabelo e os movimentos são criados por `tools/make_people.py`.
+- Pessoas e estátuas: os corpos vêm do modelo base do [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0. A
+  roupa, o cabelo e os movimentos são criados por `tools/make_people.py`, as figuras de bronze e de pedra por
+  `tools/make_figures.py`.
+- Brasão: desenhado por `tools/make_arms.py` a partir da descrição heráldica publicada pela
+  [Câmara Municipal](https://www.cm-vilaverde.pt/visitar/cultura/heraldica/). Nenhum desenho existente foi copiado.
 - O Google Maps e o Street View serviram apenas para consulta visual. Não há neste repositório nenhuma imagem, nenhum
   mosaico de mapa nem nenhum modelo 3D da Google.
 - O tipo de letra Inter e as letras do letreiro da vila, um subconjunto da Playfair Display, têm a licença SIL Open Font
@@ -322,8 +331,11 @@ Written in C++17 with OpenGL. You can fly over the town or walk through its stre
 change the time and date, and measure distances. There are people on the pavements and outside the cafés, and cars on the road.
 As in the street, nobody passes through walls, fences, trees, cars or people.
 
-When it opens, the program asks whether to go on in English or in Portuguese. While it loads, it shows facts from the history
-of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+When it opens, the program shows the arms of the town and asks whether to go on in Portuguese or in English: there is a lovers'
+handkerchief for each language. While it loads, it embroiders a vine and tells facts from the history of the town; the sources of
+each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
+
+![The choice of language: the arms and two embroidered handkerchiefs](docs/images/choice.jpg)
 
 ![The program while it loads, with a fact from the history of the town](docs/images/start-en.jpg)
 
@@ -361,10 +373,10 @@ Only what a source says is told, and where the sources fall short, the text says
 | Outlines and roofs of the 430 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
 | Fronts of 313 buildings | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Sides that cannot be seen from a street are estimated. |
 | The other 117 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
-| Library, town hall, court, manor, parish church, music academy, chapels of Santo António and Senhor do Ribeiro, filling station, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
-| Works of living artists: the memorial to the sweetheart handkerchiefs, the paintings on the heart in the playground, the picture in the shrine | **Simplified on purpose.** They stand in the right place at the right size, but they are not copies. |
+| Library, town hall, court, manor, parish church, music academy, chapels of Santo António and Senhor do Ribeiro, café and tourist office, filling station, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
+| Works of living or recent artists: the relief on the courthouse, the statue of Professor Machado Vilela, the memorial to the lovers' handkerchiefs, the paintings on the heart in the playground, the picture in the shrine | **Of our own design.** They stand in the right place, with the size, material and subject of the real ones, but they are not copies. |
 | Streets, paths, streams, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except where they were measured on the aerial photo. |
-| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. The junctions along the avenue were drawn one by one on the aerial photo. |
+| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. The junctions along the avenue and round the courthouse and the library were drawn one by one on the aerial photo. |
 | Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one. Species come from street pictures where these reach. |
 | Materials of walls, roofs and ground | **Scans of the same kind of material**, in the colour of each house. They are not photos of the walls themselves. |
 | Cars, people, lamps, benches, plants in private gardens | **Estimated.** The program places them. The cars are of no make and the people are nobody in particular. |
@@ -545,8 +557,10 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `src/roads.cpp` | Streets, pavements, kerbs, markings, crossings, bridges, water; levels the ground around them |
 | `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; halls, public buildings and roofs |
 | `src/front.cpp`, `src/yards.cpp` | House fronts from the notes taken in the street; walls, railings, hedges, gates and clipped trees |
-| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Library, court, town hall, manor and music academy; Praça do Município; the parish church with its terrace; other churches |
+| `src/library.cpp`, `src/court.cpp`, `src/pavilion.cpp` | Library; courthouse; café and tourist office |
+| `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Town hall, manor and music academy; Praça do Município; the parish church with its terrace; other churches |
 | `src/chapel.cpp`, `src/park.cpp`, `src/station.cpp`, `src/carve.h` | The two chapels; monuments, fountains, playground and beds of the park; the filling station and what stands beside the road; tools for carving stone and iron |
+| `src/street.cpp`, `src/figures.cpp`, `data/figures.bin` | Lanterns, signs, containers, terraces and beds round the library; statues and reliefs |
 | `src/nature.cpp`, `src/models.cpp` | Fields, woods, street furniture and names; trees, lamps and benches |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | The models of the cars, from their curves; the traffic |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | The figures of the people and how they move; what they do; which way they take |
@@ -556,12 +570,12 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `src/surround.cpp` | How much sky each place sees and how much light its surroundings throw back |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Drawing: shadows, mirror images, haze, frame blending, tone curve |
 | `src/textures.cpp`, `data/textures/` | Materials and leaves |
-| `src/start.cpp`, `src/words.h`, `data/history.json` | Choice of the language, loading screen and facts from the history of the town, in English and Portuguese |
+| `src/start.cpp`, `src/words.h`, `data/history.json`, `data/embroidery.json`, `data/arms.png` | Choice of the language, loading screen and facts from the history of the town, in English and Portuguese; the embroidery, stitch by stitch; the coat of arms |
 | `src/stories.cpp`, `data/stories.json` | Markers, cards and texts of the stories of the places, in English and in Portuguese |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Window, camera, controls and panels; data and icon inside the Windows `.exe` |
 | `web/` | The page around the browser version, with a loading screen of its own |
 | `tools/release.sh`, `tools/standalone.py` | Make and publish a version; pack the browser version into one file |
-| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; make the people; draw the icon |
+| `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_figures.py`, `tools/make_arms.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; make the people; sculpt the statues; embroider the coat of arms; draw the icon |
 
 ### Data and licences
 
@@ -578,8 +592,11 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
   NASA SRTM, public domain.
 - Materials: photo scans from [ambientCG](https://ambientcg.com), CC0. Twigs and bark from
   [ez-tree](https://github.com/dgreenheck/ez-tree), MIT licence.
-- People: the bodies come from the base model of [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0. Their
-  clothes, hair and movements are made by `tools/make_people.py`.
+- People and statues: the bodies come from the basic model of [MakeHuman](https://github.com/makehumancommunity/makehuman), CC0.
+  Their clothes, hair and movements are made by `tools/make_people.py`, the figures of bronze and stone by
+  `tools/make_figures.py`.
+- Coat of arms: drawn by `tools/make_arms.py` from the heraldic description on the website of the
+  [town council](https://www.cm-vilaverde.pt/visitar/cultura/heraldica/). No existing drawing was copied.
 - Google Maps and Street View were only looked at. No Google image, map tile or 3D model is in this repository.
 - The Inter typeface and the letters of the town sign, a subset of Playfair Display, are under the SIL Open Font License.
   Clipper2, Earcut and stb are included in `third_party/` with their licences. The OpenGL loader there was generated with

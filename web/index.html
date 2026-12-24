@@ -36,37 +36,51 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .touch.on:not(.reading) .stick{display:block}.touch.on:not(.reading) .lift{display:flex}
 .lift span{font-size:13px}html:not(.foot) .lift span,.foot .lift i{display:none}.lift i{font-style:normal}
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#start{position:fixed;inset:0;background:#131a1b;transition:opacity .7s}
+#start{position:fixed;inset:0;background:#d6c8ac;color:#342a24;transition:opacity .7s;overflow:hidden}
 .on #start{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
-#column{position:absolute;left:50%;top:max(20px,calc(50% - 122px));width:min(560px,calc(100vw - 48px));transform:translateX(-50%)}
-#start h1{font-size:33px;line-height:40px;font-weight:600;letter-spacing:-.01em;margin:0}
-#note{margin:6px 0 0;font-size:14px;line-height:20px;color:var(--dim)}
-#languages{display:flex;gap:12px;margin-top:18px}
-#languages button{flex:1;height:54px;border:0;border-radius:10px;background:rgba(255,255,255,.1);font-size:16.5px;font-weight:600;cursor:pointer}
-#languages button:focus{background:var(--green);color:#131a1b;outline:0}
-#progress{height:8px;margin-top:12px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}
-#progress i{display:block;height:100%;border-radius:4px;background:var(--green);transform:translateX(-98.5%);will-change:transform}
-#facts{display:grid;margin-top:27px;font-size:22px;line-height:35px}
+#start>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:auto}
+#start h1,#ask .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#arms,#languages button,#ask,#sheet{position:absolute}
+#ask{left:0;right:0;margin:0;text-align:center;line-height:1.3;transition:opacity .2s}
+#languages button{border:0;background:none;cursor:pointer;outline:0;padding:0;border-radius:4px}
+#sheet{opacity:0;pointer-events:none;transition:opacity .25s}
+:is(.load,.fail) #sheet{opacity:1}
+#note{margin:0;color:#604e3c;line-height:1.3}
+.fail #note{color:#342a24}
+#progress,#progress canvas,#wipe{position:absolute;left:0;top:0}
+#wipe,#wipe canvas,#needle{will-change:transform}
+#wipe{overflow:hidden;width:100%;height:100%;transform:translateX(-98.5%)}
+#wipe canvas{transform:translateX(98.5%)}
+#needle{position:absolute;left:0;top:0;width:100%;height:100%;transform:translateX(1.5%)}
+#needle canvas{animation:sew .9s ease-in-out infinite;transform-origin:0 60%}
+#facts{position:absolute;left:0;right:0;display:grid;line-height:1.36}
 #facts article{grid-area:1/1;animation:come .4s .22s both}
 #facts article.gone{animation:go .22s both}
-#facts h2{font:inherit;font-weight:600;color:var(--green);margin:0}
-#facts p{margin:0;opacity:.93}
+#facts h2{font:inherit;font-weight:600;color:#b0242e;margin:0}
+#facts p{margin:0}
 @keyframes come{from{opacity:0}}
 @keyframes go{to{opacity:0}}
-html:not(.load) :is(#progress,#facts),.load #languages{display:none}
+@keyframes sew{50%{transform:translate(3%,-10%) rotate(-7deg)}}
+:is(.open,.load,.fail) :is(#languages,#ask){opacity:0;visibility:hidden}
+.fail :is(#progress,#facts){display:none}
 @media(max-width:920px){.bar{gap:2px;overflow-x:auto;justify-content:flex-start}.bar button,.bar select{padding:0 11px;flex:none}.time{flex:none;padding:0 6px}input[type=range]{width:112px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.gone{display:none}}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. F to walk, W A S D to move, mouse to look." data-pt-label="Vista 3D de Vila Verde. F para andar a pé, W A S D para mover, rato para olhar."></canvas>
-<div id="start"><div id="column">
+<div id="start">
+  <canvas id="table" aria-hidden="true"></canvas><canvas id="cards" aria-hidden="true"></canvas>
   <h1>Vila Verde Centro</h1>
-  <p id="note">Choose a language&ensp;·&ensp;<span lang="pt-PT">Escolha o idioma</span></p>
-  <div id="languages"><button id="en">English</button><button id="pt" lang="pt-PT">Português</button></div>
-  <div id="progress" role="progressbar" aria-labelledby="note" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-  <div id="facts" aria-live="polite"></div>
-</div></div>
+  <img id="arms" src="arms.png" alt="Brasão de Vila Verde">
+  <div id="languages"><button id="pt" lang="pt-PT" aria-label="Português"></button><button id="en" aria-label="English"></button></div>
+  <p id="ask"><span lang="pt-PT">Escolha o idioma</span>&ensp;·&ensp;Choose a language</p>
+  <div id="sheet">
+    <p id="note"></p>
+    <div id="progress" role="progressbar" aria-labelledby="note" aria-valuemin="0" aria-valuemax="100"><canvas></canvas><div id="wipe"><canvas></canvas></div><div id="needle"><canvas></canvas></div></div>
+    <div id="facts" aria-live="polite"></div>
+  </div>
+</div>
 <div class="stick" id="stick" aria-hidden="true"><i></i></div>
 <div class="lift"><button id="up" aria-label="Go up, or jump" data-pt-label="Subir, ou saltar"><i>↑</i><span data-pt="Salta">Jump</span></button><button id="down" aria-label="Go down, or crouch" data-pt-label="Descer, ou baixar"><i>↓</i><span data-pt="Baixa">Duck</span></button></div>
 <div class="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
@@ -91,23 +105,151 @@ let up=false;                                 // true once the program can be ca
 let raw=false;                                // the mouse tells its own steps, not points of the screen
 let portuguese=/^pt/i.test(navigator.language);
 const tr=(en,pt)=>portuguese?pt:en;
-const fail=(en,pt)=>{$('note').textContent=tr(en,pt);root.classList.remove('load','on');$('languages')?.remove()};
+const fail=(en,pt)=>{$('note').textContent=tr(en,pt);root.classList.remove('load','on');root.classList.add('fail');needlework.stop()};
 
-// The start screen. The bar and the facts are moved by the browser's own animations, which go on while the program works and
-// the page cannot do anything else. OPEN is the share of the bar for getting the program itself.
-const FIRST=.015,OPEN=.14,bar=$('progress').firstElementChild,go={at:0,from:0,to:0,s:1};
+// The start screen looks like needlework, for Vila Verde is known for its lovers' handkerchiefs: see src/start.h. The program for
+// Windows draws the same by itself. Sizes are in dots of the screen: d of them make a CSS pixel, g a stitch.
+const needlework=(()=>{
+  const art=/*embroidery*/{},calm=matchMedia('(prefers-reduced-motion:reduce)').matches,table=$('table'),cards=$('cards'),pen=cards.getContext('2d');
+  const FLAX=[214,200,172],LINEN=[251,248,241],PENCIL='#687a98',NAVY='#263a6e',ARMS=62,UNDER=9,WIDE=72,HIGH=60,APART=16,SHEET=140,VINE=120,EDGE=18;
+  const name={en:'English',pt:'Português'},state={en:{sewn:0,lift:0},pt:{sewn:0,lift:0}};
+  let d=1,g=6,W=0,H=0,top=0,sheet=60,tiles=new Map(),linen=null,marked='en',chosen=null,openedAt=0,done=null,before=0,frame=0,wing=null;
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),lim=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=t=>(t=lim(t),t*t*(3-2*t)),mix=(a,b,t)=>a+(b-a)*t;
+  const spread=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
+  const board=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+  const paint=(w,h,dot)=>{const c=board(w,h),x=c.getContext('2d'),im=x.createImageData(w,h);for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k+=4){const p=dot(i+.5,j+.5);for(let n=0;n<4;n++)im.data[k+n]=p[n]}x.putImageData(im,0,0);return c};
+  // one cross-stitch: one thread over the other, round, with its shadow on the cloth; as crossStitch() in src/shaders.h
+  const thread=(x,y,a)=>{const b=1-a-a,t=lim(((x-.13)*.74+(y-a)*b)/(.5476+b*b));return Math.hypot(x-.13-t*.74,y-a-t*b)};
+  const stitch=(colour,r,tint)=>{
+    const key=colour+r+tint;let t=tiles.get(key);if(t)return t;
+    const c=rgb(colour).map(v=>v*(.93+.047*tint)),o=Math.ceil(g*.2),n=Math.ceil(g*1.25)+o;
+    t=paint(n,n,(i,j)=>{
+      const x=(i-o)/g,y=(j-o)/g,d1=thread(x,y,.87),d2=thread(x,y,.13),a1=lim(.5-(d1-r)*g),a2=lim(.5-(d2-r)*g),s1=.56+.36*Math.sqrt(Math.max(1-d1*d1/r/r,0)),s2=.7+.48*Math.sqrt(Math.max(1-d2*d2/r/r,0));
+      const s=.34*lim(1-(Math.min(thread(x-.05,y-.1,.87),thread(x-.05,y-.1,.13))-r*.6)/.2),a=1-(1-a1)*(1-a2),all=a+s*(1-a),k=mix(s1,s2,a2);
+      return[...c.map((v,n)=>mix([60,43,28][n],Math.min(v*k,255),a/Math.max(all,1e-3))),all*255];
+    });
+    t.o=o;tiles.set(key,t);return t;
+  };
+  const weave=c=>{const t=g/2,n=32*g;return paint(n,n,(x,y)=>{   // threads over and under
+    const a=Math.floor(x/t),b=Math.floor(y/t),f=x/t-a-.5,h=y/t-b-.5,over=(a+b)%2<1;let s=1-.62*(over?f*f:h*h)+(spread(over?a:b+31,1)-.5)*.05;
+    if(Math.abs(f)>.36&&Math.abs(h)>.36)s*=.8;s=mix(.94,s,lim(t-1));return[...c.map(v=>v*s),255]})};
+  // what comes later than `sewn` still shows as thin lines; `plain` is a colour for it instead
+  const sew=(x,p,X,Y,sewn,order,mirrored,plain)=>{
+    const w=p[0].length;
+    for(let j=0;j<p.length;j++)for(let i=0;i<w;i++){
+      const c=p[j][i];if(c==='.')continue;
+      const a=mirrored?w-1-i:i,tint=Math.floor(spread(a,j)*4),is=!order||order(i,j)<sewn,rim=c==='n'||c==='r'||(p[j][i-1]||'.')==='.'||(p[j][i+1]||'.')==='.'||((p[j-1]||'')[i]||'.')==='.'||((p[j+1]||'')[i]||'.')==='.';
+      if(!is&&!plain&&!rim)continue;
+      const t=is?stitch(art.threads[c],.19,tint):plain?stitch(plain,.19,tint):stitch(PENCIL,.06,1);x.drawImage(t,X+a*g-t.o,Y+j*g-t.o);
+    }
+  };
+  const kerchief=(x,b,up,sewn,alpha)=>{     // white linen with an edge of crochet; `up` raises it from the table
+    const X=b.x,Y=b.y-up*.8*g,w=b.w,h=b.h,dot=(p,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(p[0],p[1],r*g,0,7);x.fill()},white=`rgb(${LINEN})`,hole='rgba(150,130,100,.62)',p=[];
+    x.save();x.globalAlpha=alpha;x.save();x.shadowColor='rgba(40,28,16,.45)';x.shadowBlur=(2.6+3*up)*g;x.shadowOffsetY=(1+1.4*up)*g;x.fillStyle=white;x.fillRect(X-g,Y-g,w+2*g,h+2*g);x.restore();
+    const n=Math.max(1,Math.round(w/4/g)),m=Math.max(1,Math.round(h/4/g));
+    for(let i=0;i<n;i++)for(const e of[0,h])p.push([X+w*(i+.5)/n,Y+e]);
+    for(let i=0;i<m;i++)for(const e of[0,w])p.push([X+e,Y+h*(i+.5)/m]);
+    for(const e of[0,w])for(const o of[0,h])p.push([X+e,Y+o]);
+    for(const q of p)dot(q,1.95,white);for(const q of p)dot(q,1.42,hole);for(const q of p){dot(q,.98,white);dot(q,.5,hole)}
+    x.translate(X,Y);x.fillStyle=x.createPattern(linen,'repeat');x.fillRect(0,0,w,h);
+    const N=Math.round(w/g),M=Math.round(h/g),round=2*(N+M-14);
+    for(let i=0;i<round;i++){
+      let k=i,q;if(k<N-7)q=[3+k,3];else if((k-=N-7)<M-7)q=[N-4,3+k];else if((k-=M-7)<N-7)q=[N-4-k,M-4];else q=[3,M-4-(k-N+7)];
+      const t=i/round<sewn?stitch(art.threads.r,.19,Math.floor(spread(...q)*4)):stitch(PENCIL,.06,1);x.drawImage(t,Math.round(q[0]*w/N)-t.o,Math.round(q[1]*h/M)-t.o);
+    }
+    x.restore();
+  };
+  const card=l=>({x:Math.round(l==='en'?W/2+APART/2*g:W/2-(APART/2+WIDE)*g),y:top+(ARMS+UNDER)*g,w:WIDE*g,h:HIGH*g});
+  const big=()=>({x:Math.round(W/2-SHEET/2*g),y:top+(ARMS+UNDER)*g,w:SHEET*g,h:sheet*g});
+  const draw=now=>{                          // the handkerchiefs; true while they move
+    const dt=Math.min(.1,(now-before)/1000);before=now;let moves=false;
+    pen.clearRect(0,top+(ARMS+UNDER-6)*g,W,H);
+    if(chosen){                              // the one that was taken opens out into the sheet, the other one goes
+      const t=calm||root.classList.contains('fail')?1:(now-openedAt)/500,k=ease(t),c=card(chosen),b=big();
+      if(k<1)kerchief(pen,card(chosen==='en'?'pt':'en'),0,0,1-lim(t*1.8));
+      kerchief(pen,{x:mix(c.x,b.x,k),y:mix(c.y,b.y,k),w:mix(c.w,b.w,k),h:mix(c.h,b.h,k)},1-.6*k,1,1);
+      if(k>=1&&done){done();done=null}
+      return k<1;
+    }
+    for(const l of['pt','en']){
+      const s=state[l],on=l===marked,up=on&&!calm&&now%1000<580,b=card(l),goal=on?1:0;
+      if(calm)s.sewn=s.lift=goal;
+      if(s.sewn!==goal||Math.abs(s.lift-goal)>.004)moves=true;
+      s.sewn=lim(s.sewn+(on?dt/.6:-dt/.3));s.lift=Math.abs(s.lift-goal)<.004?goal:mix(s.lift,goal,1-Math.exp(-12*dt));
+      kerchief(pen,b,s.lift,ease(s.sewn),1);
+      const bird=art[up?'dove up':'dove down'],word=art[name[l]],y=Math.round(b.y-s.lift*.8*g),w=bird[0].length,v=word[0].length;
+      sew(pen,bird,b.x+Math.floor((WIDE-w)/2+(l==='pt'?-1:1))*g,y+5*g,s.sewn*1.25,(i,j)=>.95*(1-i/w)+.2*spread(i,j)+.05,l==='en');
+      sew(pen,word,b.x+Math.floor((WIDE-v)/2)*g,y+44*g,s.sewn*1.25,(i,j)=>.95*i/v+.2*spread(i,j)+.05,false,NAVY);
+    }
+    return moves;
+  };
+  const loop=now=>{                          // the marked dove beats its wings, so there is always a next picture
+    const up=now%1000<580;frame=requestAnimationFrame(loop);
+    if(document.hidden||(!loop.moves&&up===wing))return;
+    wing=up;loop.moves=draw(now);if(chosen&&!loop.moves)stop();
+  };
+  const stop=()=>{cancelAnimationFrame(frame);frame=0;chosen=chosen||marked;draw(performance.now()+1e6)};
+  const lines=(x,s,room)=>{let n=1,l='';for(const w of s.split(' ')){const t=l?l+' '+w:w;if(l&&x.measureText(t).width>room){n++;l=w}else l=t}return n};
+  const place=()=>{
+    d=Math.min(devicePixelRatio||1,3);W=Math.round(innerWidth*d);H=Math.round(innerHeight*d);
+    g=Math.max(2,Math.floor(Math.min(W/164,H/180)));tiles.clear();linen=weave(LINEN);
+    for(const c of[table,cards]){c.width=W;c.height=H}
+    const letter=Math.max(4.4*g/d,15),small=Math.max(3.2*g/d,12.5);let most=2;
+    pen.font=`500 ${letter*d}px Inter,sans-serif`;for(const f of facts)for(const l of['en','pt'])most=Math.max(most,lines(pen,f[l],VINE*g));
+    sheet=4*Math.ceil((30+letter*d*(1.5+1.36*most)/g+9)/4);
+    top=Math.round(Math.max(2,(H/g-ARMS-UNDER-Math.max(HIGH+12,sheet+2))/2))*g;
+    const x=table.getContext('2d');x.fillStyle=x.createPattern(weave(FLAX.map(v=>v*1.09)),'repeat');x.fillRect(0,0,W,H);
+    x.save();x.globalCompositeOperation='multiply';x.translate(.42*W,.36*H);x.scale(W/1.05,H/.95);const lamp=x.createRadialGradient(0,0,0,0,0,.8);lamp.addColorStop(0,'#fff');lamp.addColorStop(1,'#c7c7c7');x.fillStyle=lamp;x.fillRect(-1,-1,2.2,2.2);x.restore();
+    const N=Math.floor(W/g),M=Math.floor(H/g),p=art.border,star=art.corner,room=[top>=17*g,N>=2*(WIDE+EDGE)+APART+4];
+    if(room[0]||room[1]){                    // the border, above and below and at the sides, where there is room for it
+      const X=Math.floor((W-N*g)/2),Y=Math.floor((H-M*g)/2),P=p[0].length,h=p.length,side=[...p[0]].map((_,j)=>p.map(r=>r[j]).join('')),down=[...p].reverse();
+      for(const way of[0,1]){if(!room[way])continue;const L=way?M:N,n=Math.floor((L-40)/P),from=Math.floor((L-n*P)/2);
+        for(let i=0;i<n;i++){const s=(from+i*P)*g;if(way){sew(x,side,X+3*g,Y+s);sew(x,side,X+(N-3-h)*g,Y+s,1,null,true)}else{sew(x,p,X+s,Y+3*g);sew(x,down,X+s,Y+(M-3-h)*g)}}}
+      for(const i of[3,N-3-star[0].length])for(const j of[3,M-3-star.length])sew(x,star,X+i*g,Y+j*g);
+    }
+    const put=(e,x,y,w,h)=>Object.assign(e.style,{left:x/d+'px',top:y/d+'px',width:w/d+'px',height:h?h/d+'px':''}),a=$('arms'),aw=Math.round(ARMS*g*800/822);
+    put(a,Math.round((W-aw)/2),top,aw,ARMS*g);
+    for(const l of['en','pt']){const b=card(l);put($(l),b.x-2*g,b.y-2*g,b.w+4*g,b.h+4*g)}
+    $('ask').style.top=(card('en').y+(HIGH+5.6)*g)/d+'px';$('ask').style.fontSize=Math.max(3.4*g/d,13)+'px';
+    const b=big();put($('sheet'),b.x+(SHEET-VINE)/2*g,b.y,VINE*g,b.h);
+    $('note').style.fontSize=small+'px';$('note').style.paddingTop=(10*g/d-small*1.02)+'px';
+    $('facts').style.top=(31*g/d-letter*.12)+'px';$('facts').style.fontSize=letter+'px';
+    const v=art.vine,w=v[0].length,bar=$('progress'),[pale,green,steel]=bar.querySelectorAll('canvas');put(bar,0,13*g,VINE*g,v.length*g);
+    for(const c of[pale,green]){c.width=VINE*g;c.height=v.length*g;put(c,0,0,c.width,c.height);const q=c.getContext('2d');for(let n=0;n*w<VINE;n++)sew(q,v,n*w*g,0,c===green?1:-1,()=>0)}
+    needle(steel);draw(performance.now());
+  };
+  const needle=c=>{                          // its point is at the left, in the middle of the vine
+    c.width=16*g;c.height=20*g;Object.assign(c.style,{width:16*g/d+'px',height:20*g/d+'px',top:-3.5*g/d+'px'});const x=c.getContext('2d');x.scale(g,g);x.lineCap='round';
+    const tip=[.6,12.4],to=[11.2,4.8],eye=[10.3,5.4],line=(w,c,...p)=>{x.lineWidth=w;x.strokeStyle=c;x.beginPath();x.moveTo(...p[0]);p.length>2?x.quadraticCurveTo(...p[1],...p[2]):x.lineTo(...p[1]);x.stroke()};
+    x.save();x.translate(.25,.5);line(.42,'rgba(52,42,36,.16)',eye,[5,21],tip);line(.7,'rgba(52,42,36,.22)',tip,to);x.restore();
+    line(.42,art.threads.g,eye,[4.8,21],tip);
+    for(let k=0;k<12;k++){const p=t=>[mix(tip[0],to[0],t),mix(tip[1],to[1],t)];line(mix(.22,.84,Math.min(1,k/12*1.8)),'#70747a',p(k/12),p((k+1)/12))}
+    line(.26,'#e8ebee',[2.3,11],[10.6,5.05]);line(.34,'#3a3430',[9.9,5.7],[10.6,5.2]);
+  };
+  place();document.fonts&&document.fonts.load('500 20px Inter').then(()=>up||place());
+  return{
+    place,stop,mark(l){marked=l;loop.moves=true},run(){before=performance.now();loop.moves=true;frame=requestAnimationFrame(loop)},
+    open(l,now){root.classList.add('open');marked=chosen=l;openedAt=now?-1e9:performance.now();if(calm||now||!frame){stop();return Promise.resolve()}loop.moves=true;return new Promise(r=>done=r)}
+  };
+})();
+
+// The bar and the facts are moved by the browser's own animations, which go on while the program works and the page cannot do
+// anything else: the window over the green vine moves to the right, and the vine in it as far to the left. OPEN is the share of the
+// bar for getting the program itself.
+const FIRST=.015,OPEN=.14,go={at:0,from:0,to:0,s:1};
 let begun=0,toldAt=0,fact=0;
-const slide=(from,to,s)=>{Object.assign(go,{at:performance.now(),from,to,s});bar.style.transition=`transform ${s}s linear`;bar.style.transform=`translateX(${(to-1)*100}%)`;$('progress').setAttribute('aria-valuenow',Math.round(from*100))};
+const slide=(from,to,s)=>{Object.assign(go,{at:performance.now(),from,to,s});for(const[e,x]of[[$('wipe'),to-1],[$('wipe').firstElementChild,1-to],[$('needle'),to]]){e.style.transition=`transform ${s}s linear`;e.style.transform=`translateX(${x*100}%)`}$('progress').setAttribute('aria-valuenow',Math.round(from*100))};
 const left=()=>{const t=performance.now(),p=go.from+(go.to-go.from)*Math.min(1,(t-go.at)/1000/go.s);return p>.02?(t-begun)/1000*(1-p)/p:60};
 const tell=()=>{const f=facts[fact%facts.length],a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p'),l=tr('en','pt');
   h.textContent=f.when[l]||f.when;p.textContent=f[l];a.append(h,p);const old=$('facts').lastElementChild;$('facts').append(a);if(old){old.className='gone';setTimeout(()=>old.remove(),600)}
   toldAt=performance.now();a.time=1600+f[l].length*50;try{localStorage.fact=++fact%facts.length}catch(e){}};
 const turn=()=>{if(facts.length&&root.classList.contains('load')&&performance.now()-toldAt>$('facts').lastElementChild.time&&left()>4)tell()};
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));
-const begin=async l=>{
+const begin=async(l,quick)=>{
   portuguese=l==='pt';root.lang=portuguese?'pt-PT':'en';
   if(portuguese)for(const e of document.querySelectorAll('[data-pt],[data-pt-label],[data-pt-title]')){const d=e.dataset;if(d.pt)e.textContent=d.pt;if(d.ptLabel)e.setAttribute('aria-label',d.ptLabel);if(d.ptTitle)e.title=d.ptTitle}
   try{fact=+localStorage.fact||0}catch(e){}
+  await needlework.open(l,quick);
   begun=performance.now();$('note').textContent=tr('Opening the model','A abrir o modelo');root.classList.add('load');
   if(facts.length)tell();
   await painted();packed('js')?slide(FIRST,OPEN,2.5):slide(FIRST,FIRST+.005,1);await painted();
@@ -161,15 +303,15 @@ const fetchProgram=async()=>{
 };
 if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.','Este navegador não tem WebGL 2, de que a vista 3D precisa.');
 else{
-  const asked=/[?&]lang=(en|pt)/.exec(location.search),two=[$('en'),$('pt')];
-  if(asked)begin(asked[1]);                   // the address can choose as well: ?lang=pt
+  const asked=/[?&]lang=(en|pt)/.exec(location.search),two=[$('pt'),$('en')];
+  if(asked)begin(asked[1],true);                   // the address can choose as well: ?lang=pt
   else{
-    for(const b of two){b.onclick=()=>begin(b.id);b.onpointerenter=()=>b.focus()}
-    addEventListener('keydown',function key(e){if(root.classList.contains('load'))return removeEventListener('keydown',key);const k=e.key.toLowerCase();if(k==='e'||k==='p')begin(k==='p'?'pt':'en');else if(k==='arrowleft'||k==='arrowright')two[+(k==='arrowright')].focus()});
-    two[+portuguese].focus();
+    for(const b of two){b.onclick=()=>begin(b.id);b.onpointerenter=()=>b.focus();b.onfocus=()=>needlework.mark(b.id)}
+    addEventListener('keydown',function key(e){if(root.classList.contains('open'))return removeEventListener('keydown',key);const k=e.key.toLowerCase();if(k==='e'||k==='p')begin(k==='p'?'pt':'en');else if(k==='arrowleft'||k==='arrowright')two[+(k==='arrowright')].focus()});
+    needlework.run();two[+!portuguese].focus();
   }
 }
-addEventListener('resize',()=>{if(up){Module._vv_resize(...size());focus()}});
+addEventListener('resize',()=>{if(!root.classList.contains('on'))needlework.place();if(up){Module._vv_resize(...size());focus()}});
 cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.','A placa gráfica deixou de desenhar. Recarregue a página para começar de novo.'));
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
 const press=(b,on)=>b.setAttribute('aria-pressed',on);

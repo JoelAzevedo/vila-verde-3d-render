@@ -73,8 +73,13 @@ Wall wallNear(const Ring& r, vec2 p);  // the side of an outline that passes clo
 // civic.cpp
 void sashes(Mesh& m, const Wall& q, float u0, float u1, float z0, float z1, float panel, Color line, bool arch);
 void eaveTiles(Mesh& m, vec3 a, vec3 b, vec3 out, Color c, float step = .21f);
-void meshLibrary(const World& w, const Building& b, Mesh& m);
-void meshCourt(const World& w, const Building& b, Mesh& m);
+void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, float high);
+void roofLantern(Mesh& m, const Ring& r, float eave, float pitch);
+void meshLibrary(const World& w, const Building& b, Mesh& m);  // library.cpp
+void wallLantern(Mesh& m, const Wall& q, float u, float z);
+void meshCourt(const World& w, const Building& b, Mesh& m);  // court.cpp
+Ring courtOutline();
+Ring courtTerrace();  // the level pavement beside it
 void meshTownHall(const World& w, const Building& b, Mesh& m);
 void meshManor(const World& w, const Building& b, Mesh& m);
 void meshSquares(const World& w, Mesh& m);  // square.cpp
@@ -92,15 +97,26 @@ bool isStation(const Drawn& d);  // station.cpp: the filling station and what st
 void meshStation(const World& w, const Drawn& d, Mesh& m, bool detail);
 void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out);
 bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
+// street.cpp
+bool streetThing(const Site& s, const std::string& model, const GeoFeature* f);
+float plainLetters(Mesh& m, const std::string& text, vec3 o, vec3 along, vec3 up, float h, Color c, float thick = 0,
+                   float gap = 0);  // returns how long the word is
+void flowerHead(Mesh& m, Rng& g, vec3 c, float r, Color col, bool detail);
+void clippedBlock(const Site& s, Rng& g, float cx, float cy, vec2 half, float z0, float z1, float hard, int tint,
+                  Color core, float twigs);
+void meshTable(const Site& s, float x, float y, float turn);
 void meshStanding(const World& w, const Drawn& d, Mesh& m, bool detail);
 void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, bool detail = true,
                 const GeoFeature* f = nullptr);
 // A loose round bush; tint picks the colour of its leaves (see the leaf shader).
 void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count, float size);  // square.cpp
+void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint, float open = 1);
 
-void meshChapel(const World& w, const Building& b, Mesh& m);   // chapel.cpp
-void meshAcademy(const World& w, const Building& b, Mesh& m);  // the music academy, once the jail: civic.cpp
-void meshWayside(const World& w, const Building& b, Mesh& m);  // the small chapel of Senhor do Ribeiro
+void meshChapel(const World& w, const Building& b, Mesh& m);    // chapel.cpp
+void meshAcademy(const World& w, const Building& b, Mesh& m);   // the music academy, once the jail: civic.cpp
+void meshWayside(const World& w, const Building& b, Mesh& m);   // the small chapel of Senhor do Ribeiro
+void meshPavilion(const World& w, const Building& b, Mesh& m);  // cafe and tourist office: pavilion.cpp
+Ring pavilionOutline();
 
 // parish.cpp
 void meshParishChurch(const World& w, const Building& b, Mesh& m);

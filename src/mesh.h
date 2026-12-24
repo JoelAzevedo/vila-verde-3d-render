@@ -60,7 +60,10 @@ enum Mat : uint8_t {
     M_ALLOY,     // bright metal
     M_CARGLASS,  // see-through, drawn last; alpha: how much light it swallows
     M_TYRE,      // these two turn with the wheel
-    M_RIM
+    M_RIM,
+    // of figures; alpha tells how open to the sky each point is, see figures.h
+    M_BRONZE,
+    M_CARVED
 };
 
 struct Vertex {  // 28 bytes

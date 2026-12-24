@@ -1,0 +1,545 @@
+// Small things that stand in the streets round the library and the courthouse: lanterns, signs, recycling containers,
+// a booth, trees and hedges cut into shapes, the terrace of a cafe. Places come from data/traced.geojson; sizes were
+// worked out from street-level pictures of 2024 and 2026. Signs and boards carry no names and no advertising.
+#include "carve.h"
+#include "facade.h"
+#include "figures.h"
+#include "text.h"
+
+namespace vv {
+
+// Letters of steel or stone on a plane: o is where the first one begins, `along` the way one reads.
+float plainLetters(Mesh& m, const std::string& text, vec3 o, vec3 along, vec3 up, float h, Color c, float thick,
+                   float gap) {
+    static std::map<std::string, std::vector<Letter>> known;
+    auto it = known.find(text);
+    if (it == known.end()) it = known.emplace(text, letterShapes(text, "Inter-SemiBold-latin.ttf")).first;
+    const vec3 N = normalize(cross(along, up));
+    float more = 0;
+    for (auto& l : it->second) {
+        for (auto& p : l.shape) {
+            Ring v;
+            std::vector<uint32_t> ix;
+            triangulate(p, v, ix);
+            auto at = [&](vec2 a, float out) { return o + along * (a.x * h + more) + up * (a.y * h) + N * out; };
+            for (int back = 0; back < (thick > 0 ? 2 : 1); back++) {
+                const uint32_t f = uint32_t(m.v.size());
+                for (vec2 a : v) m.vert(at(a, back ? -thick : 0.f), back ? -N : N, M_PLAIN, a.x, a.y, c);
+                for (size_t i = 0; i + 2 < ix.size(); i += 3)
+                    m.tri(f + ix[i], f + ix[back ? i + 2 : i + 1], f + ix[back ? i + 1 : i + 2]);
+            }
+            if (thick <= 0) continue;
+            auto rim = [&](const Ring& r) {
+                for (size_t i = 0; i < r.size(); i++) {
+                    const vec3 a = at(r[i], 0), b = at(r[(i + 1) % r.size()], 0);
+                    if (length(b - a) > 1e-5f) m.quad(a - N * thick, b - N * thick, b, a, M_PLAIN, c.scale(.8f));
+                }
+            };
+            rim(p.outer);
+            for (auto& q : p.holes) rim(q);
+        }
+        more += gap;
+    }
+    return it->second.empty() ? 0 : it->second.back().to * h + more;
+}
+// A ball of small flowers.
+void flowerHead(Mesh& m, Rng& g, vec3 c, float r, Color col, bool detail) {
+    const int n = detail ? 34 : 7;
+    for (int k = 0; k < n; k++) {
+        const float y = 1 - 1.55f * (float(k) + .5f) / float(n), a = float(k) * 2.4f, q = std::sqrt(1 - y * y);
+        const vec3 e(q * std::cos(a), y, q * std::sin(a)), x = normalize(cross(e, vec3(.3f, 1, .2f))), z = cross(e, x);
+        const float s = r * (detail ? .3f : .62f) * g.range(.85f, 1.15f), t = g.f() * 3;
+        const vec3 u = (x * std::cos(t) + z * std::sin(t)) * s, v = (z * std::cos(t) - x * std::sin(t)) * s,
+                   o = c + e * (r * g.range(.9f, 1.04f));
+        m.quad(o - u * .55f - v, o + u - v * .55f, o + u * .55f + v, o - u + v * .55f, normalize(e + vec3(0, .35f, 0)),
+               M_PLAIN, col.scale(g.range(.82f, 1.f)), {0, 0}, {1, 1});
+    }
+}
+// Leaves cut into a block with rounded edges: half its size along x and y, from z0 to z1.
+void clippedBlock(const Site& s, Rng& g, float cx, float cy, vec2 half, float z0, float z1, float hard, int tint,
+                  Color core, float twigs) {
+    const int A = s.fine ? 40 : 18, B = s.fine ? 12 : 7;
+    const float e = 2 / hard;  // 1 is an ellipsoid, less makes it a box
+    auto bend = [&](float v) { return (v < 0 ? -1.f : 1.f) * std::pow(std::fabs(v), e); };
+    auto on = [&](float a, float b, float k) {
+        const float c = std::pow(std::max(0.f, std::cos(b)), e);
+        return s.P(cx + half.x * k * c * bend(std::cos(a)), cy + half.y * k * c * bend(std::sin(a)),
+                   (z0 + z1) / 2 + (z1 - z0) / 2 * k * bend(std::sin(b)));
+    };
+    auto out = [&](float a, float b) {
+        const vec3 p = on(a + .02f, b, 1) - on(a - .02f, b, 1), q = on(a, b + .02f, 1) - on(a, b - .02f, 1);
+        vec3 n = cross(p, q);
+        if (length(n) < 1e-9f) n = {0, b > 0 ? 1.f : -1.f, 0};
+        n = normalize(n);
+        return dot(n, on(a, b, 1) - on(a, b, .5f)) < 0 ? -n : n;
+    };
+    const uint32_t k0 = uint32_t(s.m.v.size());
+    for (int j = 0; j <= B; j++)
+        for (int i = 0; i <= A; i++) {
+            const float a = 2 * PI * float(i) / float(A), b = PI * (float(j) / float(B) - .5f) * .998f;
+            s.m.vert(on(a, b, .95f), out(a, b), M_HEDGE, a * (half.x + half.y) / 2, b * (z1 - z0) / 2, core);
+        }
+    const uint32_t w = uint32_t(A) + 1;
+    const vec3 probe = cross(on(.1f, 0, 1) - on(0, 0, 1), on(0, .1f, 1) - on(0, 0, 1));
+    const bool flip = dot(probe, on(0, 0, 1) - on(0, 0, .5f)) < 0;
+    for (uint32_t j = 0; j < uint32_t(B); j++)
+        for (uint32_t i = 0; i < uint32_t(A); i++) {
+            const uint32_t q = k0 + j * w + i;
+            if (flip) s.m.tri(q, q + w + 1, q + 1), s.m.tri(q, q + w, q + w + 1);
+            else s.m.tri(q, q + 1, q + w + 1), s.m.tri(q, q + w + 1, q + w);
+        }
+    const float skin = 4 * (half.x + half.y) * (z1 - z0) + 8 * half.x * half.y;
+    for (int n = int(skin * twigs * (s.fine ? 1.f : .12f)); n > 0; n--) {
+        const float a = g.f() * 2 * PI, b = std::asin(g.range(-.98f, .98f));
+        const vec3 p = on(a, b, g.range(.93f, 1.f));
+        twig(s.m, g, p, out(a, b), (s.fine ? .15f : .3f) * g.range(.8f, 1.2f), tint,
+             clampv(.72f + .24f * std::sin(b), .45f, 1.f));
+    }
+}
+
+namespace {
+
+const Color IRON_BLACK(32, 34, 35), POLE(120, 124, 126), PLATE(238, 240, 240), SIGN_BLUE(30, 84, 176);
+
+Rng seeded(const Site& s) { return Rng(mix64(uint64_t(int64_t(s.c.x * 10)) << 20 ^ uint64_t(int64_t(s.c.y * 10)))); }
+// A flat plate that looks along x: its outline is given in y (to the right) and height.
+void plate(const Site& s, float x, const Ring& r, float thick, Mat mt, Color c) {
+    const vec2 mid = centroid(r);
+    for (int back = 0; back < 2; back++) {
+        const float o = back ? x - thick : x;
+        const vec3 N = s.D(back ? -1.f : 1.f, 0);
+        const uint32_t k = s.m.vert(s.P(o, mid.x, mid.y), N, mt, mid.x, mid.y, back ? POLE.scale(1.2f) : c);
+        for (vec2 p : r) s.m.vert(s.P(o, p.x, p.y), N, mt, p.x, p.y, back ? POLE.scale(1.2f) : c);
+        const uint32_t n = uint32_t(r.size());
+        for (uint32_t i = 0; i < n; i++) {
+            const uint32_t a = k + 1 + i, b = k + 1 + (i + 1) % n;
+            if (back) s.m.tri(k, a, b);
+            else s.m.tri(k, b, a);
+        }
+    }
+    for (size_t i = 0; i < r.size(); i++) {
+        const vec2 a = r[i], b = r[(i + 1) % r.size()];
+        s.m.quad(s.P(x - thick, b.x, b.y), s.P(x - thick, a.x, a.y), s.P(x, a.x, a.y), s.P(x, b.x, b.y), mt,
+                 POLE.scale(1.2f));
+    }
+}
+Ring oblong(float y, float z, float hy, float hz, float r) {  // with rounded corners
+    Ring o;
+    for (int k = 0; k < 4; k++)
+        for (int i = 0; i <= 3; i++) {
+            const float a = PI / 2 * (float(k) + float(i) / 3);
+            const vec2 c(k == 0 || k == 3 ? hy - r : r - hy, k < 2 ? hz - r : r - hz);
+            o.push_back(vec2(y, z) + c + vec2(std::cos(a), std::sin(a)) * r);
+        }
+    return o;
+}
+Ring regular(float y, float z, float r, int n, float turn = 0) {
+    Ring o;
+    for (int k = 0; k < n; k++) {
+        const float a = turn + 2 * PI * float(k) / float(n);
+        o.push_back({y + r * std::cos(a), z + r * std::sin(a)});
+    }
+    return o;
+}
+void pole(const Site& s, float h, float r = .03f, Color c = POLE) {
+    s.bar(s.P(0, 0, -.2f), s.P(0, 0, h), r, r, s.fine ? 10 : 5, M_STEEL, c, true);
+}
+void squareLantern(const Site& s) {  // four thin rods on a block of stone, a glazed lantern on top
+    s.box(0, 0, .26f, .26f, -.2f, .4f, M_CONCRETE, Color(158, 152, 132));
+    const float b = .4f;
+    for (int k = 0; k < 4; k++) {
+        const float a = PI / 4 + float(k) * PI / 2, c = std::cos(a), n = std::sin(a);
+        s.bar(s.P(.1f * c, .1f * n, b + .32f), s.P(.085f * c, .085f * n, b + 3.1f), .014f, .013f, 6, M_STEEL,
+              IRON_BLACK);
+        s.bar(s.P(.085f * c, .085f * n, b + 3.1f), s.P(.13f * c, .13f * n, b + 3.32f), .013f, .013f, 6, M_STEEL,
+              IRON_BLACK);
+        vec3 last = s.P(.1f * c, .1f * n, b + .32f);  // each rod ends in a curl
+        for (int i = 1; i <= (s.fine ? 9 : 4); i++) {
+            const float t = float(i) / (s.fine ? 9.f : 4.f), w = PI * 1.35f * t, R = .15f * (1 - .45f * t);
+            const vec3 p = s.P((.1f + .15f - R * std::cos(w)) * c, (.1f + .15f - R * std::cos(w)) * n,
+                               b + .32f - .16f * std::sin(w * .75f) - .1f * t);
+            s.bar(last, p, .014f, .013f, 6, M_STEEL, IRON_BLACK);
+            last = p;
+        }
+    }
+    for (float up : {b + .3f, b + .62f, b + 1.55f, b + 3.05f})
+        s.turned(0, 0, {{.095f, up}, {.115f, up + .015f}, {.115f, up + .04f}, {.095f, up + .055f}}, 12, M_STEEL,
+                 IRON_BLACK);
+    const float z = b + 3.34f;
+    s.box(0, 0, .13f, .13f, z - .05f, z, M_STEEL, IRON_BLACK, true, true);
+    for (int k = 0; k < 4; k++) {
+        const Site t(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI + 90 * float(k), s.z, s.fine);
+        const vec3 a = t.P(.12f, -.12f, z), c = t.P(.12f, .12f, z), d = t.P(.2f, .2f, z + .5f),
+                   e = t.P(.2f, -.2f, z + .5f);
+        t.m.quad(a, c, d, e, M_LAMP, Color(236, 234, 220));
+        t.bar(a, e, .012f, .012f, 5, M_STEEL, IRON_BLACK);
+        t.bar(e, d, .015f, .015f, 5, M_STEEL, IRON_BLACK);
+        const vec3 f = t.P(.245f, -.245f, z + .5f), h = t.P(.245f, .245f, z + .5f), i = t.P(.1f, .1f, z + .68f),
+                   j = t.P(.1f, -.1f, z + .68f);
+        t.m.quad(f, h, i, j, M_STEEL, IRON_BLACK);
+        t.m.quad(h, f, t.P(.2f, -.2f, z + .49f), t.P(.2f, .2f, z + .49f), M_STEEL, IRON_BLACK);
+        t.m.quad(t.P(.1f, -.1f, z + .68f), t.P(.1f, .1f, z + .68f), t.P(.08f, .08f, z + .76f),
+                 t.P(.08f, -.08f, z + .76f), M_STEEL, IRON_BLACK);
+    }
+    s.turned(
+        0, 0,
+        {{.11f, z + .76f}, {.06f, z + .82f}, {.03f, z + .86f}, {.045f, z + .91f}, {.02f, z + .96f}, {0, z + 1.02f}}, 12,
+        M_STEEL, IRON_BLACK);
+}
+void parkingSign(const Site& s) {
+    pole(s, 2.72f);
+    plate(s, .04f, oblong(0, 2.36f, .32f, .35f, .03f), .012f, M_STEEL, SIGN_BLUE);
+    plainLetters(s.m, "P", s.P(.043f, -.16f, 2.13f), s.D(0, 1), {0, 1, 0}, .46f, PLATE);
+    plate(s, .04f, oblong(0, 1.83f, .2f, .14f, .02f), .01f, M_STEEL, PLATE.scale(.96f));
+    if (s.fine)
+        for (int k = 0; k < 3; k++)
+            s.box(.043f, 0, .001f, .13f - .03f * float(k & 1), 1.88f - .065f * float(k), 1.9f - .065f * float(k),
+                  M_PLAIN, Color(70, 74, 78));
+}
+void triangleSign(const Site& s) {  // ahead lies a hump in the street
+    pole(s, 2.95f, .03f, Color(74, 96, 84));
+    const float z = 2.42f;
+    plate(s, .04f, regular(0, z, .52f, 3, PI / 2), .012f, M_STEEL, Color(196, 34, 36));
+    plate(s, .046f, regular(0, z, .36f, 3, PI / 2), .004f, M_PLAIN, PLATE);
+    Ring hump = {{-.17f, z - .11f}, {.17f, z - .11f}};
+    for (int k = 0; k <= 8; k++) {
+        const float t = float(k) / 8;
+        hump.push_back({.17f - .34f * t, z - .085f + .1f * std::pow(std::sin(PI * t), 2.f)});
+    }
+    plate(s, .05f, hump, .002f, M_PLAIN, Color(22, 22, 24));
+}
+void stopSign(const Site& s) {  // with a second, round one below
+    pole(s, 2.95f, .036f);
+    plate(s, .045f, regular(0, 2.6f, .36f, 8, PI / 8), .012f, M_STEEL, PLATE);
+    plate(s, .05f, regular(0, 2.6f, .335f, 8, PI / 8), .003f, M_PLAIN, Color(188, 30, 34));
+    if (s.fine) plainLetters(s.m, "STOP", s.P(.054f, -.265f, 2.5f), s.D(0, 1), {0, 1, 0}, .2f, PLATE);
+    plate(s, .045f, regular(0, 1.9f, .3f, 24), .012f, M_STEEL, SIGN_BLUE);
+    if (s.fine) {
+        s.box(.049f, -.02f, .002f, .028f, 1.74f, 1.98f, M_PLAIN, PLATE);
+        plate(s, .05f, {{.17f, 1.93f}, {.02f, 2.06f}, {.02f, 1.8f}}, .002f, M_PLAIN, PLATE);
+    }
+}
+void noTurn(const Site& s) {
+    pole(s, 2.9f, .03f);
+    plate(s, .042f, regular(0, 2.5f, .34f, 28), .012f, M_STEEL, Color(196, 34, 36));
+    plate(s, .047f, regular(0, 2.5f, .265f, 28), .003f, M_PLAIN, PLATE);
+    const Color ink(22, 22, 24);
+    s.box(.05f, -.07f, .002f, .026f, 2.34f, 2.58f, M_PLAIN, ink);
+    s.box(.05f, .0f, .002f, .075f, 2.53f, 2.58f, M_PLAIN, ink);
+    plate(s, .052f, {{.17f, 2.555f}, {.06f, 2.64f}, {.06f, 2.47f}}, .002f, M_PLAIN, ink);
+    const float r = .27f, w = .025f, q = std::sqrt(.5f);
+    plate(s, .054f,
+          {{r * q + w * q, 2.5f + r * q - w * q},
+           {r * q - w * q, 2.5f + r * q + w * q},
+           {-r * q - w * q, 2.5f - r * q + w * q},
+           {-r * q + w * q, 2.5f - r * q - w * q}},
+          .002f, M_PLAIN, Color(196, 34, 36));
+}
+void greenBoards(const Site& s) {  // two boards that point the way
+    s.bar(s.P(0, 0, -.2f), s.P(0, 0, 2.75f), .055f, .05f, s.fine ? 14 : 7, M_STEEL, Color(150, 148, 138), true);
+    s.turned(0, 0, {{.075f, 0}, {.075f, .3f}, {.055f, .32f}}, 14, M_STEEL, Color(66, 68, 68));
+    const Color c(30, 104, 70);
+    for (int k = 0; k < 2; k++) {
+        const Site t(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI + (k ? 62.f : 0.f), s.z, s.fine);
+        const float z = k ? 2.25f : 2.6f;
+        Ring r = oblong(.42f, z, .5f, .135f, .06f);
+        plate(t, .045f, r, .03f, M_STEEL, c);
+        if (!s.fine) continue;
+        for (int i = 0; i < 2; i++)
+            t.box(.047f, .5f, .001f, .28f - .06f * float(i), z + .03f - .075f * float(i), z + .055f - .075f * float(i),
+                  M_PLAIN, Color(214, 220, 214));
+        plate(t, .047f, {{.06f, z}, {.14f, z + .06f}, {.14f, z - .06f}}, .001f, M_PLAIN, Color(214, 220, 214));
+    }
+}
+void booth(const Site& s) {  // closed, with a tent of a roof
+    const Color c(72, 74, 78), top(132, 134, 134);
+    const float h = 1.08f;
+    s.box(0, 0, h + .02f, h + .02f, -.1f, .34f, M_CLOTH, Color(26, 27, 29));
+    s.box(0, 0, h, h, .34f, 2.32f, M_STEEL, c);
+    for (float a : {-h, h})
+        for (float b : {-h, h}) s.box(a, b, .035f, .035f, 0, 2.36f, M_STEEL, c.scale(.6f));
+    if (s.fine)
+        for (int k = 0; k < 4; k++) {
+            const Site t(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI + 90 * float(k), s.z, true);
+            t.box(h + .004f, 0, .004f, h - .08f, .95f, 2.2f, M_STEEL, c.scale(1.22f));
+            t.box(h + .01f, 0, .004f, .012f, .4f, 2.26f, M_PLAIN, c.scale(.5f));
+            t.box(h + .012f, 0, .01f, h - .05f, .9f, .94f, M_STEEL, c.scale(.7f));
+        }
+    const Ring e = cut(h + .1f, h + .1f, .06f), i = cut(.34f, .34f, .05f);
+    s.solid(e, 2.3f, 2.38f, M_STEEL, Color(150, 44, 40), true, true);
+    Ring last = e;
+    float z = 2.38f;
+    for (int k = 1; k <= 4; k++) {  // the cloth sags towards the cap
+        const float t = float(k) / 4, q = std::pow(t, 1.6f);
+        Ring r;
+        for (size_t j = 0; j < e.size(); j++) r.push_back(mix(e[j], i[j], t));
+        s.loft(last, z, r, 2.38f + .36f * q, M_CLOTH, top, k == 4);
+        last = r;
+        z = 2.38f + .36f * q;
+    }
+    s.solid(i, z, z + .07f, M_CLOTH, top.scale(1.1f));
+}
+void recycling(const Site& s, Color ring) {  // a white container with two round mouths on either long side
+    const Color c(222, 222, 214);
+    s.box(0, 0, .6f, .62f, -.05f, .09f, M_CONCRETE, c.scale(.9f));
+    s.loft(cut(.56f, .58f, .06f), .09f, cut(.46f, .57f, .07f), 1.0f, M_CONCRETE, c, false);
+    const int n = s.fine ? 14 : 7;
+    for (int e = -1; e <= 1; e += 2) {  // two barrel vaults side by side
+        const float y0 = float(e) * .285f;
+        for (int k = 0; k < n; k++) {
+            const float a = PI * float(k) / float(n), b = PI * float(k + 1) / float(n);
+            auto p = [&](float x, float t) { return s.P(x, y0 + .285f * std::cos(t), 1.0f + .5f * std::sin(t)); };
+            s.m.quad(p(.42f, a), p(.42f, b), p(-.42f, b), p(-.42f, a), M_CONCRETE, c);
+            for (int f = -1; f <= 1; f += 2) {
+                const float x = float(f) * .42f;
+                const vec3 o = s.P(x, y0, 1.0f);
+                const vec3 q = p(x, f > 0 ? b : a), r = p(x, f > 0 ? a : b);
+                const uint32_t i = s.m.vert(o, s.D(float(f), 0), M_CONCRETE, 0, 0, c);
+                s.m.vert(q, s.D(float(f), 0), M_CONCRETE, 0, 0, c);
+                s.m.vert(r, s.D(float(f), 0), M_CONCRETE, 0, 0, c);
+                s.m.tri(i, i + 1, i + 2);
+            }
+        }
+        for (int f = -1; f <= 1; f += 2) {
+            const Site t(s.m, s.at(float(f) * .425f, y0), std::atan2(s.f.x, s.f.y) * 180 / PI + (f > 0 ? 0.f : 180.f),
+                         s.z, s.fine);
+            const vec3 o = t.P(0, 0, 1.17f), N = t.D(1, 0);
+            s.m.tube(o, o + N * .05f, .2f, .2f, s.fine ? 24 : 10, M_STEEL, ring, true);
+            s.m.tube(o + N * .051f, o + N * .054f, .12f, .12f, s.fine ? 20 : 8, M_PLAIN, Color(20, 21, 22), true);
+        }
+    }
+    for (int e = -1; e <= 1; e += 2) {
+        const float y = float(e) * .575f;
+        s.box(0, y, .15f, .012f, 1.02f, 1.24f, M_PLAIN, Color(40, 26, 24));
+        if (s.fine)
+            for (int k = -1; k <= 1; k += 2)
+                s.bar(s.P(float(k) * .15f, y, .95f), s.P(0, y + float(e) * .006f, .3f), .016f, .016f, 5, M_CONCRETE,
+                      c.scale(.8f));
+    }
+    s.bar(s.P(-.06f, 0, 1.48f), s.P(0, 0, 1.62f), .012f, .012f, 6, M_STEEL, Color(90, 80, 70));
+    s.bar(s.P(.06f, 0, 1.48f), s.P(0, 0, 1.62f), .012f, .012f, 6, M_STEEL, Color(90, 80, 70));
+}
+void pickets(const Site& s, vec2 a, vec2 b, float h, Color c) {
+    const float L = length(b - a);
+    const vec2 d = (b - a) / L;
+    const float heading = std::atan2((s.f * d.x + s.r * d.y).x, (s.f * d.x + s.r * d.y).y) * 180 / PI;
+    const Site t(s.m, s.at(a.x, a.y), heading, s.z, s.fine);
+    for (float z : {h * .28f, h * .74f})
+        t.box(L / 2, -.012f, L / 2, .015f, z, z + .07f, M_WOOD, c.scale(.8f), true, true);
+    const float step = s.fine ? .115f : .23f;
+    for (float x = .05f; x < L; x += step) {
+        const float w = step * .38f;
+        t.solid({{x - w, .004f}, {x + w, .004f}, {x + w, .022f}, {x - w, .022f}}, .05f, h - .06f, M_WOOD, c, false);
+        const vec3 p = t.P(x - w, .013f, h - .06f), q = t.P(x + w, .013f, h - .06f), r = t.P(x, .013f, h);
+        const uint32_t k = t.m.vert(p, t.D(0, 1), M_WOOD, 0, 0, c);
+        t.m.vert(q, t.D(0, 1), M_WOOD, 1, 0, c);
+        t.m.vert(r, t.D(0, 1), M_WOOD, 0, 1, c);
+        t.m.tri(k, k + 1, k + 2);
+        t.m.tri(k, k + 2, k + 1);
+    }
+}
+void tableWithChairs(const Site& s, float x, float y, float turn) {
+    const Color alu(188, 190, 192);
+    const Site t(s.m, s.at(x, y), std::atan2(s.f.x, s.f.y) * 180 / PI + turn, s.z, s.fine);
+    t.bar(t.P(0, 0, .02f), t.P(0, 0, .7f), .03f, .03f, 8, M_ALLOY, alu);
+    t.turned(0, 0, {{.24f, 0}, {.22f, .025f}, {.03f, .04f}}, 14, M_ALLOY, alu);
+    t.turned(0, 0, {{.0f, .7f}, {.34f, .7f}, {.35f, .715f}, {.34f, .73f}, {0, .73f}}, s.fine ? 24 : 10, M_ALLOY, alu);
+    for (int k = 0; k < 3; k++) {
+        const float a = 25 + float(k) * 118;
+        const vec2 p(std::cos(a * PI / 180) * .68f, std::sin(a * PI / 180) * .68f);
+        const vec2 at = t.at(p.x, p.y), to = normalize(t.c - at);
+        const Site c(s.m, at, std::atan2(to.x, to.y) * 180 / PI, s.z, s.fine);
+        for (float u : {-.2f, .2f})
+            for (float v : {-.2f, .2f})
+                c.bar(c.P(u, v, 0), c.P(u * .9f, v * .95f, .44f), .012f, .012f, 5, M_ALLOY, alu);
+        c.box(0, 0, .21f, .21f, .43f, .455f, M_ALLOY, alu.scale(.94f), true, true);
+        for (float v : {-.2f, .2f})
+            c.bar(c.P(-.19f, v, .44f), c.P(-.25f, v * .96f, .84f), .012f, .012f, 5, M_ALLOY, alu);
+        for (float z : {.6f, .7f, .8f})
+            c.box(-.2f - (z - .44f) * .13f, 0, .006f, .195f, z - .03f, z + .03f, M_ALLOY, alu);
+    }
+}
+void cafeTerrace(const Site& s) {  // x across it, y along it; a light roof on posts behind a fence of pickets
+    const float hx = 1.45f, hy = 2.75f, H = 2.55f;
+    const Color wood(122, 78, 48), roof(196, 200, 202);
+    s.box(0, 0, hx, hy, -.1f, .1f, M_WOOD, wood.scale(.9f));
+    for (float x : {-hx + .06f, hx - .06f})
+        for (float y : {-hy + .06f, 0.f, hy - .06f}) s.box(x, y, .05f, .05f, .1f, H, M_WOOD, wood);
+    for (float x : {-hx + .06f, hx - .06f}) s.box(x, 0, .04f, hy, H - .16f, H, M_WOOD, wood, true, true);
+    s.box(0, 0, hx + .1f, hy + .1f, H, H + .05f, M_STEEL, roof, true, true);
+    s.box(0, 0, hx + .12f, hy + .12f, H - .05f, H, M_WOOD, wood.scale(.85f), false, false);
+    pickets(s, {hx, -hy}, {hx, hy}, 1.12f, wood.scale(1.15f));
+    pickets(s, {-hx, hy}, {-hx, -hy}, 1.12f, wood.scale(1.15f));
+    pickets(s, {hx, hy}, {-hx, hy}, 1.12f, wood.scale(1.15f));
+    pickets(s, {-hx, -hy}, {-hx + 1.1f, -hy}, 1.12f, wood.scale(1.15f));
+    if (s.fine)
+        for (float y : {-1.5f, .2f, 1.8f})
+            tableWithChairs(Site(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI, s.z + .1f, true), 0, y, 40 * y);
+}
+void timberPlanter(const Site& s) {
+    Rng g = seeded(s);
+    const Color wood(134, 78, 44);
+    for (float x : {-.62f, .62f}) s.box(x, 0, .03f, 1.7f, 0, .52f, M_WOOD, wood);
+    for (float y : {-1.7f, 1.7f}) s.box(0, y, .65f, .03f, 0, .52f, M_WOOD, wood);
+    s.box(0, 0, .6f, 1.68f, .3f, .44f, M_SOIL, Color(150, 126, 100));
+    for (float x : {-.55f, .55f})
+        for (float y : {-1.6f, 1.6f}) s.box(x, y, .045f, .045f, .5f, 1.72f, M_WOOD, wood.scale(.7f));
+    for (float x : {-.55f, .55f}) s.box(x, 0, .035f, 1.75f, 1.7f, 1.8f, M_WOOD, wood.scale(.7f), true, true);
+    for (int k = -3; k <= 3; k++)
+        s.box(0, float(k) * .5f, .7f, .025f, 1.8f, 1.86f, M_WOOD, wood.scale(.75f), true, true);
+    for (int k = 0; k < 5; k++)
+        bush(s.m, g, s.P(g.range(-.2f, .2f), -1.3f + .65f * float(k), .4f), .36f, g.range(.6f, .95f), 15,
+             s.fine ? 150 : 20, s.fine ? .22f : .45f);
+}
+void umbrellaTree(const Site& s) {
+    Rng g = seeded(s);
+    const Color bark(128, 112, 96);
+    s.bar(s.P(0, 0, -.3f), s.P(.05f, .02f, 1.05f), .15f, .12f, 10, M_BARK, bark);
+    for (int k = 0; k < 6; k++) {
+        const float a = float(k) * PI / 3 + g.f() * .5f;
+        s.bar(s.P(.05f, .02f, .95f), s.P(.75f * std::cos(a), 1.7f * std::sin(a), 1.75f), .08f, .035f, 6, M_BARK, bark);
+    }
+    clippedBlock(s, g, 0, 0, {1.25f, 2.45f}, 1.28f, 2.95f, 3.4f, 6, Color(74, 96, 60), 62);
+}
+void leafDrum(const Site& s) {  // as high as two men, cut round and flat
+    Rng g = seeded(s);
+    const Color core(196, 208, 112);
+    s.turned(0, 0, {{1.28f, 0}, {1.34f, .5f}, {1.35f, 2.1f}, {1.26f, 2.38f}, {1.05f, 2.5f}, {0, 2.54f}},
+             s.fine ? 36 : 16, M_HEDGE, core,
+             [&](float a, float z) { return 1 + .02f * std::sin(a * 7 + z * 3) + .015f * std::sin(a * 13); });
+    for (int n = s.fine ? 1500 : 150; n > 0; n--) {
+        const float a = g.f() * 2 * PI, z = g.range(.05f, 2.9f);
+        const bool top = z > 2.45f;
+        const float r = top ? std::sqrt(g.f()) * 1.2f : 1.36f - (z > 2.1f ? (z - 2.1f) * .5f : 0.f);
+        twig(s.m, g, s.P(r * std::cos(a), r * std::sin(a), top ? 2.52f : z),
+             top ? vec3(0, 1, 0) : normalize(s.D(std::cos(a), std::sin(a), .15f)),
+             (s.fine ? .13f : .3f) * g.range(.8f, 1.2f), 1, clampv(.6f + .16f * z, .5f, 1.f));
+    }
+}
+void flowerBench(const Site& s) {  // a box of geraniums between two seats on legs of iron
+    Rng g = seeded(s);
+    const Color stone(206, 200, 186), iron(38, 40, 40), wood(120, 84, 56);
+    s.box(0, 0, .34f, .62f, .12f, .56f, M_GRANITE, stone, true, true);
+    s.box(0, 0, .22f, .4f, 0, .12f, M_GRANITE, stone.scale(.8f));
+    s.box(0, 0, .28f, .56f, .5f, .565f, M_SOIL, Color(110, 90, 72));
+    for (int k = 0; k < 7; k++) {
+        const vec3 p = s.P(g.range(-.16f, .16f), -.45f + .15f * float(k), .52f);
+        bush(s.m, g, p, .17f, g.range(.24f, .34f), 15, s.fine ? 60 : 12, s.fine ? .12f : .22f);
+        for (int i = 0; i < 2; i++)
+            flowerHead(s.m, g, p + vec3(g.range(-.1f, .1f), g.range(.26f, .36f), g.range(-.1f, .1f)), .055f,
+                       Color(212, 40, 36), s.fine);
+    }
+    for (int e = -1; e <= 1; e += 2) {
+        const float y = float(e) * 1.18f;
+        for (int k = -1; k <= 1; k++) s.box(float(k) * .13f, y, .055f, .52f, .42f, .455f, M_WOOD, wood, true, true);
+        for (float w : {-.38f, .38f}) {
+            vec3 last = s.P(-.22f, y + w, 0);
+            for (int i = 1; i <= 10; i++) {
+                const float t = float(i) / 10;
+                const vec3 p = s.P(-.22f + .44f * t, y + w, .4f * std::sin(PI * t) + .02f);
+                s.bar(last, p, .016f, .016f, 6, M_STEEL, iron);
+                last = p;
+            }
+            s.bar(s.P(-.18f, y + w, .41f), s.P(.18f, y + w, .41f), .014f, .014f, 6, M_STEEL, iron);
+        }
+    }
+}
+void twoStones(const Site& s) {  // blocks of white stone; one has the rim of an ear cut into it, in our own shape
+    const Color c(228, 226, 218);
+    const Site a(s.m, s.at(0, -.55f), std::atan2(s.f.x, s.f.y) * 180 / PI + 8, s.z, s.fine),
+        b(s.m, s.at(.12f, .75f), std::atan2(s.f.x, s.f.y) * 180 / PI - 14, s.z, s.fine);
+    a.loft(cut(.34f, .46f, .04f), -.1f, cut(.31f, .43f, .05f), 1.15f, M_GRANITE, c, true);
+    b.loft(cut(.36f, .4f, .05f), -.1f, cut(.33f, .37f, .06f), .72f, M_GRANITE, c.scale(.97f), true);
+    vec3 last = a.P(.34f, .1f, .3f);
+    for (int k = 1; k <= (s.fine ? 22 : 9); k++) {
+        const float t = float(k) / (s.fine ? 22.f : 9.f), w = lerp(-1.9f, 3.9f, t), r = .27f * (1 - .45f * t);
+        const vec3 p =
+            a.P(.335f - .02f * std::fabs(t - .5f), .02f + r * std::cos(w) * .74f, .62f + r * std::sin(w) * 1.15f);
+        if (k > 1) a.bar(last, p, .042f, .042f, 8, M_GRANITE, c);
+        last = p;
+    }
+}
+// Professor Machado Vilela, whose name the library carries, in the dress of a doctor of Coimbra. The figure is our own
+// (tools/make_figures.py): the real one gave the place, the height, the dress and what is written on the stone.
+void gownedMan(const Site& s) {
+    const Color c(236, 233, 224), bronze(116, 95, 66);
+    s.solid(cut(.98f, .98f, .015f), -.25f, .14f, M_GRANITE, c.scale(.86f));
+    s.solid(cut(.8f, .8f, .015f), .14f, .3f, M_GRANITE, c.scale(.93f));
+    s.solid(cut(.61f, .61f, .012f), .3f, 1.98f, M_GRANITE, c);
+    s.solid(cut(.49f, .49f, .012f), 1.98f, 2.19f, M_GRANITE, c.scale(1.02f));
+    s.solid(cut(.4f, .47f, .01f), 2.19f, 2.27f, M_PLAIN, bronze.scale(.5f));
+    if (s.fine) {
+        const struct {
+            const char* text;
+            float up, size;
+        } line[] = {{"PROFESSOR DOUTOR", 1.62f, .062f},
+                    {"\u00c1LVARO DA COSTA", 1.47f, .078f},
+                    {"MACHADO VILELA", 1.32f, .078f},
+                    {"1871  1956", 1.17f, .062f}};
+        for (auto& l : line) {
+            Mesh none;
+            const vec3 along = s.D(0, 1);
+            const float wide = plainLetters(none, l.text, {}, along, {0, 1, 0}, l.size, c, 0, .012f);
+            plainLetters(s.m, l.text, s.P(.622f, -wide / 2, l.up), along, {0, 1, 0}, l.size, bronze.scale(.62f), .012f,
+                         .012f);
+        }
+    }
+    const float k = 2.25f / 1.74f;
+    meshFigure(
+        s.m, "professor", s.fine, M_BRONZE, bronze, [&](vec3 p) { return s.P(p.z * k, -p.x * k, 2.26f + p.y * k); },
+        [&](vec3 n) { return s.D(n.z, -n.x, n.y); });
+}
+void advertBoard(const Site& s) {  // an empty frame on a foot
+    s.box(0, 0, .14f, .3f, -.1f, .32f, M_STEEL, Color(58, 60, 62));
+    s.box(0, 0, .09f, .68f, .32f, 2.2f, M_STEEL, Color(70, 73, 75), true, true);
+    for (int e = -1; e <= 1; e += 2) s.box(float(e) * .091f, 0, .003f, .6f, .42f, 2.1f, M_PLAIN, Color(206, 212, 210));
+}
+void ticketMachine(const Site& s) {
+    s.box(0, 0, .16f, .2f, 0, 1.62f, M_STEEL, Color(152, 158, 162));
+    s.box(0, 0, .18f, .22f, 1.62f, 1.7f, M_STEEL, Color(120, 126, 130), true, true);
+    s.box(.163f, 0, .004f, .13f, 1.12f, 1.4f, M_PLAIN, Color(44, 60, 72));
+    s.box(.163f, 0, .004f, .16f, 1.44f, 1.58f, M_PLAIN, SIGN_BLUE);
+    if (s.fine) s.box(.17f, .02f, .012f, .06f, .72f, .84f, M_PLAIN, Color(30, 32, 34));
+    const Site t(s.m, s.at(-.1f, .55f), std::atan2(s.f.x, s.f.y) * 180 / PI, s.z, s.fine);
+    pole(t, 2.6f);
+    plate(t, .04f, oblong(0, 2.35f, .24f, .22f, .02f), .012f, M_STEEL, SIGN_BLUE);
+    plainLetters(t.m, "P", t.P(.043f, -.11f, 2.2f), t.D(0, 1), {0, 1, 0}, .28f, PLATE);
+}
+void steelDrum(const Site& s) {  // a waste bin sunk into the ground
+    s.box(0, 0, .6f, .6f, -.1f, .06f, M_CONCRETE, Color(176, 172, 164));
+    s.turned(0, 0, {{.33f, .06f}, {.33f, .92f}, {.35f, .94f}, {.35f, 1.0f}, {.2f, 1.06f}, {0, 1.07f}}, s.fine ? 28 : 12,
+             M_ALLOY, Color(176, 180, 182));
+    s.box(.33f, 0, .02f, .16f, .66f, .84f, M_PLAIN, Color(30, 31, 33));
+}
+
+}  // namespace
+
+bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
+    if (model == "square lantern") squareLantern(s);
+    else if (model == "parking sign") parkingSign(s);
+    else if (model == "hump sign") triangleSign(s);
+    else if (model == "stop sign") stopSign(s);
+    else if (model == "no turn") noTurn(s);
+    else if (model == "green boards") greenBoards(s);
+    else if (model == "booth") booth(s);
+    else if (model == "recycling")
+        recycling(s, f && f->is("colour", "yellow") ? Color(222, 170, 40)
+                     : f && f->is("colour", "blue") ? Color(44, 96, 176)
+                                                    : Color(52, 140, 74));
+    else if (model == "cafe terrace") cafeTerrace(s);
+    else if (model == "timber planter") timberPlanter(s);
+    else if (model == "umbrella tree") umbrellaTree(s);
+    else if (model == "leaf drum") leafDrum(s);
+    else if (model == "two stones") twoStones(s);
+    else if (model == "flower bench") flowerBench(s);
+    else if (model == "gowned man") gownedMan(s);
+    else if (model == "advert board") advertBoard(s);
+    else if (model == "ticket machine") ticketMachine(s);
+    else if (model == "steel drum") steelDrum(s);
+    else return false;
+    return true;
+}
+// Tables for the terrace of the pavilion, see pavilion.cpp.
+void meshTable(const Site& s, float x, float y, float turn) { tableWithChairs(s, x, y, turn); }
+
+}  // namespace vv

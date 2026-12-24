@@ -1,4 +1,4 @@
-// The civic centre: library, court, town hall, stone manor and the paved squares between them. The outlines come from
+// The civic centre: library, town hall, stone manor and the paved squares between them. The outlines come from
 // the map; storeys, openings, ornament and planting were modelled after street-level and aerial photographs of the
 // real place (docs/DATA.md says what is measured and what was judged by eye).
 #include "facade.h"
@@ -26,7 +26,7 @@ static void downpipe(Mesh& m, const Wall& q, float u, float z0, float z1) {
 }
 
 // A picture of blue and white tiles: a frame of scrolls round lines of writing, not to be read from the street.
-static void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, float high) {
+void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, float high) {
     const Color blue(58, 92, 158), pale(150, 176, 214);
     auto R = [&](float a, float b, float c, float d, Color k, float o) {
         q.rect(m, u + a * wide, u + b * wide, z + c * high, z + d * high, .031f + o, M_PLAIN, k);
@@ -51,7 +51,7 @@ static void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, fl
     for (float x = -.5f; x < .5f; x += .1111f) R(x, x + .0025f, -.5f, .5f, Color(206, 210, 214), .004f);
 }
 // The old street lantern on a curled bracket.
-static void wallLantern(Mesh& m, const Wall& q, float u, float z) {
+void wallLantern(Mesh& m, const Wall& q, float u, float z) {
     const Color iron(30, 32, 34);
     m.tube(q.P(u, z - .55f, .02f), q.P(u, z + .1f, .02f), .018f, .018f, 6, M_STEEL, iron);
     m.tube(q.P(u, z, .02f), q.P(u, z + .06f, .68f), .016f, .014f, 6, M_STEEL, iron);
@@ -150,151 +150,8 @@ void eaveTiles(Mesh& m, vec3 a, vec3 b, vec3 out, Color c, float step) {
     }
 }
 
-// ---------------------------------------------------------------- the library, in the former town hall. Its front
-// looks north over the square: a granite centre with three arches, one long balcony and the arms in a round gable.
-// Heights and places of the openings were measured on two pictures of June 2026 (one of the front, one of the east
-// side); P is the pavement at its foot.
-void meshLibrary(const World& w, const Building& b, Mesh& m) {
-    float lo, hi;
-    w.ter.range(b.fp, lo, hi);
-    const float P = hi + .05f, z0 = P + .6f, z1 = P + 5.15f, z2 = P + 9.25f, H = 3.95f;
-    const Ring& r = b.fp;
-    const Color st(204, 184, 152), dk(178, 162, 136), green(28, 52, 42);
-    Trim t;
-    t.w = .23f;
-    t.out = .06f;
-    t.col = st;
-    t.depth = .22f;
-    t.reveal = st;
-    t.door = Color(74, 50, 36);
-    t.pane = 3;
-    for (size_t i = 0; i < r.size(); i++) {
-        Wall q(r[i], r[(i + 1) % r.size()]);
-        const bool north = dot(q.n, SOUTH) < -.9f, south = dot(q.n, SOUTH) > .9f, east = dot(q.n, EAST) > .9f;
-        const float c = q.L / 2;
-        const uint32_t seed = uint32_t(i * 911 + 5);
-        q.rect(m, 0, q.L, lo - .6f, P - .05f, 0, M_GRANITE, dk);
-        q.slab(m, 0, q.L, P - .3f, z0, 0, .07f, M_GRANITE, dk.scale(.96f));
-        for (float u = 1.4f; u < q.L; u += 1.55f)
-            q.slab(m, u - .004f, u + .004f, P - .2f, z0 - .01f, .07f, .073f, M_PLAIN, Color(92, 82, 66));
-        auto windows = [&](const Wall& e, const std::vector<float>& at) {
-            std::vector<Open> g, u;
-            for (float x : at) {
-                g.push_back({x - .515f, x + .515f, P + 1.5f, P + 3.86f, OK::Window, false, 0, 0});
-                u.push_back({x - .515f, x + .515f, P + 6.62f, P + 8.92f, OK::Window, false, 0, 0});
-            }
-            face(m, e, z0, z1, g, t, M_PLASTER, WHITE, seed);
-            face(m, e, z1, z2, u, t, M_PLASTER, WHITE, seed + 7);
-            for (auto& k : g) sashes(m, e, k.u0, k.u1, k.z0, k.z1, .42f, green, false);
-            for (auto& k : u) sashes(m, e, k.u0, k.u1, k.z0, k.z1, 0, green, false);
-            if (north)
-                for (float x : at)
-                    for (float z : {P + 4.09f, P + 9.15f}) {
-                        e.slab(m, x - .85f, x + .85f, z - .13f, z - .02f, 0, .075f, M_GRANITE,
-                               st);  // ears and a small cornice
-                        e.slab(m, x - .9f, x + .9f, z - .02f, z + .09f, 0, .19f, M_GRANITE, st.scale(.95f));
-                    }
-        };
-        if (!north) {
-            const int n = south ? 7 : 8;
-            std::vector<float> at;
-            for (int k = 0; k < n; k++) at.push_back(2.8f + (q.L - 5.6f) * float(k) / float(n - 1));
-            windows(q, at);
-            for (float u : {1.45f, q.L * .63f, q.L - 1.05f}) downpipe(m, q, u, P + .05f, z2);
-            if (east) {  // tile picture between the middle windows
-                const float u = at[3] + 1.33f;
-                q.slab(m, u - .7f, u + .7f, P + 4.12f, P + 5.02f, 0, .03f, M_PLASTER, Color(232, 236, 240));
-                tilePicture(m, q, u, P + 4.57f, 1.36f, .88f);
-                const float k = 2.2f;  // box of the electricity company
-                q.slab(m, k, k + .62f, P, P + 1.02f, 0, .26f, M_CONCRETE, Color(196, 190, 180));
-                q.slab(m, k - .03f, k + .65f, P + 1.02f, P + 1.08f, 0, .3f, M_CONCRETE, Color(184, 178, 168));
-                wallLantern(m, q, .35f, P + 4.75f);
-            }
-        } else {
-            Wall a = part(q, 0, c - H), e = part(q, c + H, q.L), k = part(q, c - H, c + H, .28f);
-            windows(a, {2.6f, 5.65f});
-            windows(e, {e.L - 5.65f, e.L - 2.6f});
-            Wall(q.at(c - H), q.at(c - H, .28f)).rect(m, 0, .28f, lo - .6f, z2, 0, M_GRANITE, st);
-            Wall(q.at(c + H, .28f), q.at(c + H)).rect(m, 0, .28f, lo - .6f, z2, 0, M_GRANITE, st);
-            k.rect(m, 0, H - .8f, lo - .6f, z0, 0, M_GRANITE, dk);
-            k.rect(m, H + .8f, k.L, lo - .6f, z0, 0, M_GRANITE, dk);
-            Trim s = t;
-            s.w = .2f;
-            const std::vector<Open> low = {{H - 2.95f, H - 1.65f, z0 + .45f, P + 4.4f, OK::Arch, true, 0, 0},
-                                           {H - .8f, H + .8f, z0, P + 4.62f, OK::Void, true, 0, 0},
-                                           {H + 1.65f, H + 2.95f, z0 + .45f, P + 4.4f, OK::Arch, true, 0, 0}},
-                                    high = {{H - 2.92f, H - 1.68f, z1 + .3f, z2 - .32f, OK::French, true, 0, 0},
-                                            {H - .66f, H + .66f, z1 + .3f, z2 - .2f, OK::French, true, 0, 0},
-                                            {H + 1.68f, H + 2.92f, z1 + .3f, z2 - .32f, OK::French, true, 0, 0}};
-            face(m, k, z0, z1, low, s, M_GRANITE, st, seed);
-            face(m, k, z1, z2, high, s, M_GRANITE, st, seed + 9);
-            sashes(m, k, low[0].u0, low[0].u1, low[0].z0, low[0].z1, .5f, green, true);
-            sashes(m, k, low[2].u0, low[2].u1, low[2].z0, low[2].z1, .5f, green, true);
-            for (auto& o : high) sashes(m, k, o.u0, o.u1, o.z0, o.z1, .55f, green, true);
-            for (float u : {0.f, k.L - .5f}) k.slab(m, u, u + .5f, P - .2f, z2, 0, .1f, M_GRANITE, st);
-            for (float u : {H - 1.36f, H + 1.0f}) {
-                k.slab(m, u, u + .36f, z0, z1 - .7f, 0, .08f, M_GRANITE, st);
-                k.slab(m, u, u + .36f, z1 + .3f, z2, 0, .08f, M_GRANITE, st);
-            }
-            for (float u = .55f; u < k.L; u += (k.L - 1.1f) / 6) {  // brackets under the balcony
-                k.slab(m, u - .11f, u + .11f, z1 - .5f, z1 - .02f, 0, .3f, M_GRANITE, st);
-                k.slab(m, u - .11f, u + .11f, z1 - .28f, z1 - .02f, .3f, .72f, M_GRANITE, st.scale(.97f));
-            }
-            ironBalcony(m, k, .1f, k.L - .1f, z1 + .2f, 1.0f, st);
-            // round gable with the arms of the municipality
-            const float zg = z2 + .85f;
-            k.slab(m, -.05f, k.L + .05f, zg - .02f, zg + .3f, -.45f, .2f, M_GRANITE, dk);
-            lunette(m, k, H, zg + .28f, 3.4f, 2.6f, -.35f, .06f, M_GRANITE, dk);
-            lunette(m, k, H, zg + .28f, 3.52f, 2.72f, -.4f, .2f, M_GRANITE, dk.scale(.95f), .89f);
-            arms(m, part(k, 0, k.L, .06f), H, zg + .42f, 1.42f);
-            for (int s2 = -1; s2 <= 1; s2 += 2) {  // scrolls at its foot
-                disc(m, k, H + 2.1f * float(s2), zg + .85f, .42f, .42f, .12f, M_GRANITE, dk, 18);
-                disc(m, k, H + 2.1f * float(s2), zg + .85f, .26f, .26f, .16f, M_GRANITE, st, 14);
-                pinnacle(m, k.at(H + (H - .1f) * float(s2), -.12f), q.d, zg + .3f, .8f);
-            }
-            {  // the way in goes down to the pavement: four steps inside, the leaves folded back
-                const float deep = 1.9f;
-                const Color shade(120, 108, 90), wood(82, 54, 40);
-                for (float u : {H - .8f, H + .8f}) {
-                    const Wall j = u < H ? Wall(k.at(u), k.at(u, -deep)) : Wall(k.at(u, -deep), k.at(u));
-                    j.rect(m, 0, deep, P - .1f, P + 3.82f, 0, M_GRANITE, shade);
-                    j.rect(m, u < H ? .35f : deep - 1.25f, u < H ? 1.25f : deep - .35f, P + .62f, P + 3.7f, .04f,
-                           M_DOOR, wood.withA(255));
-                }
-                for (int n = 0; n < 4; n++)
-                    m.box(k.at(H, -.45f - .3f * float(n) - .5f), q.d, .8f, .5f, P - .2f, P + .15f * float(n + 1),
-                          M_GRANITE, st.scale(.7f));
-                k.rect(m, H - .8f, H + .8f, P, P + 4.62f, -deep, M_PLAIN, Color(34, 30, 28));
-            }
-            for (float u : {c - H - .45f, c + H + .45f}) wallLantern(m, q, u, P + 4.6f);
-        }
-    }
-    // corner piers in courses, string course, cornice in three steps, round tiles along its edge
-    quoins(m, r, P - .25f, z2, .82f, .09f);
-    quoins(m, r, P - .28f, z0 + .28f, .86f, .16f);
-    for (size_t i = 0; i < r.size(); i++) {
-        const Wall q(r[i], r[(i + 1) % r.size()]);
-        for (float z = z0 + .75f; z < z2 - .2f; z += .52f)
-            for (float u : {-.09f, q.L - .82f})
-                q.slab(m, u, u + .91f, z, z + .008f, .09f, .093f, M_PLAIN, Color(96, 86, 68));
-    }
-    auto ledge = [&](float z, float h, float out, Color c) { band(m, r, z, z + h, out, c); };
-    ledge(z1, .1f, .1f, st);
-    ledge(z1 + .1f, .12f, .13f, st);
-    ledge(z1 + .22f, .08f, .18f, st.scale(.95f));
-    ledge(z2 - .05f, .25f, .1f, st);
-    ledge(z2 + .2f, .2f, .2f, st.scale(.97f));
-    ledge(z2 + .4f, .22f, .34f, st);
-    ledge(z2 + .62f, .23f, .5f, dk);
-    const float pitch = .42f, eave = z2 + .87f + .5f * pitch;
-    hipRoof(m, r, .5f, eave, pitch, 9, TILES, dk);
-    for (size_t i = 0; i < r.size(); i++) {
-        const Wall q(r[i], r[(i + 1) % r.size()]);
-        if (dot(q.n, SOUTH) < -.9f) {  // the round gable stands before the middle of the front
-            eaveTiles(m, q.P(-.5f, z2 + .92f, .56f), q.P(q.L / 2 - H - .1f, z2 + .92f, .56f), q.N(), TILES, .21f);
-            eaveTiles(m, q.P(q.L / 2 + H + .1f, z2 + .92f, .56f), q.P(q.L + .5f, z2 + .92f, .56f), q.N(), TILES, .21f);
-        } else eaveTiles(m, q.P(-.5f, z2 + .92f, .56f), q.P(q.L + .5f, z2 + .92f, .56f), q.N(), TILES, .21f);
-    }
+// The glazed lantern on the ridge of the library and the dormer on its southern slope.
+void roofLantern(Mesh& m, const Ring& r, float eave, float pitch) {
     OBB o = orientedBox(r);
     const float top = eave + std::min(o.hu, o.hv) * pitch;
     {  // lantern with an iron finial at the top, dormer on the south slope
@@ -319,165 +176,6 @@ void meshLibrary(const World& w, const Building& b, Mesh& m) {
         q = Wall(q.at(q.L), q.at(0));
         if (dot(q.n, SOUTH) < 0) q = Wall(q.at(q.L), q.at(0));
         q.rect(m, .22f, q.L - .22f, z + .1f, z + .9f, .01f, M_GLASS, Color(50, 50, 20, 0));
-    }
-}
-
-// ---------------------------------------------------------------- the court: long white front with small iron
-// balconies, dark roofs, a taller north block with obelisks and an open gallery beside it
-void meshCourt(const World& w, const Building& b, Mesh& m) {
-    const Color dark(116, 102, 96);
-    float lo, hi;
-    w.ter.range(b.fp, lo, hi);
-    const Wall E(vec2(-20.7f, 19.5f),
-                 vec2(-8.1f, 61.9f));  // from the south end to the north corner, seen from the square
-    const float z0 = std::max(w.ter.at(E.at(12, 1)), w.ter.at(E.at(36, 1))) + .35f, z1 = z0 + 4.3f, z2 = z1 + 4.3f,
-                D = 17.3f, S = 35.9f, z3 = z2 + 1.35f;
-    const Ring& r = b.fp;
-    const Wall N = wallNear(r, {-16.4f, 64.4f}), G = wallNear(r, {-34.9f, 63.6f});
-    Trim t;
-    t.w = .2f;
-    t.out = .05f;
-    t.col = GRANITE;
-    t.depth = .28f;
-    t.reveal = WHITE;
-    t.door = Color(64, 44, 34);
-    for (size_t i = 0; i < r.size(); i++) {
-        Wall q(r[i], r[(i + 1) % r.size()]);
-        const uint32_t seed = uint32_t(i * 577 + 3);
-        q.rect(m, 0, q.L, lo - .6f, z0, 0, M_ASHLAR, GRANITE_DK);
-        q.slab(m, 0, q.L, z0, z0 + .6f, 0, .06f, M_ASHLAR, GRANITE);
-        if (length(q.a - E.a) < 2 && q.L > 40) {  // the front
-            const float P = 19.6f;
-            std::vector<Open> g, u;
-            for (int k = 0; k < 11; k++) {
-                float x = 2.1f + 3.12f * float(k);
-                if (std::fabs(x - P) < 2.9f || x > S - 1.6f) continue;
-                g.push_back({x - .6f, x + .6f, z0 + 1.15f, z0 + 3.35f, OK::Window, false, 0, 0});
-                u.push_back({x - .6f, x + .6f, z1 + .06f, z1 + 2.85f, OK::French, false, 0, 0});
-            }
-            Open door{P - 1.35f, P + 1.35f, z0 + .02f, z0 + 3.5f, OK::Door, false, 0, 0},
-                over{P - 1.35f, P + 1.35f, z1 + .1f, z1 + 2.9f, OK::Window, false, 0, 0};
-            std::vector<Open> g2 = g, u2 = u;
-            g2.push_back(door);
-            u2.push_back(over);
-            face(m, q, z0, z1, g2, t, M_PLASTER, WHITE, seed);
-            face(m, q, z1, z2, u2, t, M_PLASTER, WHITE, seed + 9);
-            for (auto& k : g) sashes(m, q, k.u0, k.u1, k.z0, k.z1, 0, Color(222, 222, 216), false);
-            for (auto& k : u) sashes(m, q, k.u0, k.u1, k.z0, k.z1, .55f, Color(222, 222, 216), false);
-            for (auto& k : g)  // window grilles
-                m.quad(q.P(k.u0, k.z0, .03f), q.P(k.u1, k.z0, .03f), q.P(k.u1, k.z1, .03f), q.P(k.u0, k.z1, .03f),
-                       q.N(), M_RAIL, IRON, {0, 0}, {k.u1 - k.u0, 1});
-            for (auto& k : u) {
-                ironBalcony(m, q, k.u0 - .3f, k.u1 + .3f, z1 + .02f, .46f, GRANITE);
-                q.slab(m, k.u0 - .36f, k.u1 + .36f, k.z1 + .26f, k.z1 + .42f, 0, .24f, M_GRANITE, GRANITE);
-            }
-            for (float s : {P - 2.15f, P + 1.6f})
-                q.slab(m, s, s + .55f, z0 - .3f, z1 + 3.5f, 0, .38f, M_GRANITE, GRANITE);
-            q.slab(m, P - 1.6f, P + 1.6f, z0 + 3.6f, z1 + .02f, 0, .3f, M_GRANITE, GRANITE);
-            q.slab(m, P - 2.35f, P + 2.35f, z1 + 3.1f, z1 + 3.75f, 0, .52f, M_GRANITE, GRANITE);
-            steps(m, q.at(P), q.d, q.n, 2.2f, z0, std::min(z0 - .1f, w.ter.at(q.at(P, 1.2f)) + .02f));
-            {  // the blank end wall carries a stone relief
-                const float c = (S + q.L) / 2;
-                q.slab(m, c - 1.35f, c + 1.35f, z0 + 2.2f, z0 + 7.1f, 0, .1f, M_GRANITE, GRANITE);
-                q.slab(m, c - .34f, c + .34f, z0 + 2.7f, z0 + 5.7f, .1f, .26f, M_GRANITE, GRANITE_DK);
-                disc(m, q, c, z0 + 6.05f, .3f, .36f, .24f, M_GRANITE, GRANITE_DK, 14);
-                q.slab(m, c - 1.f, c + 1.f, z0 + 5.1f, z0 + 5.3f, .1f, .2f, M_GRANITE, GRANITE_DK);
-                for (float s : {-.95f, .95f})
-                    disc(m, q, c + s, z0 + 4.55f, .27f, .13f, .16f, M_GRANITE, GRANITE_DK, 12);
-            }
-        } else if (length(q.at(q.L / 2) - N.at(N.L / 2)) < 1) {  // north end: arms above one tall window
-            const float c = q.L / 2;
-            Open tall{c - .85f, c + .85f, z0 + 1.3f, z0 + 5.6f, OK::Window, false, 0, 0};
-            Trim k = t;
-            k.w = .38f;
-            k.out = .12f;
-            face(m, q, z0, z2, {tall}, k, M_PLASTER, WHITE, seed);
-            m.quad(q.P(tall.u0, tall.z0, .05f), q.P(tall.u1, tall.z0, .05f), q.P(tall.u1, tall.z1, .05f),
-                   q.P(tall.u0, tall.z1, .05f), q.N(), M_RAIL, IRON, {0, 0}, {1.7f, 1});
-            arms(m, q, c, z0 + 6.35f, 1.7f);
-        } else if (length(q.at(q.L / 2) - G.at(G.L / 2)) < 1) {  // upper gallery on columns
-            const float d = 2.3f, zt = z2 - .75f;
-            std::vector<Open> g;
-            const int n = 5;
-            for (int k = 0; k < n; k++) {
-                float x = q.L * (float(k) + .5f) / float(n);
-                g.push_back({x - .65f, x + .65f, z0 + 1.f, z0 + 3.3f, OK::Window, false, 0, 0});
-            }
-            face(m, q, z0, z1, g, t, M_PLASTER, WHITE, seed);
-            Wall in = part(q, .3f, q.L - .3f, -d);
-            std::vector<Open> u;
-            for (int k = 0; k < n; k++) {
-                float x = in.L * (float(k) + .5f) / float(n);
-                u.push_back({x - .65f, x + .65f, z1 + .05f, z1 + 2.6f, OK::French, false, 0, 0});
-            }
-            face(m, in, z1, zt, u, t, M_PLASTER, WHITE, seed + 5);
-            for (int s = 0; s < 2; s++) {
-                float x = s ? q.L - .3f : .3f;
-                Wall e = s ? Wall(q.at(x), q.at(x, -d)) : Wall(q.at(x, -d), q.at(x));
-                e.rect(m, 0, d, z1, zt, 0, M_PLASTER, WHITE);
-                q.rect(m, s ? x : 0, s ? q.L : x, z1, zt, 0, M_PLASTER, WHITE);
-            }
-            m.quad(q.P(0, z1, 0), q.P(q.L, z1, 0), q.P(q.L, z1, -d), q.P(0, z1, -d), {0, 1, 0}, M_SETT,
-                   Color(206, 200, 190), {0, 0}, {q.L, d});
-            m.quad(q.P(0, zt, -d), q.P(q.L, zt, -d), q.P(q.L, zt, 0), q.P(0, zt, 0), {0, -1, 0}, M_PLASTER, WHITE,
-                   {0, 0}, {q.L, d});
-            q.rect(m, 0, q.L, zt, z2, 0, M_PLASTER, WHITE);
-            q.slab(m, 0, q.L, z1 - .2f, z1 + .02f, 0, .1f, M_GRANITE, GRANITE);
-            for (int k = 0; k <= n; k++) {
-                float x = .3f + (q.L - .6f) * float(k) / float(n);
-                q.slab(m, x - .24f, x + .24f, z1, z1 + .3f, -.44f, .02f, M_GRANITE, GRANITE);
-                m.tube(q.P(x, z1 + .3f, -.21f), q.P(x, zt - .25f, -.21f), .19f, .16f, 12, M_GRANITE, GRANITE);
-                q.slab(m, x - .26f, x + .26f, zt - .25f, zt, -.47f, .05f, M_GRANITE, GRANITE);
-                if (k < n)
-                    railing(m, q.P(x + .2f, z1, -.2f), q.P(.3f + (q.L - .6f) * float(k + 1) / float(n) - .2f, z1, -.2f),
-                            1.05f, IRON);
-            }
-        } else {
-            const int n = q.L > 5 ? int(q.L / 3.4f) : 0;
-            std::vector<Open> g, u;
-            for (int k = 0; k < n; k++) {
-                float x = q.L * (float(k) + .5f) / float(n);
-                g.push_back({x - .6f, x + .6f, z0 + 1.15f, z0 + 3.2f, OK::Window, false, 0, 0});
-                u.push_back({x - .6f, x + .6f, z1 + .95f, z1 + 3.f, OK::Window, false, 0, 0});
-            }
-            face(m, q, z0, z1, g, t, M_PLASTER, WHITE, seed);
-            face(m, q, z1, z2, u, t, M_PLASTER, WHITE, seed + 9);
-        }
-    }
-    quoins(m, r, z0, z2, .55f, .06f);
-    band(m, r, z2 - .05f, z2 + .22f, .22f);
-    // everything south and west of the taller block shares one hipped roof
-    Ring low = {E.at(0), E.at(S), E.at(S, -D), G.at(0), G.at(G.L)};
-    if (length(G.at(0) - vec2(-26.4f, 61.1f)) > 3) std::swap(low[3], low[4]);
-    for (vec2 p :
-         {vec2(-47.3f, 52.9f), vec2(-30.3f, 47.9f), vec2(-39.5f, 16.8f), vec2(-24.5f, 12.4f), vec2(-22.2f, 19.9f)})
-        low.push_back(p);
-    makeCCW(low);
-    hipRoof(m, low, .55f, z2 + .22f + .55f * .4f, .4f, 7, dark, WHITE);
-    auto rims = [&](const Ring& e, float over, float z) {
-        const Ring o = toPolys(inflate({toPath(e)}, over, true))[0].outer;
-        for (size_t i = 0; i < o.size(); i++) {
-            const Wall q(o[i], o[(i + 1) % o.size()]);
-            if (q.L > .6f) eaveTiles(m, q.P(0, z, .02f), q.P(q.L, z, .02f), q.N(), dark);
-        }
-    };
-    rims(low, .55f, z2 + .3f);
-    Ring head = {E.at(S), E.at(E.L), E.at(E.L, -D), E.at(S, -D)};
-    makeCCW(head);
-    walls(m, head, z2, z3, M_PLASTER, WHITE);
-    band(m, head, z3 - .05f, z3 + .3f, .3f);
-    hipRoof(m, head, .25f, z3 + .3f + .25f * .42f, .42f, 5, dark, WHITE);
-    rims(head, .25f, z3 + .38f);
-    for (float u : {.9f, 3.2f, N.L - 3.2f, N.L - .9f}) {
-        vec2 p = N.at(u, -.1f);
-        m.box(p, N.d, .34f, .34f, z3 + .3f, z3 + .85f, M_GRANITE, GRANITE);
-        Ring q = rectRing(p, N.d, .24f, .24f), s = rectRing(p, N.d, .13f, .13f);
-        for (size_t i = 0; i < 4; i++) {
-            size_t j = (i + 1) % 4;
-            m.quad(toWorld(q[i], z3 + .85f), toWorld(q[j], z3 + .85f), toWorld(s[j], z3 + 2.7f),
-                   toWorld(s[i], z3 + 2.7f), M_GRANITE, GRANITE);
-        }
-        pyramid(m, p, N.d, .13f, z3 + 2.7f, .3f, M_GRANITE, GRANITE);
     }
 }
 

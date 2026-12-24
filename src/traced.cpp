@@ -1,7 +1,7 @@
 // data/traced.geojson: buildings, trees and ground in the middle of the town, traced by eye from the 2025 aerial photo
 // of Direção-Geral do Território and checked against street-level pictures. Inside the "traced" outline nothing else
 // is used except the landmarks and the streets. The file can be edited in QGIS or geojson.io.
-#include "world.h"
+#include "facade.h"
 
 namespace vv {
 
@@ -191,7 +191,10 @@ void World::drawnBuildings() {
             b.levels = std::max(1, int(f.num("floors", 2)));
         }
         if (!f.get("landmark").empty()) {  // it has a model of its own
-            b.landmark = f.is("landmark", "wayside") ? LM_WAYSIDE : LM_ACADEMY;
+            b.landmark = f.is("landmark", "wayside")    ? LM_WAYSIDE
+                         : f.is("landmark", "pavilion") ? LM_PAVILION
+                                                        : LM_ACADEMY;
+            if (b.landmark == LM_PAVILION) b.fp = pavilionOutline();
             b.kind = f.is("landmark", "wayside") ? BK::Church : BK::Public;
         }
         b.seen = b.landmark || b.frontSet ? !f.is("unseen", "1")

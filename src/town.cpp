@@ -169,6 +169,7 @@ void World::parseBuildings() {
         if (id > 0)
             for (vec2& p : r) p.x += OUTLINE_DX;
         r = simplify(r, .12f);
+        if (id == 159377839) r = courtOutline();
         if (r.size() < 3) return;
         makeCCW(r);
         vec2 c = centroid(r);
@@ -411,8 +412,11 @@ void World::occupancy() {
         else if (b.landmark) mark(b.fp, OC_AREA, 6.f);
     // the square in front of the town hall and the one north of the library
     mark(plaza, OC_AREA);
-    square = {{-22, 19.5f}, {-20.7f, 12}, {-19.2f, 15.5f}, {-9.8f, 12.6f}, {-8.6f, 15.2f}, {15.6f, 7.9f},
-              {23.9f, 5},   {26, 5},      {44, 62},        {29.5f, 60},    {-9, 72.5f},    {-9.4f, 62}};
+    square = {{-21.57f, 20.1f}, {-22.96f, 20.53f}, {-25.21f, 13.33f}, {-20.7f, 12},      {-19.2f, 15.5f},
+              {-9.8f, 12.6f},   {-8.6f, 15.2f},    {15.6f, 7.9f},     {17.3f, 10.6f},    {18.9f, 12},
+              {19.01f, 13.99f}, {23.71f, 28.55f},  {27.47f, 39.94f},  {31.16f, 51.78f},  {26.2f, 58.6f},
+              {7.03f, 64.82f},  {-25.82f, 75.05f}, {-29.97f, 61.73f}, {-25.91f, 60.47f}, {-24.17f, 66.05f},
+              {-8.75f, 61.25f}};
     mark(square, OC_AREA);
     for (auto& b : buildings) {
         Building c = b;

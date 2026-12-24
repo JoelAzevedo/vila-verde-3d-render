@@ -5,7 +5,7 @@
 
 namespace vv {
 
-static const Color SETTS(214, 213, 211),  // tint of the granite streets
+static const Color SETTS(206, 210, 214),  // tint of the granite streets
     CUBES(184, 180, 175);                 // and of the pavements of the town where nothing else is noted
 static vec2 miter(const std::vector<vec2>& p, size_t i) {  // left normal at a polyline vertex, lengthened on bends
     vec2 a = i ? normalize(p[i] - p[i - 1]) : normalize(p[1] - p[0]),
@@ -153,8 +153,10 @@ void World::parseRoads() {
             if (r.v.empty() || r.v.back() != id) r.v.push_back(id);
         }
         if (r.v.size() < 2) continue;
+        bool gone = false;     // drawn by hand instead
         for (auto& d : drawn)  // measured on the aerial photo
             if (d.kind == "street" && std::atoll(d.f->get("way").c_str()) == w.id) {
+                gone = d.f->is("drop", "1");
                 r.hw = d.f->num("width", 2 * r.hw) / 2;
                 r.walk = d.f->num("walk", r.walk);
                 std::istringstream list(d.f->get("bays"));  // "left 5 212 327 right 2 0 400"
@@ -167,6 +169,7 @@ void World::parseRoads() {
                 if (d.f->is("surface", "setts")) r.surf = Surf::Sett;
                 if (d.f->is("surface", "asphalt")) r.surf = Surf::Asphalt;
             }
+        if (gone) continue;
         narrow(r);
         roads.push_back(std::move(r));
     }
@@ -327,6 +330,7 @@ void World::shapeTerrain() {
     raisePlaza();
     raiseTerrace();
     raiseYard();
+    raiseCourt();
     // 4. stream beds, except where a street crosses on an embankment
     for (auto& s : streams) {
         if (s.culvert) continue;
@@ -602,7 +606,7 @@ void World::surfaces() {
     Paths hard = unite(asphalt, sett);
     Paths park, stony, sandy, slabs, cinder, bands, faced;  // car parks by surface, paved ground, running track
     for (auto& a : areas)
-        if (a.kind == AK::Parking || a.kind == AK::Forecourt)
+        if ((a.kind == AK::Parking || a.kind == AK::Forecourt) && !(a.id > 0 && redrawn(a.c)))
             for (auto& q : toPaths(a.p))
                 (a.surf == Surf::Sett ? stony : a.surf == Surf::Dirt ? sandy : park).push_back(q);
     Paths noway;  // where the footways of the map are not the ones on the ground
@@ -694,23 +698,27 @@ void World::surfaces() {
     pave(stony, cSurf, M_SETT, SETTS.scale(.985f), 0, false);
     drapeAll(sandy, cSurf, M_GRAVEL, Color(240, 224, 200));
     drapeAll(slabs, cSurf, M_PAVER, Color(226, 220, 208), .01f);
-    for (auto& d : drawn) {  // yards of concrete, tiles, setts
+    auto face = [&](const Paths& own, const Drawn& d, float lift) {  // concrete, tiles, setts, slabs, earth
         const std::string& look = d.f->get("look");
+        Color c(214, 210, 200);
+        const bool set = isColour(d.f->get("tint"), c);
+        if (look == "cubes" && !set) paveCubes(own, lift);
+        else if (look == "cubes") pave(own, cSurf, M_CUBES, c, lift, false);
+        else if (look == "setts") pave(own, cSurf, M_SETT, set ? c : SETTS, lift, false);
+        else if (look == "asphalt") drapeAll(own, cSurf, M_ASPHALT, set ? c : Color(238, 238, 242), lift);
+        else if (look == "gravel") drapeAll(own, cSurf, M_GRAVEL, set ? c : Color(240, 224, 200), lift);
+        else if (look == "sand") drapeAll(own, cSurf, M_CONCRETE, set ? c : Color(236, 216, 188), lift);
+        else if (look == "soil") drapeAll(own, cSurf, M_SOIL, set ? c : Color(206, 190, 164), lift);
+        else if (look == "slabs") {  // granite slabs, their long sides at a compass heading: the shader reads the alpha
+            const float turn = std::fmod(d.f->num("turn", 106.9f) - 106.9f + 270.f, 180.f) - 90.f;
+            drapeAll(own, cSurf, M_GRANITE, (set ? c : SLABS).withA(200 + int(std::lround(turn / 3))), lift + .002f);
+        } else drapeAll(own, cSurf, look == "tiles" ? M_PAVER : M_CONCRETE, c, lift);
+    };
+    for (auto& d : drawn) {
         if (!isFaced(d)) continue;
         const Paths own = intersect(unite(shape(d)), faced);
         faced = subtract(faced, own);  // where two overlap the first one counts
-        Color c(214, 210, 200);
-        const bool set = isColour(d.f->get("tint"), c);
-        if (look == "cubes" && !set) paveCubes(own, d.f->is("raised", "1") ? .13f : .012f);
-        else if (look == "cubes") pave(own, cSurf, M_CUBES, c, d.f->is("raised", "1") ? .13f : .012f, false);
-        else if (look == "setts") pave(own, cSurf, M_SETT, set ? c : SETTS, .012f, false);
-        else if (look == "asphalt") drapeAll(own, cSurf, M_ASPHALT, set ? c : Color(238, 238, 242), .012f);
-        else if (look == "gravel") drapeAll(own, cSurf, M_GRAVEL, set ? c : Color(240, 224, 200), .012f);
-        else if (look == "sand") drapeAll(own, cSurf, M_CONCRETE, set ? c : Color(236, 216, 188), .012f);
-        else if (look == "slabs") {  // granite slabs, their long sides at a compass heading: the shader reads the alpha
-            const float turn = std::fmod(d.f->num("turn", 106.9f) - 106.9f + 270.f, 180.f) - 90.f;
-            drapeAll(own, cSurf, M_GRANITE, (set ? c : SLABS).withA(200 + int(std::lround(turn / 3))), .014f);
-        } else drapeAll(own, cSurf, look == "tiles" ? M_PAVER : M_CONCRETE, c, .012f);
+        face(own, d, d.f->is("raised", "1") ? .13f : .012f);
         slabs = unite(slabs, own);
     }
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
@@ -722,8 +730,15 @@ void World::surfaces() {
     const float KERB = .13f;
     const Color kerb(205, 202, 196);
     const Paths town = circlePath(900, 90);  // granite cubes in the town, slabs outside it
-    paveCubes(intersect(walk, town), KERB);
-    drapeAll(subtract(walk, town), cSurf, M_PAVER, Color(222, 219, 212), KERB);
+    Paths plain = walk;                      // pavements, but for the places where another surface was seen
+    for (auto& d : drawn) {
+        if (d.kind != "pavement" || d.f->get("look").empty()) continue;
+        const Paths here = intersect({toPath(d.r)}, plain);
+        plain = subtract(plain, here);
+        face(here, d, KERB);
+    }
+    paveCubes(intersect(plain, town), KERB);
+    drapeAll(subtract(plain, town), cSurf, M_PAVER, Color(222, 219, 212), KERB);
     layDeck(deck(), own, cSurf, M_GRANITE, SLABS, KERB);
     drapeAll(intersect(ride, circle), cOver, M_ASPHALT, Color(206, 208, 214), KERB + .008f);
     pRide = ride;
@@ -915,14 +930,15 @@ void World::markings() {
             }
         return false;
     };
-    auto paint = [&](Ring r) {
+    auto paint = [&](Ring r, float lift = 0) {
         makeCCW(r);
         vec2 c = centroid(r);
         if (!in(c, 1)) return;
         Poly p;
         p.outer = std::move(r);
-        ter.drape(p, cOver[size_t(chunkOf(c))], M_PAINT, white);
+        ter.drape(p, cOver[size_t(chunkOf(c))], M_PAINT, white, lift);
     };
+    auto up = [](const Drawn& d) { return d.f->is("up", "1") ? .13f : 0.f; };  // on a pavement, not on the street
     for (auto& [c, d, hw] : zebra) {
         vec2 n = perpL(d);
         int k = std::max(3, int(2 * hw / .95f));
@@ -972,11 +988,12 @@ void World::markings() {
         Color c(214, 210, 200);
         isColour(d.f->get("tint"), c);
         const Paths own = intersect({toPath(d.r)}, circle);
-        if (d.f->is("look", "white")) drapeAll(own, cOver, M_CALCADA, Color(255, 254, 248), .012f);
-        else if (d.f->is("look", "concrete")) drapeAll(own, cOver, M_CONCRETE, c, .012f);
-        else if (d.f->is("look", "slabs")) drapeAll(own, cOver, M_GRANITE, c, .012f);
-        else if (d.f->is("look", "asphalt")) drapeAll(own, cOver, M_ASPHALT, c, .012f);
-        else pave(own, cOver, M_CUBES, c, .012f, false);
+        const float lift = up(d) + .012f;
+        if (d.f->is("look", "white")) drapeAll(own, cOver, M_CALCADA, Color(255, 254, 248), lift);
+        else if (d.f->is("look", "concrete")) drapeAll(own, cOver, M_CONCRETE, c, lift);
+        else if (d.f->is("look", "slabs")) drapeAll(own, cOver, M_GRANITE, c, lift);
+        else if (d.f->is("look", "asphalt")) drapeAll(own, cOver, M_ASPHALT, c, lift);
+        else pave(own, cOver, M_CUBES, c, lift, false);
     }
     for (auto& d : drawn) {  // lines seen in pictures: "dash" gives the length of paint and of gap
         if (d.kind != "mark") continue;
@@ -989,7 +1006,9 @@ void World::markings() {
             const vec2 a = d.r[i], b = d.r[i + 1], u = normalize(b - a);
             for (float s = 0, L = length(b - a); s < L - .01f;) {
                 const float e = std::min(L, s + std::min(left, 4.f));
-                if (wet) paint(rectRing(a + u * ((s + e) / 2), u, (e - s) / 2 + (on > 100 ? .02f : 0.f), hw));
+                if (wet)
+                    paint(rectRing(a + u * ((s + e) / 2), u, (e - s) / 2 + (on > 100 ? .02f : 0.f), hw),
+                          up(d) ? .146f : 0.f);
                 left -= e - s;
                 if (left < .005f) wet = off > 0 ? !wet : true, left = wet ? on : off;
                 s = e;
@@ -1081,7 +1100,7 @@ void World::markings() {
     }
     // parking bays: rows of 2.5 x 5 m along the longer side of each car park
     for (auto& a : areas)
-        if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {
+        if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0") && !(a.id > 0 && redrawn(a.c))) {
             OBB b = orientedBox(a.p.outer);
             Paths bay;
             bool strip = b.hv < 4;

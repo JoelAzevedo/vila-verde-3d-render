@@ -112,6 +112,36 @@ void Ui::line(vec2 a, vec2 b, float w, Color c) {
     vec2 p[4] = {a - n, b - n, b + n, a + n}, t[4] = {{5, 5}, {5, 5}, {5, 5}, {5, 5}};
     quad(p, t, c, 0, 10, 10, 0);
 }
+void Ui::picture(float x, float y, float w, float h, float alpha) {
+    vec2 p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, t[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    quad(p, t, Color(255, 255, 255, int(255 * alpha)), 4, 0, 0, 0);
+}
+void Ui::stitch(float x, float y, float g, Color c, float thread) {
+    const float a = -.2f, b = 1.25f;  // the ends of the threads and the shadow go a little further
+    vec2 p[4] = {{x + a * g, y + a * g}, {x + b * g, y + a * g}, {x + b * g, y + b * g}, {x + a * g, y + b * g}},
+         t[4] = {{a, a}, {b, a}, {b, b}, {a, b}};
+    quad(p, t, c, 5, g, thread, 0);
+}
+void Ui::cloth(float x, float y, float w, float h, float g, Color c, bool lamp) {
+    vec2 p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, t[4] = {{0, 0}, {w, 0}, {w, h}, {0, h}};
+    quad(p, t, c, 6, g, lamp ? w : 0, h);
+}
+void Ui::strand(vec2 a, vec2 b, float w, Color c) {
+    const float l = length(b - a) + w, r = w / 2, e = 1;  // with a dot more on each side for a soft edge
+    const vec2 d = length(b - a) > 1e-4f ? normalize(b - a) : vec2(1, 0), n = perpL(d);
+    const vec2 o = a - d * r - n * r;
+    auto at = [&](float u, float v) { return o + d * u + n * v; };
+    vec2 p[4] = {at(-e, -e), at(l + e, -e), at(l + e, w + e), at(-e, w + e)},
+         t[4] = {{-e, -e}, {l + e, -e}, {l + e, w + e}, {-e, w + e}};
+    quad(p, t, c, 0, l, w, r);
+}
+void Ui::shade(float x, float y, float w, float h, float soft, Color c) {
+    const float a = w / 2 + soft, b = h / 2 + soft;
+    const vec2 m(x + w / 2, y + h / 2);
+    vec2 t[4] = {{-a, -b}, {a, -b}, {a, b}, {-a, b}}, p[4];
+    for (int i = 0; i < 4; i++) p[i] = m + t[i];
+    quad(p, t, c, 7, w / 2, h / 2, soft);
+}
 void Ui::minimap(float cx, float cy, float r, vec2 c, float m, float head, float H) {
     vec2 p[4] = {{cx - r, cy - r}, {cx + r, cy - r}, {cx + r, cy + r}, {cx - r, cy + r}}, t[4];
     float s = std::sin(head), k = std::cos(head);

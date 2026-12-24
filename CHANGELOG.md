@@ -11,6 +11,53 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.6.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.6.0/vila-verde-2.6.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.6.0/vila-verde-2.6.0-windows.exe)
+
+**Português**
+
+- **O brasão de Vila Verde** está agora nos dois ecrãs de abertura, desenhado de novo a partir da descrição oficial da câmara,
+  como se fosse bordado.
+- **A escolha da língua são dois lenços de namorados**, com uma pomba que traz uma carta. O lenço para onde se aponta é bordado
+  ponto a ponto. O que se escolhe abre-se e recebe os factos da história da vila, e a barra verde passou a ser uma videira em
+  ponto de cruz, que vai sendo bordada enquanto o modelo carrega.
+- **O tribunal foi feito de novo**, com as medidas tiradas de dez imagens da rua e da fotografia aérea: as sete janelas com
+  varanda, a entrada com a janela grande, o topo norte com os pináculos e o brasão, a galeria aberta, a escadaria e a rampa. A
+  parede lisa tem um relevo com duas figuras, no sítio e com o tamanho do verdadeiro, mas de desenho próprio.
+- **A frente da biblioteca** segue agora as medidas certas: as janelas de cima estavam até um metro mais abaixo do que na
+  realidade. Tem os arcos, a varanda de ferro, a porta com a bandeira em leque, os degraus e a rampa.
+- **O café e o posto de turismo** estão no lugar, com a cobertura fina, a madeira, os guarda-sóis vermelhos e os degraus.
+- **A estátua do Professor Machado Vilela** está ao lado do tribunal: uma figura de bronze em traje doutoral de Coimbra, sobre o
+  pedestal com a inscrição. A figura é nossa; o sítio, a altura e o traje são os da verdadeira.
+- **O chão à volta do tribunal e da biblioteca** foi traçado sobre a fotografia aérea de 2025: os três cruzamentos, as
+  passadeiras, a ciclovia, os lugares de estacionamento, os relvados, os canteiros de hortênsias, as tílias, os contentores e os
+  sinais.
+
+A revisão dos outros cruzamentos, as outras fachadas, as restantes estátuas e o escorrega do coração vêm a seguir.
+
+**English**
+
+- **The coat of arms of Vila Verde** is now on both opening screens, drawn anew from the council's official description as if it
+  were embroidered.
+- **The choice of language is two lovers' handkerchiefs**, each with a dove that brings a letter. The one you point at is
+  embroidered stitch by stitch. The one you choose opens out and holds the facts from the history of the town, and the green bar
+  is now a vine in cross-stitch that is sewn while the model loads.
+- **The courthouse was built again**, with sizes taken from ten street pictures and the aerial photo: the seven windows with
+  balconies, the entrance with its great window, the north end with its pinnacles and arms, the open gallery, the steps and the
+  ramp. The plain wall carries a relief of two figures, in the place and at the size of the real one but of our own design.
+- **The front of the library** now has the right measures: the upper windows were up to a metre lower than they really are. It
+  has its arches, the iron balcony, the door with its fan, the steps and the ramp.
+- **The café and the tourist office** are in place, with the thin roof, the timber, the red parasols and the steps.
+- **The statue of Professor Machado Vilela** stands beside the courthouse: a bronze figure in the doctoral dress of Coimbra on the
+  pedestal with its inscription. The figure is ours; the place, the height and the dress are those of the real one.
+- **The ground round the courthouse and the library** was traced on the aerial photo of 2025: the three junctions, the crossings,
+  the cycle track, the parking bays, the lawns, the beds of hydrangeas, the lime trees, the containers and the signs.
+
+The review of the other junctions, the other fronts, the remaining statues and the heart slide come next.
+
 ## 2.5.0
 
 2026-12-24 ·

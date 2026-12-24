@@ -1632,6 +1632,7 @@ void Renderer::flushUi(int W, int H) {
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
     pUi.use();
     bindTextures();
+    if (ui.shown) bindTex(T_MINI, GL_TEXTURE_2D, ui.shown);
     pUi.set("uFont", int(T_FONT));
     pUi.set("uMini", int(T_MINI));
     pUi.set("uRes", vec2(float(W), float(H)));
@@ -1643,6 +1644,7 @@ void Renderer::flushUi(int W, int H) {
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
     ui.v.clear();
+    ui.shown = 0;
 }
 
 }  // namespace vv
