@@ -81,8 +81,10 @@ void meshCourt(const World& w, const Building& b, Mesh& m);  // court.cpp
 Ring courtOutline();
 Ring courtTerrace();  // the level pavement beside it
 void meshTownHall(const World& w, const Building& b, Mesh& m);
-void meshManor(const World& w, const Building& b, Mesh& m);
-void meshSquares(const World& w, Mesh& m);  // square.cpp
+void meshManor(const World& w, const Building& b, Mesh& m);  // manor.cpp
+Ring manorOutline();
+void roofTri(Mesh& m, vec3 a, vec3 b, vec3 c, Color col);  // buildings.cpp: courses of tiles follow the slope
+void meshSquares(const World& w, Mesh& m);                 // square.cpp
 void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const std::string& plant,
                   const std::function<float(vec2)>& z, float twigs);
 // The same over a whole piece of ground: flat on top, its edge cut upright.
@@ -104,6 +106,7 @@ bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f);
 void dollSlide(const Site& s);      // doll.cpp
 void wovenFountain(const Site& s);  // fountain.cpp
+void steelBlades(const Site& s);    // blades.cpp
 void oldGateway(const Site& s);     // gateway.cpp: the portal on the green and what stands round it
 void stoneTrough(const Site& s);
 void boulder(const Site& s, float size);
@@ -127,6 +130,9 @@ void meshAcademy(const World& w, const Building& b, Mesh& m);   // the music aca
 void meshWayside(const World& w, const Building& b, Mesh& m);   // the small chapel of Senhor do Ribeiro
 void meshPavilion(const World& w, const Building& b, Mesh& m);  // cafe and tourist office: pavilion.cpp
 Ring pavilionOutline();
+void meshKnowledge(const World& w, const Building& b, Mesh& m);  // the House of Knowledge: knowledge.cpp
+Ring knowledgeOutline();
+void meshOldChurch(const World& w, const Building& b, Mesh& m);  // oldchurch.cpp
 
 // parish.cpp
 void meshParishChurch(const World& w, const Building& b, Mesh& m);

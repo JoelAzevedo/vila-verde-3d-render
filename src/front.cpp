@@ -168,7 +168,8 @@ static Look noted(const Building& b) {  // from the survey
     if (!get("attic").empty()) {
         int i = 0;
         for (auto& w : words(get("attic"), ' '))
-            if (!isColour(w, k.attic) && isNumber(w, v)) (i++ ? k.atticH : k.atticIn) = v;
+            if (w == "front") k.atticFront = true;
+            else if (!isColour(w, k.attic) && isNumber(w, v)) (i++ ? k.atticH : k.atticIn) = v;
     }
     if (!get("arcade").empty()) {
         k.column = {M_CONCRETE, {200, 196, 186}, 1, 1};
@@ -1362,7 +1363,13 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
     float ze = top + (k.eave == E_SLAB ? .17f + k.over * rs.pitch * (b.roof == RK::Flat ? 0.f : 1.f) : 0.f);
     if (k.atticIn > 0) {  // a last storey that stands back, and a terrace round it
         flatRoof(m, b.fp, top + .02f, 0, white, Color(176, 168, 158));
-        Paths in = inflate({toPath(b.fp)}, -k.atticIn, true);
+        Paths in = inflate({toPath(b.fp)}, k.atticFront ? -.12f : -k.atticIn, true);
+        if (k.atticFront && b.front >= 0) {  // only from the street
+            const Wall f(b.fp[size_t(b.front)], b.fp[size_t(b.front + 1) % b.fp.size()]);
+            Ring strip = {f.at(-40, 5), f.at(f.L + 40, 5), f.at(f.L + 40, -k.atticIn), f.at(-40, -k.atticIn)};
+            makeCCW(strip);
+            in = subtract(in, {toPath(strip)});
+        }
         Polys q = toPolys(in);
         if (!q.empty()) {
             Building a = b;

@@ -392,6 +392,13 @@ void Renderer::placeLamps(const World& w) {
             }
     for (auto& d : w.drawn)
         if (isStation(d)) stationLights(w, d, at);
+        else if (d.f && (d.f->is("model", "saucer lamp") || d.f->is("model", "mast lamp"))) {
+            const bool mast = d.f->is("model", "mast lamp");
+            const float t = d.f->num("turn", 0) * PI / 180;
+            const vec2 p = d.c + vec2(std::sin(t), std::cos(t)) * (mast ? 0.f : .42f);
+            const vec3 q = toWorld(p, w.floorAt(p) + (mast ? d.f->num("height", 9.5f) - .3f : 4.4f));
+            at.push_back({q.x, q.y, q.z, mast ? 22.f : 8.f});
+        }
     if (at.size() > size_t(W * LIST)) at.resize(size_t(W * LIST));
     std::vector<vec4> d(size_t(W) * (W + LIST), vec4{-1, -1, -1, -1});
     std::copy(at.begin(), at.end(), d.begin());

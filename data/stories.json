@@ -82,10 +82,42 @@
         "source": "Azevedo 1958"
       },
       {
+        "when": "1953",
+        "en": "Tower and forecourt were finished, forty-five years after the work had begun.",
+        "pt": "A torre e o adro ficaram prontos, quarenta e cinco anos depois do início das obras.",
+        "source": "Azevedo 1958"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Old church", "pt": "Igreja velha"},
+    "line": {"en": "São Paio, the former parish church", "pt": "São Paio, a antiga matriz"},
+    "at": [394.6, -686.4], "up": 3.2,
+    "view": [384.9, -688.6, 1.75, 399, -683.6, 5],
+    "events": [
+      {
+        "when": {"en": "Before Portugal", "pt": "Antes de Portugal"},
+        "en": "The parish had a church here before Portugal was a kingdom. Nothing of that first building is left.",
+        "pt": "A paróquia já tinha aqui igreja antes de Portugal ser reino. Desse primeiro edifício nada resta.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": {"en": "16th or 18th century", "pt": "Século XVI ou XVIII"},
+        "en": "The heritage list tells of Romanesque origins and a rebuilding in the 16th century. The municipality dates the church of today to the 18th.",
+        "pt": "O inventário do património fala de origem românica e de uma reforma no século XVI. O município data a igreja de hoje do século XVIII.",
+        "source": "Heritage list|Inventário do património; Old church|Igreja velha"
+      },
+      {
         "when": "1957",
-        "en": "The old church of São Paio, some 670 m to the south-east, was restored. Renaissance frescoes came to light.",
-        "pt": "A igreja velha de São Paio, a uns 670 m para sudeste, foi restaurada. O restauro pôs a descoberto frescos da Renascença.",
-        "source": "Azevedo 1958; OpenStreetMap"
+        "en": "While the church was being restored, Renaissance frescoes came to light. In one of them Neptune and a mermaid stand beside Christ.",
+        "pt": "Durante o restauro da igreja apareceram frescos do Renascimento. Num deles, Neptuno e uma sereia ladeiam Cristo.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": "1979",
+        "en": "In October it was listed as a building of public interest.",
+        "pt": "Em outubro foi classificada como imóvel de interesse público.",
+        "source": "Heritage list|Inventário do património"
       }
     ]
   },
@@ -162,6 +194,58 @@
     ]
   },
   {
+    "name": {"en": "Praça da República", "pt": "Praça da República"},
+    "line": {"en": "Where the town grew", "pt": "Onde a vila cresceu"},
+    "at": [66, 236], "up": 3.6,
+    "view": [48.5, 203, 2.2, 78, 262, 4.5],
+    "events": [
+      {
+        "when": "1855",
+        "en": "When Vila Verde became the seat of the municipality, there were fewer than twelve houses round the fairground. In time it became the centre of the town.",
+        "pt": "Quando Vila Verde passou a sede do concelho, havia menos de doze casas à volta do Campo da Feira. Com o tempo, tornou-se o centro da vila.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": {"en": "5 October 1910", "pt": "5 de outubro de 1910"},
+        "en": "The Republic was proclaimed in Lisbon. This square carries its name, and the next one carries the date.",
+        "pt": "A República foi proclamada em Lisboa. Esta praça tem o nome dela, e a praça seguinte tem a data.",
+        "source": "OpenStreetMap"
+      },
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "Seventeen old plane trees stand in one row along the western street. Between every two there is room for two cars.",
+        "pt": "Dezassete plátanos antigos formam uma só fila na rua do lado poente. Entre cada dois cabem dois carros.",
+        "source": "Street pictures 2024|Imagens de rua de 2024"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Praça 5 de Outubro", "pt": "Praça 5 de Outubro"},
+    "line": {"en": "The tall cross", "pt": "O cruzeiro"},
+    "at": [97.15, 310.1], "up": 4.2,
+    "view": [88.4, 303.2, 1.75, 97.4, 310.4, 5.2],
+    "events": [
+      {
+        "when": "1941",
+        "en": "The town inaugurated a Cross of Independence, together with a new market and a house for the priest. The tall cross here is most likely that one.",
+        "pt": "A vila inaugurou um Cruzeiro da Independência, com um mercado novo e a residência do pároco. O cruzeiro desta praça é, muito provavelmente, esse.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": {"en": "Why 1941", "pt": "Porquê 1941"},
+        "en": "Portugal had just celebrated 800 years as a country, and 300 since it regained its independence. Other towns raised crosses too.",
+        "pt": "Portugal acabava de festejar 800 anos como país e 300 da independência restaurada. Outras vilas também ergueram cruzeiros.",
+        "source": "Mesão Frio"
+      },
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "Four shields of reddish stone sit below the pointed top.",
+        "pt": "Quatro escudos de pedra avermelhada ficam logo abaixo da ponta.",
+        "source": "Street pictures 2024|Imagens de rua de 2024"
+      }
+    ]
+  },
+  {
     "name": {"en": "Granite fountain", "pt": "Chafariz"},
     "line": {"en": "Water for the new town", "pt": "Água para a nova vila"},
     "at": [35.1, 111.9], "up": 5.4,
@@ -184,6 +268,58 @@
         "en": "It was taken down to make room for a petrol station. The town’s paper wrote that it would be rebuilt under the trees of the avenue. Whether this is the same fountain, no source we found says.",
         "pt": "Foi demolido para dar lugar a uma bomba de gasolina. O jornal da terra escreveu que seria reconstruído na avenida das árvores. Se este é o mesmo chafariz, nenhuma fonte que encontrámos o diz.",
         "source": "O Vilaverdense 1971"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Granite manor", "pt": "Solar de granito"},
+    "line": {"en": "The stone house beside the chapel", "pt": "A casa de pedra ao lado da capela"},
+    "at": [26.2, -22.4], "up": 3.4,
+    "view": [21.2, -11.9, 1.75, 28.6, -21.8, 5.0],
+    "events": [
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "A tower of three storeys stands at the head of a long, low wing. Its top window goes round the corner of the house, on a shelf of carved stone.",
+        "pt": "Uma torre de três pisos encabeça uma ala comprida e baixa. A janela do último piso dobra a esquina da casa, assente numa cornija de pedra.",
+        "source": "Street pictures 2026|Imagens de rua de 2026"
+      },
+      {
+        "when": {"en": "The porch", "pt": "O alpendre"},
+        "en": "Eight steps lead up to a porch with two arches, one to the stairs and one to the street. A slanting buttress props up the corner beside it.",
+        "pt": "Oito degraus sobem até um alpendre com dois arcos, um para a escada e outro para a rua. Ao lado, um contraforte oblíquo ampara a esquina.",
+        "source": "Street pictures 2026|Imagens de rua de 2026"
+      },
+      {
+        "when": {"en": "An open question", "pt": "Uma pergunta em aberto"},
+        "en": "The sources used here give neither its name nor its age. If you know them, there is a story missing.",
+        "pt": "As fontes usadas aqui não dizem o nome nem a idade da casa. Se os souber, falta aqui uma história.",
+        "source": "Azevedo 1958"
+      }
+    ]
+  },
+  {
+    "name": {"en": "House of Knowledge", "pt": "Casa do Conhecimento"},
+    "line": {"en": "Glass and vines by Eduardo Souto de Moura", "pt": "Vidro e videiras, de Eduardo Souto de Moura"},
+    "at": [98.2, 353.4], "up": 3.6,
+    "view": [101.8, 340.6, 1.75, 104.5, 353.6, 2.2],
+    "events": [
+      {
+        "when": "2004",
+        "en": "The municipality had the idea of a place where people could learn about technology, and took it to the University of Minho.",
+        "pt": "O município teve a ideia de um lugar para aprender com a tecnologia e levou-a à Universidade do Minho.",
+        "source": "House of Knowledge|Casa do Conhecimento"
+      },
+      {
+        "when": {"en": "24 October 2016", "pt": "24 de outubro de 2016"},
+        "en": "The building opened on the day the municipality turned 161. Eduardo Souto de Moura designed it.",
+        "pt": "O edifício abriu ao público no dia em que o concelho fez 161 anos. O projeto é de Eduardo Souto de Moura.",
+        "source": "House of Knowledge|Casa do Conhecimento"
+      },
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "Vines grow on wires in front of the long wall of green glass.",
+        "pt": "Videiras crescem em arames à frente da longa parede de vidro verde.",
+        "source": "Street pictures 2024|Imagens de rua de 2024"
       }
     ]
   },
@@ -274,6 +410,52 @@
     ]
   },
   {
+    "name": {"en": "Chapel of Senhor do Ribeiro", "pt": "Capela do Senhor do Ribeiro"},
+    "line": {"en": "The Lord of the Brook", "pt": "A capela que dá nome à rua"},
+    "at": [-80.2, 281], "up": 3.9,
+    "view": [-88.2, 277.6, 1.75, -78.6, 283.6, 3],
+    "events": [
+      {
+        "when": {"en": "The name", "pt": "O nome"},
+        "en": "“Ribeiro” means brook. The street beside the chapel is called Rua Senhor do Ribeiro.",
+        "pt": "A rua ao lado chama-se Rua Senhor do Ribeiro. Nas redondezas, a poente da vila, corre o ribeiro de Pedome.",
+        "source": "OpenStreetMap"
+      },
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "Six granite columns carry the porch. The bell has a wall of its own beside the chapel, with an iron cross on top.",
+        "pt": "Seis colunas de granito seguram o alpendre. O sino tem uma parede só para ele, com uma cruz de ferro no alto.",
+        "source": "Street pictures 2024|Imagens de rua de 2024"
+      },
+      {
+        "when": {"en": "An open question", "pt": "Uma pergunta em aberto"},
+        "en": "None of the sources used here says when it was built.",
+        "pt": "Nenhuma das fontes usadas aqui diz quando foi construída.",
+        "source": "Azevedo 1958"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Secondary school", "pt": "Escola Secundária"},
+    "line": {"en": "Blades of steel at the roundabout", "pt": "Lâminas de aço na rotunda"},
+    "at": [276.4, -431.7], "up": 5.5,
+    "view": [262.4, -417.4, 1.75, 276.4, -431.7, 6.2],
+    "events": [
+      {
+        "when": {"en": "May 2005", "pt": "Maio de 2005"},
+        "en": "Seven sculptors worked in the open air on pieces for the municipality. “Tradição em Movimento”, by João Sotero, was made for a place beside the school.",
+        "pt": "Sete escultores trabalharam ao ar livre em peças para o concelho. “Tradição em Movimento”, de João Sotero, foi feita para junto da escola.",
+        "source": "RTP/Lusa 2005"
+      },
+      {
+        "when": {"en": "Look closer", "pt": "Veja de perto"},
+        "en": "Place, height and rusted steel are those of the real work. The shapes are this model’s own, out of respect for the artist.",
+        "pt": "O lugar, a altura e o aço enferrujado são os da obra verdadeira. As formas são próprias deste modelo, por respeito pelo autor.",
+        "source": "Street pictures 2024|Imagens de rua de 2024"
+      }
+    ]
+  },
+  {
     "name": {"en": "Adega Cultural", "pt": "Adega Cultural"},
     "line": {"en": "The old wine cellar", "pt": "A antiga Adega Cooperativa"},
     "at": [-259, 136], "up": 4,
@@ -304,6 +486,64 @@
         "en": "The volunteer fire brigade was founded.",
         "pt": "Foi criada a corporação dos Bombeiros Voluntários.",
         "source": "Azevedo 1958"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Abbot of Priscos", "pt": "Abade de Priscos"},
+    "line": {"en": "The priest who cooked for a king", "pt": "O padre que cozinhou para um rei"},
+    "at": [371.5, -695.4], "up": 3.2,
+    "view": [366, -701.4, 1.75, 386, -688.6, 2.6],
+    "events": [
+      {
+        "when": "1834",
+        "en": "Manuel Joaquim Machado Rebelo was born on 29 March in Turiz, next to the town. He studied at the seminary in Braga.",
+        "pt": "Manuel Joaquim Machado Rebelo nasceu a 29 de março em Turiz, ao lado da vila. Estudou no seminário de Braga.",
+        "source": "Abbot of Priscos|Abade de Priscos"
+      },
+      {
+        "when": {"en": "The cook", "pt": "O cozinheiro"},
+        "en": "King Luís had him run the kitchen at royal banquets and made him a royal chaplain. The pudding that bears his name is his best-known dish.",
+        "pt": "O rei D. Luís entregou-lhe a cozinha de banquetes reais e fez dele Capelão Real. O pudim com o seu nome é a criação mais conhecida.",
+        "source": "Abbot of Priscos|Abade de Priscos"
+      },
+      {
+        "when": "1930",
+        "en": "He died on 24 September, aged 96, at the Casa do Reguengo in this parish. Rua do Reguengo begins some 400 m to the east.",
+        "pt": "Morreu a 24 de setembro, com 96 anos, na Casa do Reguengo, nesta freguesia. A Rua do Reguengo começa uns 400 m para nascente.",
+        "source": "Abbot of Priscos|Abade de Priscos; OpenStreetMap"
+      }
+    ]
+  },
+  {
+    "name": {"en": "Vilaverdense FC", "pt": "Vilaverdense FC"},
+    "line": {"en": "The football club", "pt": "O clube de futebol"},
+    "at": [297.5, -414.6], "up": 3.4,
+    "view": [260.5, -436.2, 1.75, 290, -424, 4.2],
+    "events": [
+      {
+        "when": {"en": "January 1953", "pt": "Janeiro de 1953"},
+        "en": "The club was founded. The sources disagree on the day: the 18th or the 25th.",
+        "pt": "O clube foi fundado. As fontes não concordam no dia: 18 ou 25.",
+        "source": "Azevedo 1958; Sofascore"
+      },
+      {
+        "when": "1958",
+        "en": "It had its office in the building of the volunteer firemen.",
+        "pt": "Tinha a sede no edifício dos Bombeiros Voluntários.",
+        "source": "Azevedo 1958"
+      },
+      {
+        "when": "2023",
+        "en": "At home, it knocked Farense, of the first league, out of the Portuguese Cup, 3–2.",
+        "pt": "Em casa, afastou da Taça de Portugal o Farense, da I Liga, por 3–2.",
+        "source": "RTP 2023"
+      },
+      {
+        "when": {"en": "The ground", "pt": "O campo"},
+        "en": "It plays at Cruz do Reguengo, 1 km north-east of here and outside this model.",
+        "pt": "Joga na Cruz do Reguengo, 1 km a nordeste daqui e já fora deste modelo.",
+        "source": "OpenStreetMap"
       }
     ]
   }

@@ -44,6 +44,7 @@ struct Look {  // what all the fronts of a house share
         attic{232, 230, 224};
     std::vector<Color> tints;  // colours of the balcony fronts, floor by floor
     float atticIn = 0, atticH = 0;
+    bool atticFront = false;  // it stands back on the side of the street only
     const Face& wall(int lv) const { return walls[size_t(std::min(lv, int(walls.size()) - 1))]; }
     float top() const {
         float s = 0;

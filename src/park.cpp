@@ -851,6 +851,7 @@ void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, 
     else if (model == "post box") postBox(s);
     else if (model == "doll") dollSlide(s);
     else if (model == "woven fountain") wovenFountain(s);
+    else if (model == "steel blades") steelBlades(s);
     else if (model == "old gateway") oldGateway(s);
     else if (model == "stone trough") stoneTrough(s);
     else if (model == "boulder") boulder(s, num("size", .5f));

@@ -11,6 +11,54 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.9.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.9.0/vila-verde-2.9.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.9.0/vila-verde-2.9.0-windows.exe)
+
+**Português**
+
+- **Mais nove histórias**, em português e em inglês: igreja velha de São Paio, Praça da República, Praça 5 de Outubro e o seu
+  cruzeiro, solar de granito, Casa do Conhecimento, capela do Senhor do Ribeiro, escola secundária, Abade de Priscos e
+  Vilaverdense. São agora vinte e duas. Só contam o que está numa fonte. Do solar e da capela do Senhor do Ribeiro não se encontrou
+  nenhuma que diga a idade, e o cartão diz isso mesmo.
+- **O solar de granito ao lado da capela de Santo António foi feito de novo, pedra a pedra**, com medidas tiradas de cinco sítios da
+  rua: a torre com a janela que dobra a esquina, o alpendre com dois arcos, os oito degraus com a voluta, o contraforte oblíquo, a
+  ala comprida e o portão em arco.
+- **Três sítios novos**: a Casa do Conhecimento, de Eduardo Souto de Moura, com o vidro verde e as videiras; a igreja velha no seu
+  adro, com a torre e o sino; e a escola secundária, com o largo, os parques, os campos de jogos e a rotunda. As lâminas de aço da
+  rotunda são de desenho próprio, com o sítio, o tamanho e o material da escultura verdadeira.
+- **A avenida principal ao lado da Praça do Município**, da capela até à câmara: a largura certa, a linha contínua ao meio, três
+  lugares em cubos onde antes havia uma faixa inteira, o candeeiro. As casas a sul do solar estavam tortas e seguem agora a rua.
+- **O terreno segue melhor o que se vê nas imagens da rua**: os passeios sobem até às casas e os taludes têm a altura certa. Nos 126
+  pontos estimados, o erro típico desceu de 38 para 12 cm.
+- Na data de fundação do Vilaverdense, o ecrã de carregamento diz só o mês, porque as fontes não concordam no dia.
+
+O campo do Vilaverdense fica a 1 km a nordeste e fora do modelo. Continua a revisão rua a rua e das outras fachadas.
+
+**English**
+
+- **Nine more stories**, in Portuguese and in English: old church of São Paio, Praça da República, Praça 5 de Outubro and its
+  cross, granite manor, House of Knowledge, chapel of Senhor do Ribeiro, secondary school, Abbot of Priscos and Vilaverdense. That
+  makes twenty-two. They tell only what a source says. None was found that gives the age of the manor or of the chapel of Senhor
+  do Ribeiro, and their cards say so.
+- **The granite manor beside the chapel of Santo António was made anew, stone by stone**, with measures taken from five places in
+  the street: the tower with the window that goes round the corner, the porch with two arches, the eight steps with their scroll,
+  the slanting buttress, the long wing and the arched gate.
+- **Three new places**: the House of Knowledge by Eduardo Souto de Moura, with its green glass and vines; the old church on its
+  terrace, with tower and bell; and the secondary school with its forecourt, car parks, playing fields and roundabout. The steel
+  blades on the roundabout are of our own design, with the place, size and material of the real sculpture.
+- **The main street beside Praça do Município**, from the chapel to the town hall: the right width, the unbroken line in the
+  middle, three bays of setts where a whole strip used to be, the lamp. The houses south of the manor stood askew and now follow
+  the street.
+- **The ground follows the street pictures more closely**: pavements rise to the houses and banks have their height. At the 126
+  places judged on pictures the typical error fell from 38 to 12 cm.
+- For the founding of Vilaverdense the loading screen names only the month, because the sources disagree on the day.
+
+The ground of Vilaverdense lies 1 km to the north-east, outside the model. The audit goes on street by street, and so do the other
+fronts.
+
 ## 2.8.0
 
 2026-12-24 ·

@@ -3,6 +3,7 @@
 // worked out from street-level pictures of 2024 and 2026. Signs and boards carry no names and no advertising.
 #include "carve.h"
 #include "facade.h"
+#include "front.h"
 #include "figures.h"
 #include "text.h"
 
@@ -544,10 +545,94 @@ void steelDrum(const Site& s) {  // a waste bin sunk into the ground
     s.box(.33f, 0, .02f, .16f, .66f, .84f, M_PLAIN, Color(30, 31, 33));
 }
 
+// ---------------------------------------------------------------- before the secondary school, in car parks and
+// squares
+void flagpole(const Site& s, float h) {
+    const Color c(226, 228, 228);
+    s.turned(0, 0,
+             {{.11f, -.05f},
+              {.11f, .03f},
+              {.06f, .05f},
+              {.055f, 1.2f},
+              {.032f, h},
+              {.05f, h + .02f},
+              {.05f, h + .07f},
+              {0, h + .1f}},
+             s.fine ? 14 : 6, M_STEEL, c);
+    if (!s.fine) return;
+    s.bar(s.P(.075f, 0, 1.3f), s.P(.05f, 0, h - .15f), .004f, .004f, 4, M_CLOTH, Color(236, 236, 232));
+    s.box(.07f, 0, .012f, .05f, 1.24f, 1.32f, M_STEEL, Color(170, 172, 172), true, true);
+}
+void mastLamp(const Site& s, float h, int heads) {  // a mast with lamps in a ring round its top
+    const Color c(176, 180, 182), dark(70, 74, 78);
+    s.box(0, 0, .2f, .2f, -.1f, .04f, M_STEEL, c.scale(.9f), true);
+    s.turned(0, 0, {{.13f, .04f}, {.12f, h * .3f}, {.09f, h * .7f}, {.06f, h}, {0, h + .02f}}, s.fine ? 10 : 6, M_STEEL,
+             c);
+    for (int k = 0; k < heads; k++) {
+        const Site a(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI + 360.f * float(k) / float(heads), s.z, s.fine);
+        a.bar(a.P(.03f, 0, h - .12f), a.P(.62f, 0, h + .02f), .03f, .025f, 6, M_STEEL, c, true);
+        a.loft({{.5f, -.17f}, {1.06f, -.14f}, {1.06f, .14f}, {.5f, .17f}}, h - .02f,
+               {{.55f, -.12f}, {1.f, -.1f}, {1.f, .1f}, {.55f, .12f}}, h + .1f, M_STEEL, dark, true, true);
+        a.box(.8f, 0, .17f, .1f, h - .035f, h - .018f, M_LAMP, Color(255, 244, 226), true, true);
+    }
+}
+void saucerLamp(const Site& s) {  // a flat disc of light hangs beside the top of a slim post
+    const Color c(150, 154, 150), dark(112, 116, 114);
+    const int n = s.fine ? 12 : 6;
+    s.turned(0, 0, {{.12f, -.1f}, {.12f, .9f}, {.075f, 1.f}, {.06f, 4.95f}, {0, 4.98f}}, n, M_STEEL, c);
+    s.bar(s.P(0, 0, 4.72f), s.P(.36f, 0, 4.66f), .03f, .026f, 7, M_STEEL, c, true);
+    s.turned(.42f, 0,
+             {{0, 4.52f}, {.2f, 4.525f}, {.285f, 4.56f}, {.3f, 4.6f}, {.24f, 4.66f}, {.09f, 4.72f}, {0, 4.74f}},
+             s.fine ? 26 : 10, M_STEEL, dark);
+    s.turned(.42f, 0, {{0, 4.51f}, {.2f, 4.516f}}, s.fine ? 24 : 10, M_LAMP, Color(255, 244, 226));
+}
+void hoops(const Site& s, float length) {  // hoops for bicycles, side by side on two rails
+    const Color c(184, 188, 190);
+    const int n = std::max(2, int(length / .36f + .5f));
+    for (float x : {-.42f, .42f})
+        s.bar(s.P(x, -length / 2 - .1f, .04f), s.P(x, length / 2 + .1f, .04f), .022f, .022f, 6, M_STEEL, c, true);
+    for (int k = 0; k < n; k++) {
+        const float y = -length / 2 + length * float(k) / float(n - 1);
+        const int m = s.fine ? 10 : 4;
+        vec3 was = s.P(-.42f, y, .04f);
+        for (int i = 0; i <= m; i++) {
+            const float a = PI * (1 - float(i) / float(m));
+            const vec3 p = s.P(.3f * std::cos(a) + .02f, y, .5f + .28f * std::sin(a));
+            s.bar(was, p, .016f, .016f, 6, M_STEEL, c), was = p;
+        }
+        s.bar(was, s.P(.42f, y, .04f), .016f, .016f, 6, M_STEEL, c);
+    }
+}
+void steelBollard(const Site& s, float h) {
+    s.turned(0, 0, {{.075f, -.1f}, {.075f, .02f}, {.052f, .03f}, {.052f, h - .02f}, {.045f, h}, {0, h}},
+             s.fine ? 14 : 6, M_ALLOY, Color(190, 194, 196));
+}
+void plate(const Site& s, const GeoFeature* f) {  // an upright panel with a word on it
+    const float w = f ? f->num("width", 1.4f) : 1.4f, h = f ? f->num("height", 1.8f) : 1.8f,
+                up = f ? f->num("up", .5f) : .5f;
+    Color c(110, 60, 48), ink(214, 208, 200);
+    if (f) isColour(f->get("colour"), c), isColour(f->get("ink"), ink);
+    s.box(-.04f, 0, .04f, w / 2, up, up + h, M_CONCRETE, c, true, true);
+    if (up > .1f) s.box(-.06f, 0, .05f, w / 2, -.2f, up, M_CONCRETE, Color(150, 150, 146), false);
+    const std::string word = f ? f->get("text") : "";
+    if (word.empty() || !s.fine) return;
+    Mesh none;
+    const float size = f->num("size", .32f),
+                wide = plainLetters(none, word, {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, size, WHITE);
+    plainLetters(s.m, word, s.P(.004f, -wide / 2, up + h * f->num("at", .5f) - size / 2), s.D(0, 1), {0, 1, 0}, size,
+                 ink, .012f, 0);
+}
+
 }  // namespace
 
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     if (model == "square lantern") squareLantern(s);
+    else if (model == "flagpole") flagpole(s, f ? f->num("height", 8) : 8);
+    else if (model == "mast lamp") mastLamp(s, f ? f->num("height", 9.5f) : 9.5f, f ? int(f->num("heads", 5)) : 5);
+    else if (model == "saucer lamp") saucerLamp(s);
+    else if (model == "hoops") hoops(s, f ? f->num("length", 2.4f) : 2.4f);
+    else if (model == "steel bollard") steelBollard(s, f ? f->num("height", .9f) : .9f);
+    else if (model == "plate") plate(s, f);
     else if (model == "parking sign") parkingSign(s);
     else if (model == "bus sign") busSign(s);
     else if (model == "hump sign") triangleSign(s);

@@ -1340,7 +1340,7 @@ static int check() {
     for (size_t k = 2; k < steps.size(); k++) steps[k].run();
     Rng g(7);
     vec2 lo, hi;
-    bounds(w.edge, lo, hi);
+    w.extent(lo, hi);
     auto within = [&](vec2 p, float z) {
         const Building* b = w.buildingAt(p, 0);
         return b && b->kind != BK::Ruin && z < std::max(w.solid.roof(p), b->base + 2);

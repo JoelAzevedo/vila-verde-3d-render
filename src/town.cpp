@@ -312,6 +312,7 @@ void World::parseBuildings() {
     };
     place(LM_CHAPEL, BK::Church, 2, "Capela de Santo António", {44.5f, -3.6f}, {.724f, .69f}, 11.35f, 3.05f);
     place(LM_MANOR, BK::Public, 3, "", {31.2f, -29.8f}, {.287f, .958f}, 13.4f, 5.3f);
+    buildings.back().fp = manorOutline();
     // downloaded outlines add what OpenStreetMap does not have
     const size_t mapped = buildings.size();
     int64_t serial = 0;

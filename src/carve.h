@@ -125,6 +125,12 @@ struct Site {
         return o;
     }
 };
+// stonework.cpp: pieces cut along a line drawn on the front, y to the right and z up; they reach from x0 at the back to
+// x1. `soft` rounds the edges of a block that has stood in the rain for centuries.
+void stoneSlab(const Site& s, Ring q, float x0, float x1, Color c, float soft = 0, bool back = true);
+void masonry(const Site& s, const Paths& whole, float x0, float x1, const std::vector<float>& courses, float block,
+             Color c, Rng& g, float odd = 0, Color core = Color(74, 68, 58), bool back = true);
+void rubble(const Site& s, const Paths& whole, float x1, float high, float neat, Color c, Color earth, Rng& g);
 inline Ring scaled(const Ring& q, float s) {
     Ring o;
     for (vec2 p : q) o.push_back(p * s);

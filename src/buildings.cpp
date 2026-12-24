@@ -211,7 +211,7 @@ struct RoofOf {               // clay tiles, unless told otherwise for the life 
     explicit RoofOf(Mat t) { roofMat = t; }
     ~RoofOf() { roofMat = M_TILE; }
 };
-static void roofTri(Mesh& m, vec3 a, vec3 b, vec3 c, Color col) {  // tile courses follow the slope
+void roofTri(Mesh& m, vec3 a, vec3 b, vec3 c, Color col) {  // tile courses follow the slope
     vec3 n = normalize(cross(b - a, c - a));
     if (n.y < 0) {
         std::swap(b, c);

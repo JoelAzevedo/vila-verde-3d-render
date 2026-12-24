@@ -386,26 +386,8 @@ void meshLandmark(const World& w, const Building& b, Mesh& m) {
         case LM_WAYSIDE: meshWayside(w, b, m); break;
         case LM_ACADEMY: meshAcademy(w, b, m); break;
         case LM_PAVILION: meshPavilion(w, b, m); break;
-        case LM_OLDCHURCH: {
-            ChurchSpec s;
-            vec2 A(402.4f, -684.7f), B(400.8f, -678.8f), C(421.4f, -673.2f);
-            s.front = mix(A, B, .5f);
-            s.u = normalize(C - B);
-            s.half = length(B - A) / 2;
-            s.len = length(C - B);
-            s.eave = 5.6f;
-            s.tower = -1;  // beside the front, on its right
-            s.towerHalf = 1.5f;
-            s.towerH = 11.6f;
-            s.spire = 3.2f;
-            s.chancel = .36f;
-            s.mat = M_RUBBLE;
-            s.wall = Color(236, 230, 218);
-            s.door = Color(44, 92, 62);
-            s.square = true;
-            church(w, s, m);
-            break;
-        }
+        case LM_KNOWLEDGE: meshKnowledge(w, b, m); break;
+        case LM_OLDCHURCH: meshOldChurch(w, b, m); break;
         case LM_BARBUDO: {
             ChurchSpec s;
             vec2 A(-1291.6f, -125.6f), B(-1283.6f, -117.7f);

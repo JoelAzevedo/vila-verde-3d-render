@@ -379,6 +379,8 @@ public:
     static constexpr int GROUND_N = 2048, MINI_N = 1024;
     // Where the model ends: the line in data/centre.geojson, or a circle if there is no such file.
     Ring edge;
+    std::vector<Ring> isles;                // small pieces of ground outside it, round places with a story
+    void extent(vec2& lo, vec2& hi) const;  // the box that holds all of it
     bool in(vec2 p, float margin = 0) const { return float(depth.get(p, -127)) >= margin; }  // metres inside the line
     bool meets(const Ring& r) const;
     float land(vec2 p) const;  // height of the ground, also beyond the grid
@@ -391,7 +393,8 @@ public:
     struct Height {
         vec2 p;
         float h;
-        bool fine;  // from the survey at 1:1000
+        bool fine;   // from the survey at 1:1000
+        bool close;  // judged on street pictures: true for the ground right there, not for what lies around
     };
     std::vector<Height> measured;
     std::vector<LandPatch> patches;
@@ -537,7 +540,8 @@ enum {
     LM_RURALCHURCH,
     LM_WAYSIDE,
     LM_ACADEMY,
-    LM_PAVILION
+    LM_PAVILION,
+    LM_KNOWLEDGE
 };
 
 }  // namespace vv

@@ -54,13 +54,21 @@ void World::drawnAreas() {
         drawn.push_back(std::move(d));
     }
     // mapped things that are drawn better here
-    areas.erase(std::remove_if(areas.begin(), areas.end(),
-                               [&](const Area& a) {
-                                   return ((a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Grass) &&
-                                           isTraced(a.c)) ||
-                                          (a.kind == AK::Pitch && a.tags.is("indoor", "yes"));
-                               }),
-                areas.end());
+    areas.erase(
+        std::remove_if(
+            areas.begin(), areas.end(),
+            [&](const Area& a) {
+                return ((a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Grass) && isTraced(a.c)) ||
+                       std::any_of(drawn.begin(), drawn.end(),
+                                   [&](const Drawn& d) {  // redrawn by hand
+                                       return d.kind == "noarea" && inside(a.p.outer, d.c);
+                                   }) ||
+                       (a.kind == AK::Pitch &&
+                        (a.tags.is("indoor", "yes") || std::any_of(drawn.begin(), drawn.end(), [&](const Drawn& d) {
+                             return d.kind == "court" && (inside(a.p.outer, d.c) || inside(d.r, a.c));
+                         })));
+            }),
+        areas.end());
     int64_t serial = -910000;
     for (auto& d : drawn) {
         Area a;
@@ -78,7 +86,8 @@ void World::drawnAreas() {
             a.tags.kv = {{"sport", d.kind == "green" ? "padel"
                                    : sport.empty()   ? "multi"
                                                      : sport},
-                         {"colour", d.f->get("colour")}};
+                         {"colour", d.f->get("colour")},
+                         {"open", d.f->get("open")}};
         } else continue;
         a.p.outer = d.r;
         a.id = serial--;
@@ -191,10 +200,12 @@ void World::drawnBuildings() {
             b.levels = std::max(1, int(f.num("floors", 2)));
         }
         if (!f.get("landmark").empty()) {  // it has a model of its own
-            b.landmark = f.is("landmark", "wayside")    ? LM_WAYSIDE
-                         : f.is("landmark", "pavilion") ? LM_PAVILION
-                                                        : LM_ACADEMY;
+            b.landmark = f.is("landmark", "wayside")     ? LM_WAYSIDE
+                         : f.is("landmark", "pavilion")  ? LM_PAVILION
+                         : f.is("landmark", "knowledge") ? LM_KNOWLEDGE
+                                                         : LM_ACADEMY;
             if (b.landmark == LM_PAVILION) b.fp = pavilionOutline();
+            if (b.landmark == LM_KNOWLEDGE) b.fp = knowledgeOutline();
             b.kind = f.is("landmark", "wayside") ? BK::Church : BK::Public;
         }
         b.seen = b.landmark || b.frontSet ? !f.is("unseen", "1")

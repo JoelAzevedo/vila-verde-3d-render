@@ -8,82 +8,6 @@ namespace vv {
 namespace {
 const Color STONE(158, 150, 134), OLD(132, 125, 110), MOULD(168, 160, 144);
 
-// Pieces cut along a line drawn on the front: y to the right, z up; they reach from x0 at the back to x1.
-void slab(const Site& s, Ring q, float x0, float x1, Color c, float soft = 0) {
-    makeCCW(q);
-    const size_t n = q.size();
-    Ring face = q;
-    if (soft > 0) {  // the edges of a block that has stood in the rain for centuries
-        const Paths in = inflate({toPath(q)}, -soft, true);
-        const Polys p = toPolys(in);
-        if (p.size() == 1 && p[0].holes.empty() && p[0].outer.size() == n) {
-            // start with the corner that belongs to the first one of the outline
-            size_t k = 0;
-            for (size_t i = 1; i < n; i++)
-                if (length(p[0].outer[i] - q[0]) < length(p[0].outer[k] - q[0])) k = i;
-            for (size_t i = 0; i < n; i++) face[i] = p[0].outer[(i + k) % n];
-        } else soft = 0;
-    }
-    Ring v;
-    std::vector<uint32_t> idx;
-    triangulate(Poly{face, {}}, v, idx);
-    for (int e = 0; e < 2; e++) {
-        const float x = e ? x0 : x1, d = e ? -1.f : 1.f;
-        const uint32_t k = uint32_t(s.m.v.size());
-        for (vec2 p : v) s.m.vert(s.P(x, p.x, p.y), s.D(d, 0), M_GRANITE, p.x * d, p.y, c);
-        for (size_t i = 0; i + 2 < idx.size(); i += 3) {
-            const vec2 a = v[idx[i]], b = v[idx[i + 1]], g = v[idx[i + 2]];
-            const bool turn = (cross(b - a, g - a) < 0) != (e == 1);
-            s.m.tri(k + idx[i], k + idx[i + (turn ? 2 : 1)], k + idx[i + (turn ? 1 : 2)]);
-        }
-    }
-    float u = 0;
-    for (size_t i = 0; i < n; i++) {
-        const size_t j = (i + 1) % n;
-        const vec2 a = q[i], b = q[j], g = face[i], h = face[j];
-        const float l = length(b - a);
-        if (l < 1e-4f) continue;
-        const vec2 o((b.y - a.y) / l, -(b.x - a.x) / l);  // outwards
-        const vec3 N = s.D(0, o.x, o.y);
-        const float f0 = x0 + soft, f1 = x1 - soft;
-        s.m.quad(s.P(f1, a.x, a.y), s.P(f0, a.x, a.y), s.P(f0, b.x, b.y), s.P(f1, b.x, b.y), N, M_GRANITE, c, {0, u},
-                 {x1 - x0, u + l});
-        if (soft > 0)
-            for (int e = 0; e < 2; e++) {
-                const float xe = e ? x0 : x1, xf = e ? f0 : f1;
-                const vec3 M = normalize(N + s.D(e ? -1.f : 1.f, 0));
-                const vec3 A = s.P(xf, a.x, a.y), B = s.P(xf, b.x, b.y), G = s.P(xe, g.x, g.y), H = s.P(xe, h.x, h.y);
-                if (e) s.m.quad(B, A, G, H, M, M_GRANITE, c.scale(.94f), {u, 0}, {u + l, .02f});
-                else s.m.quad(A, B, H, G, M, M_GRANITE, c.scale(.94f), {u, 0}, {u + l, .02f});
-            }
-        u += l;
-    }
-}
-// Blocks in courses that fill an outline; a dark core shows in the joints.
-void masonry(const Site& s, const Ring& outline, float x0, float x1, const std::vector<float>& courses, float block,
-             Color c, Rng& g) {
-    const float t = .022f;
-    const Paths whole = {toPath(outline)};
-    for (const Poly& p : toPolys(inflate(whole, -t, true))) slab(s, p.outer, x0 + t, x1 - t, Color(74, 68, 58));
-    vec2 lo, hi;
-    bounds(outline, lo, hi);
-    float z = lo.y - .3f;
-    for (size_t i = 0; z < hi.y; i++) {
-        const float next = i < courses.size() ? courses[i] : z + .5f;
-        float y = lo.x - block * g.range(.1f, .6f);
-        while (y < hi.x) {
-            float e = y + block * g.range(.8f, 1.25f);
-            if (hi.x - e < block * .3f) e = hi.x + 1;
-            const Ring cell = {{y, z}, {e, z}, {e, next}, {y, next}};
-            const Color tone = c.scale(g.range(.86f, 1.06f) * (z < .4f ? .9f : 1.f));
-            const float a = x0 + g.range(0, .012f), b = x1 - g.range(0, .012f);
-            for (const Poly& p : toPolys(inflate(intersect(whole, {toPath(cell)}), -.005f, true)))
-                if (areaOf(p.outer) > .004f) slab(s, simplify(p.outer, .002f), a, b, tone, s.fine ? .014f : 0);
-            y = e;
-        }
-        z = next;
-    }
-}
 // A round scroll seen from the front: a drum with a ridge that winds inwards on both faces.
 void coil(const Site& s, float y, float z, float r, float x0, float x1, float turn, float from, Color c) {
     const int n = s.fine ? 28 : 12;
@@ -92,7 +16,7 @@ void coil(const Site& s, float y, float z, float r, float x0, float x1, float tu
         const float a = 2 * PI * float(k) / float(n);
         q.push_back({y + r * std::cos(a), z + r * std::sin(a)});
     }
-    slab(s, q, x0, x1, c.scale(.8f), s.fine ? .012f : 0);
+    stoneSlab(s, q, x0, x1, c.scale(.8f), s.fine ? .012f : 0);
     if (!s.fine) return;
     const int S = 44;
     for (int e = 0; e < 2; e++) {
@@ -114,7 +38,7 @@ void rim(const Site& s, const Ring& line, float x0, float x1, float r, Color c) 
                 s.bar(s.P(x, line[i].x, line[i].y), s.P(x, line[i + 1].x, line[i + 1].y), r, r, 7, M_GRANITE, c, true);
 }
 void band(const Site& s, float y0, float y1, float z0, float z1, float x0, float x1, Color c) {
-    slab(s, {{y0, z0}, {y1, z0}, {y1, z1}, {y0, z1}}, x0, x1, c, s.fine ? .008f : 0);
+    stoneSlab(s, {{y0, z0}, {y1, z0}, {y1, z1}, {y0, z1}}, x0, x1, c, s.fine ? .008f : 0);
 }
 }  // namespace
 
@@ -133,7 +57,7 @@ void oldGateway(const Site& s) {
         q.push_back({W, 3.83f});
         for (vec2& p : q) p.x *= o;
         makeCCW(q);
-        masonry(s, q, -T, T, rows, 1.1f, STONE, g);
+        masonry(s, {toPath(q)}, -T, T, rows, 1.1f, STONE, g);
         Ring sweep;
         for (const vec2& p : q)
             if (p.y > 2.7f && std::fabs(p.x) > 1.3f) sweep.push_back(p);
@@ -186,7 +110,7 @@ void oldGateway(const Site& s) {
     top.push_back({-.47f, 4.9f});
     for (size_t k = l.size(); k-- > 0;) top.push_back(l[k]);
     top.push_back({-1.38f, 4.5f});
-    slab(s, top, -T + .06f, T - .06f, STONE.scale(.94f), s.fine ? .012f : 0);
+    stoneSlab(s, top, -T + .06f, T - .06f, STONE.scale(.94f), s.fine ? .012f : 0);
     for (const Ring* q : {&l, &r}) rim(s, *q, -T + .03f, T - .03f, .05f, MOULD);
     for (int e = -1; e <= 1; e += 2) {
         const float o = float(e);
@@ -196,12 +120,13 @@ void oldGateway(const Site& s) {
     }
     if (s.fine) {  // a worn shield in the middle of the crest
         for (int k = 0; k < 2; k++)
-            slab(s, {{-.17f, 4.52f}, {0, 4.44f}, {.17f, 4.52f}, {.19f, 4.74f}, {-.19f, 4.74f}},
-                 k ? -T + .01f : T - .08f, k ? -T + .08f : T - .01f, OLD.scale(1.05f), .02f);
+            stoneSlab(s, {{-.17f, 4.52f}, {0, 4.44f}, {.17f, 4.52f}, {.19f, 4.74f}, {-.19f, 4.74f}},
+                      k ? -T + .01f : T - .08f, k ? -T + .08f : T - .01f, OLD.scale(1.05f), .02f);
     }
     // what remains of the wall on the right, lower and broken
-    masonry(s, {{2.62f, -.35f}, {4.06f, -.35f}, {4.06f, 1.93f}, {3.2f, 1.95f}, {3.1f, 2.13f}, {2.62f, 2.15f}}, -.21f,
-            .21f, {.42f, .95f, 1.42f}, .75f, OLD, g);
+    masonry(
+        s, {toPath(Ring{{2.62f, -.35f}, {4.06f, -.35f}, {4.06f, 1.93f}, {3.2f, 1.95f}, {3.1f, 2.13f}, {2.62f, 2.15f}})},
+        -.21f, .21f, {.42f, .95f, 1.42f}, .75f, OLD, g);
     // on the right pillar water ran once: a small bowl under a spout, a dark streak below
     const float y = 1.86f;
     s.turned(
@@ -210,15 +135,15 @@ void oldGateway(const Site& s) {
         s.fine ? 18 : 8, M_GRANITE, OLD.scale(.82f));
     if (!s.fine) return;
     s.bar(s.P(T, y, 1.52f), s.P(T + .11f, y, 1.5f), .022f, .018f, 8, M_STEEL, Color(70, 62, 52), true);
-    slab(s,
-         {{y - .17f, 1.66f},
-          {y, 1.58f},
-          {y + .17f, 1.66f},
-          {y + .2f, 1.95f},
-          {y + .1f, 2.12f},
-          {y - .1f, 2.12f},
-          {y - .2f, 1.95f}},
-         T - .01f, T + .045f, STONE.scale(.9f), .02f);
+    stoneSlab(s,
+              {{y - .17f, 1.66f},
+               {y, 1.58f},
+               {y + .17f, 1.66f},
+               {y + .2f, 1.95f},
+               {y + .1f, 2.12f},
+               {y - .1f, 2.12f},
+               {y - .2f, 1.95f}},
+              T - .01f, T + .045f, STONE.scale(.9f), .02f);
     for (float e : {-1.f, 1.f})
         s.turned(T + .035f, y + e * .075f, {{.05f, 1.86f}, {.045f, 1.9f}, {0, 1.92f}}, 9, M_GRANITE, OLD.scale(.8f));
     for (int k = 0; k < 5; k++) {
@@ -233,8 +158,8 @@ void stoneTrough(const Site& s) {  // two of them stand on the grass, covered wi
     const float h = .56f, a = 1.02f;
     for (int k = 0; k < 4; k++) {  // four walls of one stone each
         const Site t(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI + 90 * float(k), s.z, s.fine);
-        slab(t, {{-a, -.2f}, {a, -.2f}, {a, h}, {-a, h}}, a - .19f, a - (k & 1 ? .004f : 0),
-             OLD.scale(g.range(.88f, 1.04f)), s.fine ? .016f : 0);
+        stoneSlab(t, {{-a, -.2f}, {a, -.2f}, {a, h}, {-a, h}}, a - .19f, a - (k & 1 ? .004f : 0),
+                  OLD.scale(g.range(.88f, 1.04f)), s.fine ? .016f : 0);
     }
     s.box(0, 0, a - .05f, a - .05f, h, h + .045f, M_STEEL, Color(72, 78, 82), true, false);
     if (s.fine) s.box(0, 0, .012f, a - .06f, h + .045f, h + .052f, M_STEEL, Color(46, 50, 52), true);

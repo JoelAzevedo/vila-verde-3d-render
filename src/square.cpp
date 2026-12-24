@@ -320,7 +320,9 @@ void meshSquares(const World& w, Mesh& m) {
             const float h = d.f->num("height", .5f), hv = d.f->num("width", .5f) / 2;
             for (size_t i = 0; i + 1 < d.r.size(); i++) {
                 const vec2 a = d.r[i], b = d.r[i + 1], u = normalize(b - a), c = mix(a, b, .5f);
-                const float L = length(b - a), z = Z(c), zl = std::min(Z(a), Z(b)) - .3f;
+                const bool here = length(c - vec2(-10, -40)) < 110;  // others follow the ground
+                auto foot = [&](vec2 p) { return here ? Z(p) : w.floorAt(p); };
+                const float L = length(b - a), z = foot(c), zl = std::min(foot(a), foot(b)) - .3f;
                 if (d.f->is("bench", "1")) {
                     m.box(c, u, L / 2 - .05f, hv - .05f, zl, z + .07f, M_PLAIN, Color(70, 70, 70));
                     const int n = L > 2.5f ? 2 : 1;

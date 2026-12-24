@@ -253,7 +253,7 @@ void Solid::build(const World& w) {
     world = &w;
     stairs.clear();
     vec2 from(-MAP_HALF, -MAP_HALF), to = -from;
-    if (!w.edge.empty()) bounds(w.edge, from, to);
+    if (!w.edge.empty()) w.extent(from, to);
     lines.open(from - vec2(3, 3), to + vec2(3, 3), w.ter.lo - 5);
     Paths houses;
     for (auto& b : w.buildings)

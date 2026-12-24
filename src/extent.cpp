@@ -7,9 +7,15 @@ namespace vv {
 
 void World::readEdge() {
     edge.clear();
-    for (auto& f : line)
-        if (f.kind == "model" && f.shape == GeoFeature::Area)
-            for (auto& q : f.rings[0]) edge.push_back(proj.toMap(q.second, q.first));
+    isles.clear();
+    for (auto& f : line) {
+        if (f.shape != GeoFeature::Area) continue;
+        Ring r;
+        for (auto& q : f.rings[0]) r.push_back(proj.toMap(q.second, q.first));
+        makeCCW(r);
+        if (f.kind == "model") edge = r;
+        else if (f.kind == "place") isles.push_back(r);
+    }
     if (edge.size() < 3) {
         edge.clear();
         for (int k = 0; k < 720; k++)
@@ -17,14 +23,25 @@ void World::readEdge() {
     }
     makeCCW(edge);
     std::fill(depth.d.begin(), depth.d.end(), int8_t(-126));
-    Poly p;
-    p.outer = edge;
-    depth.fill(p, [](int8_t& c, int, int) { c = 126; });
-    for (size_t i = 0; i < edge.size(); i++)
-        depth.stroke(edge[i], edge[(i + 1) % edge.size()], 126, [](int8_t& c, float d, float, int, int) {
-            const int m = std::min(std::abs(int(c)), int(std::lround(d)));
-            c = int8_t(c > 0 ? m : -m);
-        });
+    auto all = isles;
+    all.push_back(edge);
+    for (auto& r : all) {
+        Poly p;
+        p.outer = r;
+        depth.fill(p, [](int8_t& c, int, int) { c = 126; });
+    }
+    for (auto& r : all)
+        for (size_t i = 0; i < r.size(); i++)
+            depth.stroke(r[i], r[(i + 1) % r.size()], 126, [](int8_t& c, float d, float, int, int) {
+                const int m = std::min(std::abs(int(c)), int(std::lround(d)));
+                c = int8_t(c > 0 ? m : -m);
+            });
+}
+void World::extent(vec2& lo, vec2& hi) const {
+    bounds(edge, lo, hi);
+    for (auto& r : isles)
+        for (vec2 p : r)
+            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)}, hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
 }
 
 float World::land(vec2 p) const {
@@ -36,7 +53,9 @@ float World::land(vec2 p) const {
 bool World::meets(const Ring& r) const {
     for (vec2 p : r)
         if (in(p)) return true;
-    return r.size() > 2 && std::any_of(edge.begin(), edge.end(), [&](vec2 p) { return inside(r, p); });
+    if (r.size() < 3) return false;
+    auto holds = [&](const Ring& e) { return std::any_of(e.begin(), e.end(), [&](vec2 p) { return inside(r, p); }); };
+    return holds(edge) || std::any_of(isles.begin(), isles.end(), holds);
 }
 
 // The satellite sees the ground every 30 m and is some metres off; surveyors measured points about 12 m apart.
@@ -50,7 +69,7 @@ void World::trustSurvey() {
         double lon, lat, h;
         int scale;
         if (std::sscanf(row.c_str(), "%lf,%lf,%lf,%d", &lon, &lat, &h, &scale) == 4)
-            all.push_back({proj.toMap(lat, lon), float(h), scale <= 1000});
+            all.push_back({proj.toMap(lat, lon), float(h), scale <= 1000, scale == 5000});
     }
     if (all.empty()) return;
     // how far the satellite is off on the whole, so that both meet without a step
@@ -94,7 +113,8 @@ void World::trustSurvey() {
             around(p, reach, [&](const Point& q, float d) {
                 const vec2 o = q.p - p;
                 const float t = d / reach;
-                const double w = std::pow(1 - t * t, 2) / (d * d + 9) * (q.fine ? 1. : .35);
+                double w = std::pow(1 - t * t, 2) / (d * d + 9) * (q.fine ? 1. : .35);
+                if (q.close) w += .9 * std::exp(-d * d / 7.);
                 s += w, sx += w * o.x, sy += w * o.y, sxx += w * o.x * o.x, syy += w * o.y * o.y, sxy += w * o.x * o.y;
                 sh += w * q.h, sxh += w * o.x * q.h, syh += w * o.y * q.h;
             });

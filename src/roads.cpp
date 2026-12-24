@@ -5,6 +5,9 @@
 
 namespace vv {
 
+// Ground that was laid by hand: concrete, cubes, tiles, the asphalt of a yard.
+static bool isFaced(const Drawn& d) { return (d.kind == "paved" || d.kind == "path") && !d.f->get("look").empty(); }
+
 static const Color SETTS(206, 210, 214),  // tint of the granite streets
     CUBES(184, 180, 175);                 // and of the pavements of the town where nothing else is noted
 static vec2 miter(const std::vector<vec2>& p, size_t i) {  // left normal at a polyline vertex, lengthened on bends
@@ -297,7 +300,7 @@ void World::shapeTerrain() {
             }
         }
     // 3. cut and fill the ground to those profiles
-    std::vector<float> ws(NN, 0), hs(NN, 0), wm(NN, 0), keep(NN, 0);
+    std::vector<float> ws(NN, 0), hs(NN, 0), wm(NN, 0), keep(NN, 0), beyond(NN, 1e9f);
     for (auto& r : roads) {
         if (r.bridge) continue;
         bool minor = r.cls >= RC::Track;
@@ -321,9 +324,24 @@ void World::shapeTerrain() {
                     ws[q] += g;
                     hs[q] += g * lerp(a.h, b.h, t);
                     wm[q] = std::max(wm[q], w);
+                    beyond[q] = std::min(beyond[q], d - r.hw);
                     if (!minor && d < half + 1.5f) keep[q] = 1;
                 }
         }
+    }
+    // beside the carriageway the ground keeps the heights judged there: pavements that rise to a house, banks, walls
+    for (const Height& q : measured) {
+        if (!q.close) continue;
+        const float R = 7;
+        const int i0 = std::max(0, int((q.p.x - R + Terrain::HALF) / Terrain::CELL)),
+                  j0 = std::max(0, int((q.p.y - R + Terrain::HALF) / Terrain::CELL)),
+                  n = int(2 * R / Terrain::CELL) + 2;
+        for (int j = j0; j < std::min(Terrain::N, j0 + n); j++)
+            for (int k = i0; k < std::min(Terrain::N, i0 + n); k++) {
+                const size_t c = size_t(j) * Terrain::N + size_t(k);
+                const float d = length(ter.pos(k, j) - q.p);
+                wm[c] = std::min(wm[c], 1 - std::exp(-d * d / 14) * smoothst(.2f, 1.8f, beyond[c]));
+            }
     }
     for (size_t q = 0; q < NN; q++)
         if (ws[q] > 0) ter.h[q] = lerp(ter.h[q], hs[q] / ws[q], wm[q]);
@@ -581,6 +599,8 @@ void World::surfaces() {
         return unite(o);
     };
     circle = {toPath(edge)};
+    for (auto& r : isles) circle.push_back(toPath(r));
+    circle = unite(circle);
     Paths asphalt = collect(0), sett = collect(1), dirt = collect(3), foot = collect(11), trail = collect(12),
           cycle = collect(10);
     asphalt = inflate(inflate(asphalt, 2.4f), -2.4f);  // rounds the kerbs at junctions
@@ -618,7 +638,6 @@ void World::surfaces() {
     auto shape = [](const Drawn& d) {  // of paved ground: drawn round its edge, or along the middle of a path
         return d.f->shape == GeoFeature::Area ? Paths{toPath(d.r)} : ribbon({d.r}, d.f->num("width", 2.4f) / 2, false);
     };
-    auto isFaced = [](const Drawn& d) { return (d.kind == "paved" || d.kind == "path") && !d.f->get("look").empty(); };
     for (auto& d : drawn) {
         const float w = d.f->num("width", 2.4f) / 2;
         if (isFaced(d))
@@ -755,7 +774,10 @@ void World::surfaces() {
                 for (size_t i = 0; i < r.size(); i++) {
                     Ring e = {r[i], r[(i + 1) % r.size()]};
                     vec2 m = mix(e[0], e[1], .5f);
-                    if (!in(m, 1) && distToRing(edge, m) < .03f) continue;  // where the model is cut off
+                    if (!in(m, 1) && (distToRing(edge, m) < .03f ||
+                                      std::any_of(isles.begin(), isles.end(),
+                                                  [&](const Ring& g) { return distToRing(g, m) < .03f; })))
+                        continue;  // where the model is cut off
                     std::vector<float> t;
                     ter.splitLine(e[0], e[1], t);
                     vec2 n = perpR(normalize(e[1] - e[0]));
@@ -938,7 +960,9 @@ void World::markings() {
         p.outer = std::move(r);
         ter.drape(p, cOver[size_t(chunkOf(c))], M_PAINT, white, lift);
     };
-    auto up = [](const Drawn& d) { return d.f->is("up", "1") ? .13f : 0.f; };  // on a pavement, not on the street
+    auto up = [](const Drawn& d) {  // on a pavement or on the grass of an island, not on the street
+        return d.f->is("up", "1") ? .13f : d.f->is("up", "2") ? .22f : 0.f;
+    };
     for (auto& [c, d, hw] : zebra) {
         vec2 n = perpL(d);
         int k = std::max(3, int(2 * hw / .95f));
@@ -995,6 +1019,22 @@ void World::markings() {
         else if (d.f->is("look", "asphalt")) drapeAll(own, cOver, M_ASPHALT, c, lift);
         else pave(own, cOver, M_CUBES, c, lift, false);
     }
+    // on ground that was laid by hand (concrete, cubes, asphalt of a yard) paint lies a little higher
+    std::vector<std::pair<vec2, vec2>> laid;
+    std::vector<const Drawn*> yards_;
+    for (auto& d : drawn)
+        if (isFaced(d) || d.kind == "court") {
+            vec2 lo, hi;
+            bounds(d.r, lo, hi);
+            laid.push_back({lo, hi}), yards_.push_back(&d);
+        }
+    auto over = [&](vec2 p) {
+        for (size_t k = 0; k < laid.size(); k++)
+            if (p.x > laid[k].first.x && p.x < laid[k].second.x && p.y > laid[k].first.y && p.y < laid[k].second.y &&
+                inside(yards_[k]->r, p))
+                return true;
+        return false;
+    };
     for (auto& d : drawn) {  // lines seen in pictures: "dash" gives the length of paint and of gap
         if (d.kind != "mark") continue;
         const float hw = d.f->num("width", .12f) / 2;
@@ -1008,7 +1048,9 @@ void World::markings() {
                 const float e = std::min(L, s + std::min(left, 4.f));
                 if (wet)
                     paint(rectRing(a + u * ((s + e) / 2), u, (e - s) / 2 + (on > 100 ? .02f : 0.f), hw),
-                          up(d) ? .146f : 0.f);
+                          up(d)                  ? .146f
+                          : over(mix(a, b, .5f)) ? .014f
+                                                 : 0.f);
                 left -= e - s;
                 if (left < .005f) wet = off > 0 ? !wet : true, left = wet ? on : off;
                 s = e;

@@ -13,9 +13,10 @@ static vec2 rot(vec2 p, float a) {
 
 // Width of the paving around a landmark.
 static float apron(const Building& b) {
-    return b.landmark == LM_LIBRARY                            ? 5.5f
-           : b.landmark == LM_MANOR || b.landmark == LM_CHAPEL ? 1.6f
-           : b.landmark == LM_WAYSIDE || b.landmark == LM_ACADEMY || b.landmark == LM_COURT || b.landmark == LM_PAVILION
+    return b.landmark == LM_LIBRARY  ? 5.5f
+           : b.landmark == LM_CHAPEL ? 1.6f
+           : b.landmark == LM_MANOR || b.landmark == LM_WAYSIDE || b.landmark == LM_ACADEMY || b.landmark == LM_COURT ||
+                   b.landmark == LM_PAVILION || b.landmark == LM_KNOWLEDGE
                ? .05f
                : 4.f;
 }
@@ -290,7 +291,7 @@ void World::addAt(IT t, vec3 p, float s, float yaw, float tint, float a, float b
 void World::vegetation() {
     Rng g(4711);
     vec2 from, to;
-    bounds(edge, from, to);
+    extent(from, to);
     auto plant = [&](IT t, vec2 p, float s) {
         if (!in(p, 1)) return;
         add(t, p, s, g.f() * 2 * PI, g.f(), g.f());
@@ -934,14 +935,14 @@ static void playground(Mesh& m, const World& w, const Area& a, const OBB& b) {
 
 void World::sports() {
     const Color white(240, 240, 236);
-    float lw = .06f;
+    float lw = .06f, above = 0;
     auto line = [&](vec2 a, vec2 b) {
         const float w = lw;
         vec2 d = normalize(b - a);
         Poly p;
         p.outer = rectRing(mix(a, b, .5f), d, length(b - a) / 2 + w, w);
         int c = chunkOf(mix(a, b, .5f));
-        if (in(mix(a, b, .5f), 1)) ter.drape(p, cOver[size_t(c)], M_PLAIN, white, .012f);
+        if (in(mix(a, b, .5f), 1)) ter.drape(p, cOver[size_t(c)], M_PLAIN, white, .012f + above);
     };
     const Paths solid = unite(pCarriage, pBuild);
     auto surface = [&](const Ring& r, Mat m, Color c, float lift = .01f) {
@@ -963,6 +964,7 @@ void World::sports() {
             const std::string& sp = a.tags.get("sport");
             bool court = sp == "tennis" || sp == "padel", big = a.area > 3000, hard = !big && !court;
             lw = big ? .1f : .06f;
+            above = a.id < -900000 ? .014f : 0.f;  // drawn by hand, on ground that was laid by hand
             Rng g(mix64(uint64_t(a.id)));
             const std::string& own = a.tags.get("colour");
             surface(a.p.outer, big ? M_TURF : M_ASPHALT,
@@ -970,8 +972,72 @@ void World::sports() {
                     : big        ? Color(112, 150, 78, int(std::fmod(std::atan2(b.u.y, b.u.x) + 2 * PI, PI) / PI * 255))
                     : court      ? g.chance(.5f) ? Color(120, 190, 150) : Color(110, 160, 220)
                     : g.chance(.5f) ? Color(150, 214, 170)
-                                    : Color(226, 150, 120));
+                                    : Color(226, 150, 120),
+                    .01f + above);
             if (sp == "none") continue;
+            if (sp == "handball" ||
+                sp == "basketball") {  // drawn by the rules: 40 x 20 and 28 x 15 m, smaller where the ground is
+                const bool ball = sp == "handball";
+                const float k =
+                    std::min(1.f, std::min((b.hu - .2f) / (ball ? 20 : 14), (b.hv - .2f) / (ball ? 10 : 7.5f)));
+                const float X = (ball ? 20 : 14) * k, Y = (ball ? 10 : 7.5f) * k;
+                lw = .04f;
+                auto arc = [&](vec2 c, float r, float from, float to) {
+                    const int n = std::max(4, int(std::fabs(to - from) * r / .5f));
+                    for (int i = 0; i < n; i++) {
+                        const float p = lerp(from, to, float(i) / float(n)),
+                                    q = lerp(from, to, float(i + 1) / float(n));
+                        line(P(c.x + r * std::cos(p), c.y + r * std::sin(p)),
+                             P(c.x + r * std::cos(q), c.y + r * std::sin(q)));
+                    }
+                };
+                line(P(-X, -Y), P(X, -Y)), line(P(X, -Y), P(X, Y)), line(P(X, Y), P(-X, Y)), line(P(-X, Y), P(-X, -Y));
+                line(P(0, -Y), P(0, Y));
+                arc({0, 0}, ball ? 2.f * k : 1.8f * k, 0, 2 * PI);
+                for (float s : {-1.f, 1.f}) {
+                    const float in = s > 0 ? PI : 0;  // the way into the field
+                    if (ball) {
+                        const float r = 6 * k;
+                        arc({s * X, 1.5f}, r, in, s > 0 ? PI / 2 : PI / 2),
+                            arc({s * X, -1.5f}, r, in, s > 0 ? 3 * PI / 2 : -PI / 2);
+                        line(P(s * (X - r), -1.5f), P(s * (X - r), 1.5f));
+                        const vec3 q0 = toWorld(P(X * s, -1.5f), z), q1 = toWorld(P(X * s, 1.5f), z), up(0, 2, 0),
+                                   bk = toWorld(P((X + .9f) * s, -1.5f), z) - q0;
+                        for (int i = 0; i < 8; i++) {  // posts and bar in two colours
+                            const Color c = i & 1 ? Color(206, 52, 44) : white;
+                            const vec3 e = up * (float(i) / 8), f = up * (float(i + 1) / 8);
+                            m.tube(q0 + e, q0 + f, .04f, .04f, 6, M_STEEL, c),
+                                m.tube(q1 + e, q1 + f, .04f, .04f, 6, M_STEEL, c);
+                            m.tube(q0 + (q1 - q0) * (float(i) / 8) + up, q0 + (q1 - q0) * (float(i + 1) / 8) + up, .04f,
+                                   .04f, 6, M_STEEL, c);
+                        }
+                        m.quad(q0 + bk, q1 + bk, q1 + up, q0 + up, M_FENCE, Color(230, 230, 230));
+                    } else {
+                        line(P(s * X, -2.45f * k), P(s * (X - 5.8f * k), -2.45f * k)),
+                            line(P(s * X, 2.45f * k), P(s * (X - 5.8f * k), 2.45f * k));
+                        line(P(s * (X - 5.8f * k), -2.45f * k), P(s * (X - 5.8f * k), 2.45f * k));
+                        arc({s * (X - 1.58f), 0}, std::min(6.75f, Y - .6f), in - 1.35f, in + 1.35f);
+                        // post, arm, board and ring
+                        const vec3 foot = toWorld(P(s * (X + .55f), 0), z), up(0, 3.3f, 0),
+                                   d = toWorld(P(s * (X - 1.2f), 0), z) - foot;
+                        const vec3 w = toWorld(P(0, .9f), z) - toWorld(P(0, 0), z);
+                        const Color grey(198, 200, 200);
+                        m.tube(foot, foot + up, .08f, .07f, 8, M_STEEL, grey, true);
+                        m.tube(foot + up * .96f, foot + d + up * 1.02f, .05f, .05f, 7, M_STEEL, grey, true);
+                        const vec3 c = foot + d + vec3(0, 3.42f, 0), h(0, .525f, 0), n = normalize(d) * .02f;
+                        m.quad(c - w - h + n, c + w - h + n, c + w + h + n, c - w + h + n, M_PLAIN, white);
+                        m.quad(c + w - h - n, c - w - h - n, c - w + h - n, c + w + h - n, M_PLAIN, white);
+                        const vec3 o = foot + d + normalize(d) * .38f + vec3(0, 3.05f, 0);
+                        for (int i = 0; i < 14; i++) {
+                            const float e = 2 * PI * float(i) / 14, f = 2 * PI * float(i + 1) / 14;
+                            m.tube(o + vec3(std::cos(e), 0, std::sin(e)) * .23f,
+                                   o + vec3(std::cos(f), 0, std::sin(f)) * .23f, .012f, .012f, 5, M_STEEL,
+                                   Color(220, 90, 40));
+                        }
+                    }
+                }
+                continue;
+            }
             float X = b.hu - (big ? 2.5f : court ? 1.6f : 1.f), Y = b.hv - (big ? 2.5f : court ? 1.6f : 1.f);
             if (court) {
                 X = std::min(X, 11.9f);
