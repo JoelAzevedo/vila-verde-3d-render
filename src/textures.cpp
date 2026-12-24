@@ -25,7 +25,8 @@ static const Scan SCANS[TEX_LAYERS] = {
     {"forest", 4, .05f, .03f, .4f},     {"soil", 2.4f, .12f, .03f, .3f},   {"gravel", 2, .028f, .07f, .5f},
     {"crop", 2, .16f, .06f, .5f},       {"hedge", 1.5f, .13f, .12f, .6f},  {"rock", 9, .9f, .06f, .4f},
     {"turf", 2.2f, .03f, .05f, .4f},    {"split", 2.4f, .06f, .06f, .5f},  {"gtile", 1.2f, .003f, .56f, .1f},
-    {"rubble", 3.2f, .04f, .07f, .4f},  {"cubes", 1.44f, .01f, .17f, .5f},
+    {"rubble", 3.2f, .04f, .07f, .4f},  {"cubes", 1.44f, .01f, .17f, .5f}, {"doll", 1, 0, .6f, 0},
+    {"dollback", 1, 0, .6f, 0},
 };
 static const char* const LEAVES[LEAF_LAYERS] = {"oak",  "plane", "pine",  "eucalypt", "olive", "cypress",
                                                 "palm", "vine",  "shrub", "lime",     "ginkgo"};

@@ -1,7 +1,9 @@
 // Praca do Municipio: the raised paved ground between library, town hall and avenue with its beds, walls, lamps and
 // sculptures. Positions come from data/traced.geojson (kinds "planting", "inlay" and "lowwall"), heights and shapes
 // were judged by eye from street-level pictures of 2024 and 2026.
+#include "carve.h"
 #include "facade.h"
+#include "figures.h"
 #include "models.h"
 #include "text.h"
 
@@ -355,29 +357,42 @@ void meshSquares(const World& w, Mesh& m) {
         m.tube(W3(heart, -.1f), c - y * .62f, .03f, .03f, 6, M_PLAIN, red);
     }
 
-    // ---- two bronze figures sitting on white blocks
-    for (int k = 0; k < 2; k++) {
-        const vec2 c = vec2(-20.5f, -59.7f) + SOUTH * (k ? .62f : -.62f);
-        const float z = Z(c);
-        const vec2 f = normalize(EAST + SOUTH * (k ? -.35f : .3f)), s = perpL(f);
-        m.box(c - f * .1f, f, .42f, .4f, z - .2f, z + .46f, M_GRANITE, Color(244, 243, 238), true);
-        auto P = [&](float a, float b, float up) { return toWorld(c + f * a + s * b, z + up); };
-        for (float e : {-.12f, .12f}) {
-            m.tube(P(-.02f, e, .55f), P(.42f, e * 1.1f, .54f), .1f, .085f, 9, M_PLAIN, bronze);
-            m.tube(P(.42f, e * 1.1f, .56f), P(.46f, e * 1.1f, .06f), .08f, .055f, 9, M_PLAIN, bronze);
-            m.box(c + f * .53f + s * (e * 1.1f), f, .13f, .05f, z, z + .08f, M_PLAIN, bronze);
-            m.tube(P(-.06f, e * 1.9f, 1.02f), P(.1f, e * 2.2f, .76f), .062f, .052f, 8, M_PLAIN, bronze);
-            m.tube(P(.1f, e * 2.2f, .76f), P(.32f, e * .7f, .68f), .05f, .04f, 8, M_PLAIN, bronze);
-        }
-        m.tube(P(-.06f, 0, .46f), P(-.05f, 0, .82f), .17f, .19f, 12, M_PLAIN, bronze);
-        m.tube(P(-.05f, 0, .82f), P(-.03f, 0, 1.1f), .19f, .1f, 12, M_PLAIN, bronze, true);
-        m.tube(P(-.02f, 0, 1.08f), P(0, 0, 1.2f), .055f, .055f, 8, M_PLAIN, bronze);
-        for (int j = 0; j < 5; j++) {  // head
-            const float a = -1 + .4f * float(j), b = a + .4f;
-            m.tube(P(.02f, 0, 1.3f + a * .13f), P(.02f, 0, 1.3f + b * .13f),
-                   .105f * std::sqrt(std::max(0.f, 1 - a * a)), .105f * std::sqrt(std::max(0.f, 1 - b * b)), 12,
-                   M_PLAIN, bronze);
-        }
+    // ---- a couple in bronze on a bench of white stone: she and he about 1900, dressed for a feast
+    {
+        const vec2 her(-20.58f, -59.99f), him(-20.04f, -58.74f), mid = (her + him) * .5f;
+        const float to = std::atan2(EAST.x, EAST.y) * 180 / PI;
+        const Site s(m, mid, to, Z(mid), true);
+        const Color white(240, 239, 234, 240), metal(98, 78, 55);
+        auto place = [&](vec2 p) { return vec2(dot(p - mid, s.f), dot(p - mid, s.r)); };
+        const vec2 h = place(her), g_ = place(him);
+        // slab and bench, their edges broken
+        auto block = [&](float x0, float x1, float y0, float y1, float z0, float z1) {
+            const float e = .008f;
+            auto r = [&](float i) {
+                return Ring{{x0 + i, y0 + i}, {x1 - i, y0 + i}, {x1 - i, y1 - i}, {x0 + i, y1 - i}};
+            };
+            s.solid(r(0), z0, z1 - e, M_CARVED, white, false);
+            s.loft(r(0), z1 - e, r(e), z1, M_CARVED, white, true);
+        };
+        const float top = .17f;
+        block(-.66f, .78f, -1.36f, 1.31f, -.3f, top);
+        block(-.46f, .04f, h.y - .2f, g_.y + .42f, top, top + .5f);
+        auto sit = [&](const char* name, vec2 at, float turn) {
+            const float c = std::cos(turn), n = std::sin(turn);  // she and he turn a little towards each other
+            auto way = [&](vec3 p) { return vec3(p.x * c + p.z * n, p.y, p.z * c - p.x * n); };
+            meshFigure(
+                m, name, true, M_BRONZE, metal,
+                [&](vec3 p) {
+                    const vec3 q = way(p);
+                    return s.P(at.x + q.z, at.y + q.x, top + q.y);
+                },
+                [&](vec3 d) {
+                    const vec3 q = way(d);
+                    return s.D(q.z, q.x, q.y);
+                });
+        };
+        sit("sweetheart", {h.x - .12f, h.y}, .06f);
+        sit("suitor", {g_.x - .12f, g_.y}, -.08f);
     }
 
     // ---- a palm of steel in front of the town hall

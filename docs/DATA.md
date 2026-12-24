@@ -134,7 +134,7 @@ share one long balcony of iron scrolls, and another tall window.
 | `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
 | `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `heart`, `post box` and others at the end of `src/park.cpp` and `src/station.cpp` |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `post box` and others at the end of `src/park.cpp` and `src/station.cpp` |
 | `hedge`, `shrubs`, `lilies` | Clipped hedges, loose bushes and beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
 | `noway`, `nosign` | No street, or no sign, is put here by the program |
@@ -242,7 +242,12 @@ up by the program.
 
 `data/figures.bin` was made with `tools/make_figures.py`. Each figure is a body from MakeHuman (CC0), bent into its pose, with robes,
 hair and the things it holds modelled round it as distance fields; the whole is then turned into one skin and thinned out. How open
-to the sky each point lies is stored with it, and the shader uses that for the patina of the bronze and the dirt in the folds.
+to the sky each point lies is stored with it, and the shader uses that for the patina of the bronze and the dirt in the folds. Heads
+and hands are worked out by themselves on a finer grid and stored as parts of their figure, such as `suitor.head`.
+
+The doll of the playground comes from the same script. Her paint, `data/textures/doll_c.jpg` and `dollback_c.jpg`, is drawn by it too:
+each flower, heart, bird or key is laid on the curved skin where it belongs, so that nothing is stretched, and only then unrolled
+into the picture. The motifs are old ones of the lovers' handkerchiefs; these drawings were made for this model.
 
 ## The opening screens
 
@@ -278,10 +283,11 @@ metres on the towers.
 | Music academy, the old jail | Yellow panels in granite, portal with its round pediment, two barred round windows, coat of arms, the roof that comes down at its left end, the street wall with its square holes and purple gate | What the worn arms show; the sides and the halls behind |
 | War memorial | Square plinths, crosses of the Order of Christ, engraved lines, ribbed dome | The wording of the lines, which cannot be read in the pictures |
 | Granite fountain, iron fountain, tall cross, shrine | Shape and size from pictures of 2024 and 2026 | The picture in the shrine, which is replaced by a plain cross over flames |
-| Playground | Heart to climb in with two tube slides, swings, spring toys, low white wall | The paintings on the heart |
+| Playground | Doll to climb in, 7.1 m high, whose skirt is a heart: four heart-shaped openings with scalloped frames, two tube slides with their course and posts, small open slide; swings, spring toys, low white wall | What is painted on the doll and her face, which are our own; the floors inside |
+| Bronze couple | Place, size, dress and pose, white slab and bench, from pictures of 2024 and 2026 | The figures themselves, which are our own |
 | Handkerchief memorial | Place, size and the idea of the handkerchief | Its embroidery |
 | New parish church | Front with tiles in navy frames, stone portal and triple window; tower with clock stage, gabled belfry and octagonal spire, 31.8 m with the cross; nave with round windows, gabled chapels, lantern; terrace with both stairs, walls, ramp, lawns, lamps and saint | The rear; how far the front stands from the map outline, about 2 m |
-| Praça do Município | Platform, granite slabs, beds and clipped hedges, low walls, seats, ginkgos, lamps with geraniums, flagpoles, letters of the town's name, stacked-stone sculpture, steel palm, seated figures, car park stairs | Exact species of the plants |
+| Praça do Município | Platform, granite slabs, beds and clipped hedges, low walls, seats, ginkgos, lamps with geraniums, flagpoles, letters of the town's name, stacked-stone sculpture, steel palm, car park stairs | Exact species of the plants |
 | Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 7.6 m wide, crossings of red and light cubes, promenade of slabs, hedges, lamps, benches | Shape of each single tree |
 | Old church of São Paio | Bare granite, gabled front with a green door, tower on the right | Height, sides |
 | Church of Barbudo | White with granite, tower towards the rear with a bulb-shaped top | Height, sides |
@@ -289,8 +295,8 @@ metres on the towers.
 The descriptions come from the municipality's website, cm-vilaverde.pt, and from visitors on Google Maps.
 
 Works of living or recent artists are stand-ins on purpose, not copies: the handkerchief memorial by Maciel Cardeira on Praça do
-Município, the relief on the courthouse, the statue of Professor Machado Vilela, the paintings on the heart in the playground and
-the picture in the shrine. The war memorial of 1931 follows the
+Município, the bronze couple beside it, the relief on the courthouse, the statue of Professor Machado Vilela, the doll in the
+playground with her paintings and the picture in the shrine. The war memorial of 1931 follows the
 original; its architect, Ernesto Korrodi, died in 1944.
 
 ## Stories of the places

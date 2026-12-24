@@ -3875,7 +3875,7 @@
 {"type":"Feature","properties":{"kind":"monument","model":"iron fountain","turn":60},"geometry":{"type":"Point","coordinates":[-8.4350582,41.6522461]}},
 {"type":"Feature","properties":{"kind":"monument","model":"stelae","turn":105},"geometry":{"type":"Point","coordinates":[-8.4352439,41.6509508]}},
 {"type":"Feature","properties":{"kind":"monument","model":"slanted stone","turn":17},"geometry":{"type":"Point","coordinates":[-8.4352932,41.650994]}},
-{"type":"Feature","properties":{"kind":"monument","model":"heart","turn":130},"geometry":{"type":"Point","coordinates":[-8.4356227,41.6504268]}},
+{"type":"Feature","properties":{"kind":"monument","model":"doll","turn":157},"geometry":{"type":"Point","coordinates":[-8.4356203,41.6504336]}},
 {"type":"Feature","properties":{"kind":"monument","model":"swings","turn":28},"geometry":{"type":"Point","coordinates":[-8.4357517,41.6503728]}},
 {"type":"Feature","properties":{"kind":"monument","model":"spinner","turn":0},"geometry":{"type":"Point","coordinates":[-8.4356833,41.65047]}},
 {"type":"Feature","properties":{"kind":"monument","model":"springer","turn":200},"geometry":{"type":"Point","coordinates":[-8.4355849,41.6505007]}},

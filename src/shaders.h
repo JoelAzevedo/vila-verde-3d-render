@@ -195,6 +195,8 @@ inline const char* const COMMON = R"GLSL(
         b += textureLod(uBounce, mapUV(q), l + 2.) * sat(1. - b.a * 2.5);  // between houses: ask farther around
         return b.rgb / max(b.a, .004) * (.5 - .5 * N.y);
     }
+)GLSL"
+                                  R"GLSL(
     vec3 ambient(vec3 P, vec3 N, float open) {
         return skyE(N) * open + uWallE * (1. - open) * (.65 + .35 * sat(N.y)) + bounced(P, N);
     }
@@ -284,7 +286,7 @@ inline const char* const COMMON = R"GLSL(
         if (uProbeOn > 0.) {
             float t = rough < .4 ? meets(P + gFace * .25, R) : 24.;
             vec3 d = P + R * (t > 0. ? t : 160.) - uProbeC;
-            vec4 c = textureLod(uProbe, d, rough * 5.);
+            vec4 c = textureLod(uProbe, d, rough * 5. + max(rough - .3, 0.) * 9.);
             if (rough < .4 && t > 0.) {  // hidden from the eye? Then a plain wall in the light of the street
                 float far_ = textureLod(uProbe, d, 0.).a, l = length(d);
                 vec3 q = P + R * t;
@@ -387,7 +389,7 @@ inline const char* const COMMON = R"GLSL(
 #endif
 #endif
     }
-)GLSL";
+                                  )GLSL";
 
 // ---------------------------------------------------------------- buildings, streets, props (static or instanced)
 inline const char* const OBJ_VS = R"GLSL(
@@ -634,121 +636,128 @@ inline const char* const OBJ_FS = R"GLSL(
                 float w = ss(.5, .8, hollow) * ss(.45, .7, n2 * .5 + n3 * .5);
                 alb = mix(alb, vec3(.085, .1, .035), w * (vM == 5 ? .55 : .3));
             }
-            if (vM == 6) {  // dust, moss and grass live in the joints
-                float w = ss(.45, .75, hollow) * ss(.42, .66, n2 * .6 + n3 * .4);
-                alb = mix(alb, vec3(.085, .085, .04), w * .42);
-                alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
-            }
-            if (flaky) {  // it comes off in flakes: cream underneath, then olive, grey-brown where it is oldest
-                vec2 q = vec2(vUV.x * .62, vUV.y * .4) + vec2(P.x, P.z) * .11;
-                float a = textureLod(uNoise, q, 0.).r, c = textureLod(uNoise, q * 1.9 + .37, 0.).g,
-                      e = textureLod(uNoise, q * 5.3 + .11, 0.).r - .5, low = ss(3.2, .4, vUV.y),
-                      young = a + (c - .5) * .55 + e * .12 - low * .07, old = c + (a - .5) * .5 + e * .14 + low * .1;
-                vec3 k = mix(vec3(.36, .335, .225), vec3(.6, .56, .425), ss(.5, .515, young));
-                k = mix(k, vec3(.47, .455, .31), ss(.565, .58, young) * .7);
-                k = mix(k, vec3(.27, .215, .155), ss(.575, .59, old));
-                float rim = ss(.022, .0, abs(young - .507)) + ss(.022, .0, abs(old - .582));
-                alb = k * (.96 + .22 * lum(t.rgb)) * (1. - .26 * min(rim, 1.));
-                gloss = .16;
-            }
-            if (vM == 4) {  // asphalt: fine cracks, tones that change over some metres, bleached by the sun
-                vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
-                float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
-                alb *= 1. - .4 * ss(.010 + w * .1, .004, c) * ss(.52, .64, n1) * ss(45., 15., eye);
-                // Trenches filled again, cracks sealed with bitumen, tracks that tyres have polished.
-                vec2 cell = floor(vUV / vec2(23., 17.)), in_ = vUV - cell * vec2(23., 17.);
-                float r1 = h21(cell), r2 = h21(cell + 7.3), an = r2 * 3.;
-                vec2 k0 = in_ - vec2(6. + 11. * r1, 5. + 7. * r2),
-                     k1 = abs(vec2(cos(an) * k0.x + sin(an) * k0.y, cos(an) * k0.y - sin(an) * k0.x)) -
-                          vec2(.5 + 3.4 * r2, .45 + .7 * r1);
-                float mend = r1 < .55 ? ss(w, -w, max(k1.x, k1.y) + (n3 - .5) * .05) : 0.,
-                      seam = r1 < .55 ? ss(.03 + w, .01, abs(max(k1.x, k1.y) + (n3 - .5) * .05)) : 0.;
-                alb *= mix(vec3(1), r2 < .5 ? vec3(.72, .73, .76) : vec3(1.2, 1.18, 1.13), mend);
-                float tar = textureLod(uNoise, vUV * .0085 + (vec2(n2, n3) - .5) * .02, 0.).b;
-                tar = ss(.0035 + w * .02, .0016, tar) * ss(.5, .58, n1) * ss(90., 30., eye);
-                alb *= 1. - .55 * max(tar, seam * .7);
-                gloss = max(gloss, .42 * max(tar, seam * .6)) + .05 * mend;
-                alb *= (1.68 - .16 * ss(.72, .9, n3)) * (.95 + .1 * n1) * vec3(1.03, 1., .95);
-            }
-            if (vM == 2 && !slabs && a8 < 250. &&
-                !upright) {  // granite slabs of the square, laid along the town's grid with fine joints
-                float an = (a8 - 200.) * .0523599;  // or turned from it in steps of three degrees
-                vec2 g = vec2(cos(an) * .957 - sin(an) * .29, -cos(an) * .29 - sin(an) * .957);
-                vec2 q = vec2(dot(vUV, g), dot(vUV, vec2(g.y, -g.x)));
-                float row = floor(q.y / .62);
-                q.x += h21(vec2(row, 7.)) * 1.24;
-                vec2 id = vec2(floor(q.x / 1.24), row), f = vec2(fract(q.x / 1.24) * 1.24, q.y - row * .62),
-                     e = min(f, vec2(1.24, .62) - f);
-                float w = max(max(fw.x, fw.y), .002), j = 1. - ss(.002, .007 + w * .8, min(e.x, e.y));
-                alb *= (.94 + .11 * h21(id)) * (1. - .5 * j * min(1., .011 / w));
-                alb *= mix(vec3(1), vec3(.86, .84, .79), ss(.5, .78, n2 * .55 + n3 * .45) * .8);  // rain and feet
-                gloss = max(gloss, .28 + .1 * h21(id + 3.));
-            }
-            if (vM == 3) {  // clay tiles: no two alike, lichen on the old ones
-                vec2 cell = floor(uv * vec2(13., 8.));
-                float r = h21(cell), old = ss(.42, .68, n1 * .55 + n3 * .45);
-                alb *= mix(1., .72 + .56 * r, ss(90., 30., eye));
-                alb = mix(alb, vec3(.17, .155, .12) * (.6 + t.r * 1.5), old * (.28 + .3 * n2));
-            }
-            if (upright && (vM < 4 || is(9, 10) || is(13, 22) || is(23, 24))) {
-                // Weather. How worn a wall is comes with it; the rest is where water runs, splashes and stays.
-                float old = sat((1. - vC.a) * 1.25), h = overGround(P + gFace * .8), y = P.y,
-                      u = dot(P, vec3(gFace.z, 0., -gFace.x));
-                bool glazed = vM == 9 || vM == 23, soft = vM == 0 || vM == 13;
-                float run = textureLod(uNoise, vec2(u * .113, y * .011), 0.).r * .42 +
-                            textureLod(uNoise, vec2(u * .37, y * .017), 0.).g * .33 +
-                            textureLod(uNoise, vec2(u * .87 + .4, y * .031), 0.).r * .25,
-                      fine = textureLod(uNoise, vec2(u * 2.3, y * .06), 0.).r;
-                float streak = ss(.62 - .22 * old, .8 - .12 * old, run * .75 + fine * .25) * (.35 + .65 * n1) *
-                               (.35 + 1.1 * old),
-                      foot = ss(.5 + 1. * old, .0, h + (n3 - .5) * 1.1 + (fine - .5) * .5) * (.35 + .75 * old);
-                float k = glazed ? .45 : soft ? .8 : 1.;
-                if (soft && old > .7) {  // paint comes off in flakes, first at the foot, and shows render and stone
-                    float q = textureLod(uNoise, vec2(u, y) * .13, 0.).g * .55 +
-                              textureLod(uNoise, vec2(u, y) * .47 + .2, 0.).r * .3 +
-                              textureLod(uNoise, vec2(u, y) * 1.9, 0.).g * .15 + ss(1.6, .1, h) * .16 * old,
-                          at = .8 - .2 * ss(.7, 1., old), bare = ss(at, at + .012, q), rim = ss(at - .02, at, q) - bare,
-                          deep_ = ss(at + .07, at + .085, q);
-                    vec3 render_ = vec3(.36, .33, .28) * (.75 + .5 * n3), rock = vec3(.33, .3, .25) * (.6 + .8 * t.r);
-                    alb = mix(alb, mix(render_, rock, deep_ * step(.55, old)), bare);
-                    alb *= 1. - .3 * rim;
-                    gloss = mix(gloss, .04, bare);
-                    hollow = mix(hollow, .8, bare);
-                }
-                if (soft) {  // hair cracks
-                    float c = textureLod(uNoise, vec2(u, y) * .05 + (vec2(n3, n2) - .5) * .06, 0.).b;
-                    alb *= 1. - .5 * old * ss(.013, .003, c) * ss(.5, .62, n2) * ss(26., 9., eye);
-                }
-                alb *= mix(vec3(1), vec3(.6, .585, .54), streak * k * .66);
-                alb *= mix(vec3(1), vec3(.55, .54, .46), foot * k);
-                float green = ss(.55, .9, old) * ss(.5, .75, n2) * (foot + .4 * streak);  // algae where it stays damp
-                alb = mix(alb, alb * vec3(.78, .95, .62), green * .7);
-                alb *= .94 + .12 * n2;
-                gloss *= 1. - .5 * (streak + foot) * (glazed ? .8 : .3);
-            }
-            if (vM == 21) {
-                float an = a8 / 255. * PI;
-                alb *= 1. + .09 * (step(.5, fract((vUV.x * cos(an) + vUV.y * sin(an)) / 11.)) * 2. - 1.);
-            }
-            if (vM == 20 && dot(N, V) < 0.) discard;
-            if (vM == 20) {  // cut face of the model
-                float y = vUV.y + 1.6 * (textureLod(uNoise, vec2(vUV.x * .004, .3), 0.).r - .5) * 6. * ss(0., -6., vUV.y);
-                vec3 top = vec3(.055, .036, .022), sub = vec3(.21, .125, .06), wea = vec3(.27, .2, .13),
-                     rock = vec3(.2, .19, .18), s = mix(top, sub, ss(-.5, -1.1, y));
-                s = mix(s, wea, ss(-5., -10., y));
-                s = mix(s, rock, ss(-16., -30., y));
-                alb = s * (.55 + .9 * dot(t.rgb, vec3(.4)));
-                alb *= .8 + .4 * textureLod(uNoise, vUV * vec2(.01, .06), 0.).g;
-            }
-            vec3 m = b.xyz * 2. - 1.;
-            m.xy *= mix(1., .22, ss(-.4, -.8, vN.y));  // ceilings are smoother
-            m.z = sqrt(max(0., 1. - dot(m.xy, m.xy)));
-            if (framed) N = normalize(T * inv * m.x + B * inv * m.y + N * m.z);
-            if (vM == 8) f0 = .06;  // sheet metal is painted
-#ifdef INST
-            if (uKind == 3) alb *= mix(vec3(1.05, .95, .8), vec3(.86, 1.04, .86), vI.x);
-#endif
 )GLSL"
+                                  R"GLSL(
+    if (vM == 6) {  // dust, moss and grass live in the joints
+        float w = ss(.45, .75, hollow) * ss(.42, .66, n2 * .6 + n3 * .4);
+        alb = mix(alb, vec3(.085, .085, .04), w * .42);
+        alb *= mix(vec3(1), vec3(.86, .82, .76), ss(.55, .8, n3) * .6);
+    }
+    if (flaky) {  // it comes off in flakes: cream underneath, then olive, grey-brown where it is oldest
+        vec2 q = vec2(vUV.x * .62, vUV.y * .4) + vec2(P.x, P.z) * .11;
+        float a = textureLod(uNoise, q, 0.).r, c = textureLod(uNoise, q * 1.9 + .37, 0.).g,
+              e = textureLod(uNoise, q * 5.3 + .11, 0.).r - .5, low = ss(3.2, .4, vUV.y),
+              young = a + (c - .5) * .55 + e * .12 - low * .07, old = c + (a - .5) * .5 + e * .14 + low * .1;
+        vec3 k = mix(vec3(.36, .335, .225), vec3(.6, .56, .425), ss(.5, .515, young));
+        k = mix(k, vec3(.47, .455, .31), ss(.565, .58, young) * .7);
+        k = mix(k, vec3(.27, .215, .155), ss(.575, .59, old));
+        float rim = ss(.022, .0, abs(young - .507)) + ss(.022, .0, abs(old - .582));
+        alb = k * (.96 + .22 * lum(t.rgb)) * (1. - .26 * min(rim, 1.));
+        gloss = .16;
+    }
+    if (vM == 4) {  // asphalt: fine cracks, tones that change over some metres, bleached by the sun
+        vec2 q = vUV + (vec2(n3, n2) - .5) * 1.6;
+        float c = textureLod(uNoise, q * .021, 0.).b, w = max(fw.x, .01) * .5;
+        alb *= 1. - .4 * ss(.010 + w * .1, .004, c) * ss(.52, .64, n1) * ss(45., 15., eye);
+        // Trenches filled again, cracks sealed with bitumen, tracks that tyres have polished.
+        vec2 cell = floor(vUV / vec2(23., 17.)), in_ = vUV - cell * vec2(23., 17.);
+        float r1 = h21(cell), r2 = h21(cell + 7.3), an = r2 * 3.;
+        vec2 k0 = in_ - vec2(6. + 11. * r1, 5. + 7. * r2),
+             k1 = abs(vec2(cos(an) * k0.x + sin(an) * k0.y, cos(an) * k0.y - sin(an) * k0.x)) -
+                  vec2(.5 + 3.4 * r2, .45 + .7 * r1);
+        float mend = r1 < .55 ? ss(w, -w, max(k1.x, k1.y) + (n3 - .5) * .05) : 0.,
+              seam = r1 < .55 ? ss(.03 + w, .01, abs(max(k1.x, k1.y) + (n3 - .5) * .05)) : 0.;
+        alb *= mix(vec3(1), r2 < .5 ? vec3(.72, .73, .76) : vec3(1.2, 1.18, 1.13), mend);
+        float tar = textureLod(uNoise, vUV * .0085 + (vec2(n2, n3) - .5) * .02, 0.).b;
+        tar = ss(.0035 + w * .02, .0016, tar) * ss(.5, .58, n1) * ss(90., 30., eye);
+        alb *= 1. - .55 * max(tar, seam * .7);
+        gloss = max(gloss, .42 * max(tar, seam * .6)) + .05 * mend;
+        alb *= (1.68 - .16 * ss(.72, .9, n3)) * (.95 + .1 * n1) * vec3(1.03, 1., .95);
+    }
+    if (vM == 2 && !slabs && a8 < 250. &&
+        !upright) {                         // granite slabs of the square, laid along the town's grid with fine joints
+        float an = (a8 - 200.) * .0523599;  // or turned from it in steps of three degrees
+        vec2 g = vec2(cos(an) * .957 - sin(an) * .29, -cos(an) * .29 - sin(an) * .957);
+        vec2 q = vec2(dot(vUV, g), dot(vUV, vec2(g.y, -g.x)));
+        float row = floor(q.y / .62);
+        q.x += h21(vec2(row, 7.)) * 1.24;
+        vec2 id = vec2(floor(q.x / 1.24), row), f = vec2(fract(q.x / 1.24) * 1.24, q.y - row * .62),
+             e = min(f, vec2(1.24, .62) - f);
+        float w = max(max(fw.x, fw.y), .002), j = 1. - ss(.002, .007 + w * .8, min(e.x, e.y));
+        alb *= (.94 + .11 * h21(id)) * (1. - .5 * j * min(1., .011 / w));
+        alb *= mix(vec3(1), vec3(.86, .84, .79), ss(.5, .78, n2 * .55 + n3 * .45) * .8);  // rain and feet
+        gloss = max(gloss, .28 + .1 * h21(id + 3.));
+    }
+    if (vM == 3) {  // clay tiles: no two alike, lichen on the old ones
+        vec2 cell = floor(uv * vec2(13., 8.));
+        float r = h21(cell), old = ss(.42, .68, n1 * .55 + n3 * .45);
+        alb *= mix(1., .72 + .56 * r, ss(90., 30., eye));
+        alb = mix(alb, vec3(.17, .155, .12) * (.6 + t.r * 1.5), old * (.28 + .3 * n2));
+    }
+    if (upright && (vM < 4 || is(9, 10) || is(13, 22) || is(23, 24))) {
+        // Weather. How worn a wall is comes with it; the rest is where water runs, splashes and stays.
+        float old = sat((1. - vC.a) * 1.25), h = overGround(P + gFace * .8), y = P.y,
+              u = dot(P, vec3(gFace.z, 0., -gFace.x));
+        bool glazed = vM == 9 || vM == 23, soft = vM == 0 || vM == 13;
+        float run = textureLod(uNoise, vec2(u * .113, y * .011), 0.).r * .42 +
+                    textureLod(uNoise, vec2(u * .37, y * .017), 0.).g * .33 +
+                    textureLod(uNoise, vec2(u * .87 + .4, y * .031), 0.).r * .25,
+              fine = textureLod(uNoise, vec2(u * 2.3, y * .06), 0.).r;
+        float streak =
+                  ss(.62 - .22 * old, .8 - .12 * old, run * .75 + fine * .25) * (.35 + .65 * n1) * (.35 + 1.1 * old),
+              foot = ss(.5 + 1. * old, .0, h + (n3 - .5) * 1.1 + (fine - .5) * .5) * (.35 + .75 * old);
+        float k = glazed ? .45 : soft ? .8 : 1.;
+        if (soft && old > .7) {  // paint comes off in flakes, first at the foot, and shows render and stone
+            float q = textureLod(uNoise, vec2(u, y) * .13, 0.).g * .55 +
+                      textureLod(uNoise, vec2(u, y) * .47 + .2, 0.).r * .3 +
+                      textureLod(uNoise, vec2(u, y) * 1.9, 0.).g * .15 + ss(1.6, .1, h) * .16 * old,
+                  at = .8 - .2 * ss(.7, 1., old), bare = ss(at, at + .012, q), rim = ss(at - .02, at, q) - bare,
+                  deep_ = ss(at + .07, at + .085, q);
+            vec3 render_ = vec3(.36, .33, .28) * (.75 + .5 * n3), rock = vec3(.33, .3, .25) * (.6 + .8 * t.r);
+            alb = mix(alb, mix(render_, rock, deep_ * step(.55, old)), bare);
+            alb *= 1. - .3 * rim;
+            gloss = mix(gloss, .04, bare);
+            hollow = mix(hollow, .8, bare);
+        }
+        if (soft) {  // hair cracks
+            float c = textureLod(uNoise, vec2(u, y) * .05 + (vec2(n3, n2) - .5) * .06, 0.).b;
+            alb *= 1. - .5 * old * ss(.013, .003, c) * ss(.5, .62, n2) * ss(26., 9., eye);
+        }
+        alb *= mix(vec3(1), vec3(.6, .585, .54), streak * k * .66);
+        alb *= mix(vec3(1), vec3(.55, .54, .46), foot * k);
+        float green = ss(.55, .9, old) * ss(.5, .75, n2) * (foot + .4 * streak);  // algae where it stays damp
+        alb = mix(alb, alb * vec3(.78, .95, .62), green * .7);
+        alb *= .94 + .12 * n2;
+        gloss *= 1. - .5 * (streak + foot) * (glazed ? .8 : .3);
+    }
+    if (vM == 21) {
+        float an = a8 / 255. * PI;
+        alb *= 1. + .09 * (step(.5, fract((vUV.x * cos(an) + vUV.y * sin(an)) / 11.)) * 2. - 1.);
+    }
+    if (vM > 25) {  // glass fibre with paint and varnish: dust in the hollows, dull where many hands and the sun were
+        alb *= (.86 + .16 * n2) * mix(vec3(.6, .57, .52), vec3(1), ss(.1, .85, vC.a));
+        gloss *= .7 + .45 * n3;
+        ao *= mix(.35, 1., vC.a);
+    }
+    if (vM == 20 && dot(N, V) < 0.) discard;
+    if (vM == 20) {  // cut face of the model
+        float y = vUV.y + 1.6 * (textureLod(uNoise, vec2(vUV.x * .004, .3), 0.).r - .5) * 6. * ss(0., -6., vUV.y);
+        vec3 top = vec3(.055, .036, .022), sub = vec3(.21, .125, .06), wea = vec3(.27, .2, .13),
+             rock = vec3(.2, .19, .18), s = mix(top, sub, ss(-.5, -1.1, y));
+        s = mix(s, wea, ss(-5., -10., y));
+        s = mix(s, rock, ss(-16., -30., y));
+        alb = s * (.55 + .9 * dot(t.rgb, vec3(.4)));
+        alb *= .8 + .4 * textureLod(uNoise, vUV * vec2(.01, .06), 0.).g;
+    }
+    vec3 m = b.xyz * 2. - 1.;
+    m.xy *= mix(1., .22, ss(-.4, -.8, vN.y));  // ceilings are smoother
+    m.z = sqrt(max(0., 1. - dot(m.xy, m.xy)));
+    if (framed) N = normalize(T * inv * m.x + B * inv * m.y + N * m.z);
+    if (vM == 8) f0 = .06;  // sheet metal is painted
+#ifdef INST
+    if (uKind == 3) alb *= mix(vec3(1.05, .95, .8), vec3(.86, 1.04, .86), vI.x);
+#endif
+                                  )GLSL"
                                   R"GLSL(
     }
     else if (vM == 33) {  // windows: size, frame colour, division, blind
@@ -1117,7 +1126,7 @@ inline const char* const OBJ_FS = R"GLSL(
         float green = sat(.1 + ss(.34, .8, n1 * .6 + n2 * .4 + N.y * .15) * (1.05 - .45 * open) + ss(.55, .15, open) * .4);
         alb = mix(col * mix(.5, 1.25, ss(.4, 1., open)), vec3(.12, .18, .145) * (.85 + .3 * n1), green * .72);
         gMetal = .55 * (1. - green);
-        gloss = mix(.47, .2, green);
+        gloss = mix(.42, .2, green);
         ao = mix(.35, 1., open);
     }
     else if (vM == 59) {  // carved stone: grain, dirt in the hollows, dark runs from the rain

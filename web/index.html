@@ -192,7 +192,7 @@ const needlework=(()=>{
   const lines=(x,s,room)=>{let n=1,l='';for(const w of s.split(' ')){const t=l?l+' '+w:w;if(l&&x.measureText(t).width>room){n++;l=w}else l=t}return n};
   const place=()=>{
     d=Math.min(devicePixelRatio||1,3);W=Math.round(innerWidth*d);H=Math.round(innerHeight*d);
-    g=Math.max(2,Math.floor(Math.min(W/164,H/180)));tiles.clear();linen=weave(LINEN);
+    g=Math.max(2,Math.floor(Math.min(W/164,H/168)));tiles.clear();linen=weave(LINEN);
     for(const c of[table,cards]){c.width=W;c.height=H}
     const letter=Math.max(4.4*g/d,15),small=Math.max(3.2*g/d,12.5);let most=2;
     pen.font=`500 ${letter*d}px Inter,sans-serif`;for(const f of facts)for(const l of['en','pt'])most=Math.max(most,lines(pen,f[l],VINE*g));
@@ -200,12 +200,12 @@ const needlework=(()=>{
     top=Math.round(Math.max(2,(H/g-ARMS-UNDER-Math.max(HIGH+12,sheet+2))/2))*g;
     const x=table.getContext('2d');x.fillStyle=x.createPattern(weave(FLAX.map(v=>v*1.09)),'repeat');x.fillRect(0,0,W,H);
     x.save();x.globalCompositeOperation='multiply';x.translate(.42*W,.36*H);x.scale(W/1.05,H/.95);const lamp=x.createRadialGradient(0,0,0,0,0,.8);lamp.addColorStop(0,'#fff');lamp.addColorStop(1,'#c7c7c7');x.fillStyle=lamp;x.fillRect(-1,-1,2.2,2.2);x.restore();
-    const N=Math.floor(W/g),M=Math.floor(H/g),p=art.border,star=art.corner,room=[top>=17*g,N>=2*(WIDE+EDGE)+APART+4];
+    const N=Math.floor(W/g),M=Math.floor(H/g),p=art.border,star=art.corner,gap=Math.min(3,Math.floor(top/g)-13),room=[gap>0,N>=2*(WIDE+EDGE)+APART+4];
     if(room[0]||room[1]){                    // the border, above and below and at the sides, where there is room for it
       const X=Math.floor((W-N*g)/2),Y=Math.floor((H-M*g)/2),P=p[0].length,h=p.length,side=[...p[0]].map((_,j)=>p.map(r=>r[j]).join('')),down=[...p].reverse();
       for(const way of[0,1]){if(!room[way])continue;const L=way?M:N,n=Math.floor((L-40)/P),from=Math.floor((L-n*P)/2);
-        for(let i=0;i<n;i++){const s=(from+i*P)*g;if(way){sew(x,side,X+3*g,Y+s);sew(x,side,X+(N-3-h)*g,Y+s,1,null,true)}else{sew(x,p,X+s,Y+3*g);sew(x,down,X+s,Y+(M-3-h)*g)}}}
-      for(const i of[3,N-3-star[0].length])for(const j of[3,M-3-star.length])sew(x,star,X+i*g,Y+j*g);
+        for(let i=0;i<n;i++){const s=(from+i*P)*g;if(way){sew(x,side,X+3*g,Y+s);sew(x,side,X+(N-3-h)*g,Y+s,1,null,true)}else{sew(x,p,X+s,Y+gap*g);sew(x,down,X+s,Y+(M-gap-h)*g)}}}
+      for(const i of[3,N-3-star[0].length])for(const j of(e=>[e,M-e-star.length])(room[0]?gap:3))sew(x,star,X+i*g,Y+j*g);
     }
     const put=(e,x,y,w,h)=>Object.assign(e.style,{left:x/d+'px',top:y/d+'px',width:w/d+'px',height:h?h/d+'px':''}),a=$('arms'),aw=Math.round(ARMS*g*800/822);
     put(a,Math.round((W-aw)/2),top,aw,ARMS*g);

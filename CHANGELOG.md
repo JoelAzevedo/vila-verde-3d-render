@@ -11,6 +11,46 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.7.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.7.0/vila-verde-2.7.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.7.0/vila-verde-2.7.0-windows.exe)
+
+**Português**
+
+- **O escorrega do coração é, afinal, uma boneca**: a empresa que a fez, em 2021, chama-lhe «boneca namoradeira». Foi esculpida de
+  novo, com as medidas tiradas das fotografias: a saia em forma de coração, onde se entra, o corpete, os braços em arco por cima
+  da cabeça e o cabelo apanhado com um laço. Tem as janelas em coração com a moldura recortada, os dois escorregas em tubo, com
+  os anéis aparafusados e o vermelho desbotado pelo sol, e o pequeno escorrega aberto. As flores, os corações, as pombas e as
+  chaves que a cobrem são desenhos nossos, à maneira dos lenços de namorados.
+- **O casal em bronze da Praça do Município** deixou de ser um esboço. Ela está de saia comprida, xaile e lenço, com o bordado no
+  colo; ele, de fato, chapéu e bigode, com as mãos nas pernas; o banco é de pedra branca. O sítio, o tamanho, o material e o tema
+  são os do verdadeiro, mas as figuras são nossas.
+- **A estátua do Professor Machado Vilela** tem o rosto e as mãos trabalhados com mais pormenor.
+- **O bronze e os outros materiais pouco polidos** refletem agora o que está à volta de forma esbatida, como na realidade, e não
+  como um espelho.
+- **Os ecrãs de abertura** mantêm os pontos grandes e a cercadura também nas janelas mais baixas.
+
+A revisão dos outros cruzamentos, as outras fachadas e as novas histórias vêm a seguir.
+
+**English**
+
+- **The heart slide is really a doll**: the company that made it, in 2021, calls it a "boneca namoradeira", a doll in love. It was
+  sculpted again with sizes taken from photographs: the heart-shaped skirt one climbs into, the bodice, the arms in a ring above
+  the head and the hair tied up with a ribbon. It has the heart-shaped windows with their scalloped frames, the two tube slides with
+  bolted rings and red paint that the sun has bleached, and the small open slide. The flowers, hearts, doves and keys that cover it
+  are drawings of our own in the manner of the lovers' handkerchiefs.
+- **The bronze couple on Praça do Município** is no longer a sketch. She wears a long skirt, a shawl and a headscarf and has her
+  embroidery in her lap; he wears a suit, a hat and a moustache and has his hands on his legs; the bench is of white stone. The
+  place, the size, the material and the subject are those of the real one, but the figures are ours.
+- **The statue of Professor Machado Vilela** has a face and hands worked out in more detail.
+- **Bronze and other materials that are not polished** now mirror what is around them softly, as they really do, and not like a
+  looking-glass.
+- **The opening screens** keep their large stitches and their border in lower windows too.
+
+The review of the other junctions, the other fronts and the new stories come next.
+
 ## 2.6.0
 
 2026-12-24 ·

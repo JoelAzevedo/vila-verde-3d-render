@@ -93,7 +93,7 @@ void StartScreen::place(float w, float h, float scale) {
     H = h;
     S = scale;
     lines.clear();
-    g = std::max(2.f, std::floor(std::min(W / 164, H / 180)));
+    g = std::max(2.f, std::floor(std::min(W / 164, H / 168)));
     size = std::max(4.4f * g, 15 * S);
     size_t most = 2;  // the sheet keeps its size, however long a fact is
     for (auto& f : facts)
@@ -139,7 +139,8 @@ void StartScreen::table(Ui& u) const {
     u.cloth(0, 0, W, H, g, FLAX, true);
     const auto b = art.find("border"), k = art.find("corner");
     const int N = int(W / g), M = int(H / g);
-    const bool room[2] = {top >= 17 * g, float(N) >= 2 * (WIDE + EDGE) + APART + 4};  // above and below, at the sides
+    const int gap = std::min(3, int(top / g) - 13);  // from the edge of the window to the border
+    const bool room[2] = {gap > 0, float(N) >= 2 * (WIDE + EDGE) + APART + 4};  // above and below, at the sides
     if (b != art.end() && k != art.end() && b->second.w && (room[0] || room[1])) {
         const Pattern &p = b->second, &star = k->second;
         const float ox = std::floor((W - float(N) * g) / 2), oy = std::floor((H - float(M) * g) / 2);
@@ -161,13 +162,14 @@ void StartScreen::table(Ui& u) const {
                     sew(u, side, ox + 3 * g, oy + s, 1, all);
                     sew(u, side, ox + float(N - 3 - p.h) * g, oy + s, 1, all, 1, true);
                 } else {
-                    sew(u, p, ox + s, oy + 3 * g, 1, all);
-                    sew(u, down, ox + s, oy + float(M - 3 - p.h) * g, 1, all);
+                    sew(u, p, ox + s, oy + float(gap) * g, 1, all);
+                    sew(u, down, ox + s, oy + float(M - gap - p.h) * g, 1, all);
                 }
             }
         }
         for (int x : {3, N - 3 - star.w})
-            for (int y : {3, M - 3 - star.h}) sew(u, star, ox + float(x) * g, oy + float(y) * g, 1, all);
+            for (int y : {room[0] ? gap : 3, M - (room[0] ? gap : 3) - star.h})
+                sew(u, star, ox + float(x) * g, oy + float(y) * g, 1, all);
     }
     if (arms) {
         const float h = ARMS * g, w = h * armsWide;

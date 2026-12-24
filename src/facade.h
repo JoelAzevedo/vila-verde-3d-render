@@ -99,6 +99,7 @@ void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out);
 bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
 // street.cpp
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f);
+void dollSlide(const Site& s);  // doll.cpp
 float plainLetters(Mesh& m, const std::string& text, vec3 o, vec3 along, vec3 up, float h, Color c, float thick = 0,
                    float gap = 0);  // returns how long the word is
 void flowerHead(Mesh& m, Rng& g, vec3 c, float r, Color col, bool detail);

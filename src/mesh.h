@@ -29,10 +29,12 @@ enum Mat : uint8_t {
     M_HEDGE,
     M_ROCK,
     M_TURF,
-    M_SPLIT,   // split-faced granite blocks
-    M_GTILE,   // glazed wall tiles, 20 x 12 cm
-    M_RUBBLE,  // old granite walls of blocks of every size
-    M_CUBES,   // granite cubes of the pavements
+    M_SPLIT,     // split-faced granite blocks
+    M_GTILE,     // glazed wall tiles, 20 x 12 cm
+    M_RUBBLE,    // old granite walls of blocks of every size
+    M_CUBES,     // granite cubes of the pavements
+    M_DOLL,      // paint of the doll in the playground: her front and everything small;
+    M_DOLLBACK,  // her back. Alpha tells how open to the sky each point is, see figures.h
     MAT_TEXTURED,
     M_PLAIN = 32,
     M_GLASS,
