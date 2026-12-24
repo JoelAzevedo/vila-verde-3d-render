@@ -1,8 +1,25 @@
 # Data and sources
 
+## The edge of the model
+
+`data/centre.geojson` holds two outlines. `official` is the "zona central", 56.26 hectares, of the strategic programme for the
+urban renewal area of Vila Verde (*Programa estratégico de reabilitação urbana*, GeoAtributo for the town council, November
+2022, pages 27 and 28, map drawn at 1:5,000), read by eye. `model` is where the model ends, 57.53 hectares: the same line,
+widened so that the streets that run along it keep both their sides and the houses that stand on it stay whole.
+
+The program builds what lies inside `model` and shows the bare relief outside. Everything it knows about the 2 km around the
+library stays in `data/`, so the model can grow again:
+
+- **Up to 1 km from the library:** draw the outline `model` wider, for example in [QGIS](https://qgis.org) or
+  [geojson.io](https://geojson.io), and start the program again.
+- **The whole circle of 2 km, as in version 1.2.0:** change `REACH` from 1 to 2 in `src/core.h` and build. The outline is then
+  not used, and the maps of the ground get twice as coarse.
+
+Of the 4,774 buildings of the whole circle, 385 have a front that was seen from the street.
+
 ## Map
 
-`data/vila_verde.osm` holds everything from OpenStreetMap that touches the circle: 11,713 points, 1,154 lines and outlines
+`data/vila_verde.osm` holds everything from OpenStreetMap that touches the circle of 2 km around the library: 11,713 points, 1,154 lines and outlines
 and 2 relations. The latest edit in it is from 13 October 2026. User names and edit history were removed; positions and
 tags are unchanged.
 
@@ -45,7 +62,8 @@ The program changes the outlines in two ways when it loads them; the file keeps 
 Without the file, the program places estimated houses along the streets instead.
 
 Outlines that the aerial photo of 2025 shows differently were replaced. `data/traced.geojson` marks the area in which only
-traced and OpenStreetMap buildings count.
+traced and OpenStreetMap buildings count. The whole official centre lies in it, so none of these machine-traced outlines is
+used there.
 
 ## Land use
 
@@ -56,8 +74,8 @@ land lie. The program divides large areas into single fields; their crops and bo
 
 ## Traced by eye on the aerial photo of 2025
 
-`data/traced.geojson` has 3,521 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
-Direção-Geral do Território publishes under CC BY 4.0: 1,078 building outlines with their roofs, 1,147 single trees, car
+`data/traced.geojson` has 3,863 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,118 building outlines with their roofs, 1,350 single trees, car
 parks, lawns, fields, vineyards, pools, solar panels, garden walls, and the beds, walls and paving strips of Praça do
 Município. The photo itself was not copied into the repository.
 
@@ -73,8 +91,8 @@ the changes at the next start. Useful properties of a building:
 
 ### House fronts
 
-173 buildings carry notes, opening by opening, nearly all of them taken from street pictures. `src/front.h` explains the
-notation. An example:
+419 buildings carry notes, opening by opening. 308 of them come from street pictures; the other 111 stand where no street sees
+them, are marked `unseen` and have plain walls. `src/front.h` explains the notation. An example:
 
 ```json
 {"storeys": "3.9 3.4", "side0": "S2.2.S2.2.S2.2.S2.2|t.(F.F).t", "walls": "plaster #eceae3",
@@ -94,6 +112,9 @@ share one long balcony of iron scrolls, and another tall window.
 | `balconies` | `bars`, `lattice`, `scrolls`, `flat`, `tubes`, `glass`, or `solid` and `low` with a material; colour, depth, `rail`, `slab` |
 | `eaves`, `arcade`, `attic` | `tiles`, `slab`, `stone`, `parapet`, `wood`; depth and columns; set-back top floor |
 | `signs`, `awnings`, `pipes`, `doors`, `panels`, `accent2` | Colours |
+| `bands` | Material of the strips below and above the windows of the upper floors, with their heights |
+| `louvres` | Flat sunshades over the windows: colour and depth |
+| `unseen` | `1` if no street has a view of the building |
 | `wear` | 0 for a new wall, 1 for one that loses its paint |
 
 ### Streets and gardens
@@ -112,13 +133,23 @@ the distance of both kerbs in three street pictures and from two gaps in the can
 
 ## Ground
 
-`data/terrain_srtm1.asc` is a 227 by 170 clip of NASA SRTM 1 arc-second tile N41W009, from the public repository
-`U-Shift/Declives-RedeViaria`. It is a plain ESRI grid that any GIS program opens. The program smooths it, then levels it
-under streets, streams and pitches so that they are not bumpy.
+`data/heights.csv` has 889 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
+map they come from. They were read by eye from the public planning documents of the town council:
 
-Three places in the centre are corrected by eye, because street pictures show other differences in height: the square and
-the street below it (+1.15 m), the car park below the parish church (+0.8 m) and the plot south of the church (+0.9 m).
-They are at the top of `World::shapeTerrain` in `src/roads.cpp`.
+- **787 at 1:1,000.** Survey by Infoportugal, approved by the Direção-Geral do Território on 16 June 2017, on the plans of the
+  detailed plan for the area of the fire station (*Plano de Pormenor da área envolvente ao Quartel dos Bombeiros*). The survey
+  states an accuracy of 0.30 m in plan and 0.40 m in height.
+- **102 at 1:10,000**, from the municipal map on page 8 of the same document, for the parts the survey does not reach. Its
+  heights are given to half a metre.
+
+Around each spot of the ground the program lays a small plane through the nearest points, with less weight for the coarser map.
+Between 60 and 150 m from the nearest point it goes over to the satellite heights. It then levels the streets and pitches a
+little, so that they are not bumpy. `--check` compares the result with the points of the survey: half of them are met within
+10 cm, nine in ten within 39 cm.
+
+`data/terrain_srtm1.asc` is a 227 by 170 clip of NASA SRTM 1 arc-second tile N41W009, from the public repository
+`U-Shift/Declives-RedeViaria`. It is a plain ESRI grid that any GIS program opens. It gives the relief outside the centre.
+Compared with the survey, it was off by 0.8 m on average and by up to 5.4 m.
 
 The heights were compared with known places in the same tile: the library is at 81.5 m, Bom Jesus do Monte at 413 m, Sameiro
 at 564 m and Braga cathedral at 192 m.

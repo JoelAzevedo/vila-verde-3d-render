@@ -49,7 +49,7 @@ void useConsole() {
 }
 void complain(const std::string& text) {
     std::fprintf(stderr, "%s\n", text.c_str());
-    if (!GetConsoleWindow()) MessageBoxA(nullptr, text.c_str(), "Vila Verde 3D", MB_OK | MB_ICONERROR);
+    if (!GetConsoleWindow()) MessageBoxA(nullptr, text.c_str(), "Vila Verde Centro", MB_OK | MB_ICONERROR);
 }
 
 }  // namespace vv

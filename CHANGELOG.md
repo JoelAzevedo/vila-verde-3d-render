@@ -8,14 +8,48 @@ to be installed. The repository is private, so the links only work while signed 
 to it.
 
 Sempre a mais recente / Always the newest:
-[browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
-[Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
+[browser](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip) ·
+[Windows](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe)
+
+## 2.0.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/2.0.0/vila-verde-2.0.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/2.0.0/vila-verde-2.0.0-windows.exe)
+
+**Português**
+
+- **Só o verdadeiro centro.** O modelo termina na linha da «zona central» que a câmara definiu em 2022, com 56 hectares. Do
+  lado de fora só há o relevo com curvas de nível. A área de 2 km das versões anteriores fica guardada no repositório.
+- **Terreno medido.** O chão segue 889 altitudes lidas nas plantas da câmara. Metade fica a menos de 10 cm dos pontos do
+  levantamento; antes, o erro chegava a 5 metros.
+- **Fachadas.** As 313 que se veem de uma rua foram vistas uma a uma, contra cerca de 170 antes: escola profissional,
+  hospital, quartel dos bombeiros, posto da GNR, central de camionagem, escola secundária, Rua da Misericórdia, Avenida do
+  Autarca, Rua dos Bombeiros e as outras. Os 115 edifícios que só se veem do ar têm paredes lisas em vez de janelas inventadas.
+- **O que é real.** Esta vista mostra agora que fachadas foram vistas da rua, que edifícios só se veem do ar e as altitudes
+  medidas, ponto a ponto.
+- **Sítios novos** nas teclas 6 a 9: Campo da Feira, quartel dos bombeiros, hospital e escola secundária.
+- O repositório chama-se agora Vila Verde Centro. Os links antigos continuam a funcionar.
+
+**English**
+
+- **Only the true centre.** The model ends at the line of the "zona central" that the council set in 2022, 56 hectares. Outside
+  there is only the relief with its contour lines. The 2 km area of earlier versions is kept in the repository.
+- **Measured ground.** The ground follows 889 heights read from the council's plans. Half of it is within 10 cm of the
+  survey's points; before, it was up to 5 metres off.
+- **Fronts.** All 313 that can be seen from a street were looked at one by one, against about 170 before: the professional
+  school, the hospital, the fire station, the police post, the bus station, the secondary school, Rua da Misericórdia, Avenida
+  do Autarca, Rua dos Bombeiros and the others. The 115 buildings seen only from the air have plain walls, not made-up windows.
+- **What is real.** This view now shows which fronts were seen from the street, which buildings are only seen from the air, and
+  the measured heights, point by point.
+- **New places** on the keys 6 to 9: fairground, fire station, hospital and secondary school.
+- The repository is now called Vila Verde Centro. The old links still work.
 
 ## 1.2.0
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.2.0/vila-verde-1.2.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.2.0/vila-verde-1.2.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.2.0/vila-verde-1.2.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.2.0/vila-verde-1.2.0-windows.exe)
 
 **Português**
 
@@ -40,8 +74,8 @@ Sempre a mais recente / Always the newest:
 ## 1.1.0
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.1.0/vila-verde-1.1.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.1.0/vila-verde-1.1.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.1.0/vila-verde-1.1.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.1.0/vila-verde-1.1.0-windows.exe)
 
 **Português**
 
@@ -75,8 +109,8 @@ Sempre a mais recente / Always the newest:
 ## 1.0.1
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.1/vila-verde-1.0.1-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.1/vila-verde-1.0.1-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.1/vila-verde-1.0.1-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.1/vila-verde-1.0.1-windows.exe)
 
 **Português**
 
@@ -93,8 +127,8 @@ Sempre a mais recente / Always the newest:
 ## 1.0.0
 
 2026-12-23 ·
-[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.0/vila-verde-1.0.0-browser.zip) ·
-[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/1.0.0/vila-verde-1.0.0-windows.exe)
+[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.0/vila-verde-1.0.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/1.0.0/vila-verde-1.0.0-windows.exe)
 
 **Português**
 

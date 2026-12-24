@@ -45,7 +45,7 @@ inline const char* const COMMON = R"GLSL(
         return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(.06711056, .00583715))));
     }
     vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
-    vec2 mapUV(vec3 P) { return (vec2(P.x, -P.z) + 2048.) / 4096.; }
+    vec2 mapUV(vec3 P) { return (vec2(P.x, -P.z) + MAP_HALF) / (2. * MAP_HALF); }
 
     // ---- sunlight
     float litAt(vec3 s, float layer) { return textureGrad(uShadow, vec4(s.xy, layer, s.z), vec2(0), vec2(0)); }
@@ -997,8 +997,9 @@ inline const char* const OBJ_FS = R"GLSL(
         gDirect *= 1. - pane;
     }
     if (uMode == 1) {
-        ivec2 q = ivec2((vec2(P.x - vN.x * 1.3, -(P.z - vN.z * 1.3)) + 2048.) * .5);
-        float pr = texelFetch(uAux, clamp(q, ivec2(0), ivec2(2047)), 0).b;
+        ivec2 q = ivec2((vec2(P.x - vN.x * 1.3, -(P.z - vN.z * 1.3)) + MAP_HALF) / MAP_CELL);
+        vec3 au = texelFetch(uAux, clamp(q, ivec2(0), ivec2(2047)), 0).rgb;
+        float pr = vN.y > .7 && P.y < au.g * 255. + 1.8 ? 0. : au.b;  // not the paving round a house
         float l = .25 + .75 * sat(lum(outc) * .7);
         vec3 k = pr > .75 ? vec3(.05, .42, .62) : pr > .25 ? vec3(.95, .42, .1) : vec3(-1);
         if (k.x >= 0. && vM != 44) outc = k * l * 1.6;
@@ -1033,8 +1034,8 @@ inline const char* const TER_FS = R"GLSL(
         vec2 w0 = (1. - 3. * f + 3. * f2 - f3) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w3 = f3 / 6.,
              w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, h0 = (i - .5 + w1 / g0) / 2048.,
              h1 = (i + 1.5 + w3 / g1) / 2048.;
-        dx /= 4096.;
-        dy /= 4096.;
+        dx /= 2. * MAP_HALF;
+        dy /= 2. * MAP_HALF;
         return (textureGrad(s, h0, dx, dy) * g0.x + textureGrad(s, vec2(h1.x, h0.y), dx, dy) * g1.x) * g0.y +
                (textureGrad(s, vec2(h0.x, h1.y), dx, dy) * g0.x + textureGrad(s, h1, dx, dy) * g1.x) * g1.y;
     }
@@ -1043,7 +1044,7 @@ inline const char* const TER_FS = R"GLSL(
         gFace = N;
         vec2 g = vec2(P.x, -P.z), dx = dFdx(g), dy = dFdy(g);
         float dist = distance(P, uEye), near = ss(900., 60., dist);
-        vec4 base = smoothly(uGround, (g + 2048.) * .5, dx, dy);
+        vec4 base = smoothly(uGround, (g + MAP_HALF) / MAP_CELL, dx, dy);
         vec3 a = textureLod(uNoise, g * .09, 0.).rgb - .5, b = textureLod(uNoise, g * .6, 0.).rgb - .5;
         // The kind of ground is looked up at two spots close by. Where they differ, the one whose relief stands higher
         // shows, so borders fray like real ones.
@@ -1052,7 +1053,7 @@ inline const char* const TER_FS = R"GLSL(
         vec2 lane = g;
         int kind = 0;
         // Paving ends in a clean line, drawn from a soft mask.
-        vec2 q0 = (g + 2048.) * .5 - .5, f0 = floor(q0), t0 = q0 - f0;
+        vec2 q0 = (g + MAP_HALF) / MAP_CELL - .5, f0 = floor(q0), t0 = q0 - f0;
         ivec2 i0 = clamp(ivec2(f0), ivec2(0), ivec2(2046));
         float mask =
             mix(mix(texelFetch(uClass, i0, 0).b, texelFetch(uClass, i0 + ivec2(1, 0), 0).b, t0.x),
@@ -1063,7 +1064,7 @@ inline const char* const TER_FS = R"GLSL(
         base.rgb = mix(base.rgb, vec3(.325, .272, .212) * (.9 + .5 * a.r + .3 * b.g), paved);  // small setts
         for (int i = 0; i < 2; i++) {
             vec2 j = i == 0 ? a.rg * 5. + b.gr * 1.6 : a.gr * 4.2 - b.rg * 2.4;
-            vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + 2048.) * .5), ivec2(0), ivec2(2047)), 0).rg;
+            vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + MAP_HALF) / MAP_CELL), ivec2(0), ivec2(2047)), 0).rg;
             int c = hard ? 7 : int(cl.r * 255. + .5);
             if (c > 127) c -= 128;
             int l = c == 1              ? 21
@@ -1114,8 +1115,18 @@ inline const char* const TER_FS = R"GLSL(
         if (kind == 0 || kind == 1 || kind == 2) alb = mix(alb, vec3(.13, .1, .062) * (.6 + .7 * lum(tint)), worn * .45);
         vec3 T = normalize(vec3(1, 0, 0) - N * N.x), B = cross(T, N);
         n.xy *= near;
+        float ao = base.a * mix(1., hollow, near), bare = ss(.2, .12, base.a);
+        if (bare > 0.) {  // outside the model: its relief only, with a line for every 5 metres of height
+            float h = P.y / 5., w = max(fwidth(h), 1e-4), five = abs(fract(h / 5. + .5) - .5) * 5.,
+                  l = ss(1.6, .5, abs(fract(h + .5) - .5) / w) * .5 * ss(.42, .16, w),
+                  l5 = ss(2.2, .9, five / w) * .75 * ss(1.6, .7, w),
+                  steep = ss(.004, .02, w * 5. / max(length(dx) + length(dy), 1e-4));  // not on level ground
+            alb = mix(alb, base.rgb * (1. - .55 * steep * max(l, l5)) * (.94 + .12 * a.r), bare);
+            n.xy *= 1. - bare;
+            ao = mix(ao, 1., bare);
+        }
         N = normalize(T * n.x + B * n.y + N * sqrt(max(.05, 1. - dot(n.xy, n.xy))));
-        vec3 o = shade(P, N, V, alb, .06, .035, base.a * mix(1., hollow, near), 0.);
+        vec3 o = shade(P, N, V, alb, .06, .035, ao, 0.);
         if (uMode == 1) o = mix(o, vec3(lum(o)), .75);
         put(o, N);
     })GLSL";
@@ -1155,14 +1166,15 @@ inline const char* const GRA_VS = R"GLSL(
         vN = vec3(0, 1, 0);
         vCol = vec4(0);
         float d = distance(g, here);
-        if (d > uField.z || d < uField.y || dot(g - here, uLook.xy) < -uLook.z || length(g) > 1998.) return;
-        vec2 o0 = (g + 2048.) * .5 - .5, o1 = floor(o0), o2 = o0 - o1;  // off the paving, the streets and the houses
+        if (d > uField.z || d < uField.y || dot(g - here, uLook.xy) < -uLook.z || length(g) > REACH_END - 2.) return;
+        vec2 o0 = (g + MAP_HALF) / MAP_CELL - .5, o1 = floor(o0),
+             o2 = o0 - o1;  // off the paving, the streets and the houses
         ivec2 oi = clamp(ivec2(o1), ivec2(0), ivec2(2046));
         vec2 off0 = mix(
             mix(texelFetch(uClassV, oi, 0).ba, texelFetch(uClassV, oi + ivec2(1, 0), 0).ba, o2.x),
             mix(texelFetch(uClassV, oi + ivec2(0, 1), 0).ba, texelFetch(uClassV, oi + ivec2(1, 1), 0).ba, o2.x), o2.y);
         if (off0.x > .44 || off0.y > .46) return;
-        vec4 k = texelFetch(uClassV, clamp(ivec2((g + 2048.) * .5), ivec2(0), ivec2(2047)), 0);
+        vec4 k = texelFetch(uClassV, clamp(ivec2((g + MAP_HALF) / MAP_CELL), ivec2(0), ivec2(2047)), 0);
         int cl = int(k.r * 255. + .5);
         float clump = textureLod(uNoiseV, g * .043, 0.).g, dry = textureLod(uNoiseV, g * .017 + .4, 0.).r;
         float h = cl == 0               ? .1 + .5 * clump
@@ -1188,7 +1200,7 @@ inline const char* const GRA_VS = R"GLSL(
              clamp((d - uField.y) / 2. + 1. - step(.01, uField.y), 0., 1.);
         if (h < .015) return;
         g += (vec2(c, e) - .5) * uField.x * (wide > 1. ? .35 : 1.5);
-        vec2 q = (g + 2030.) / 5.;
+        vec2 q = (g + TER_HALF) / TER_CELL;
         ivec2 i = ivec2(floor(q));
         vec2 z = q - vec2(i);
         float y0 = H(i), y3 = H(i + ivec2(1, 1));
@@ -1207,7 +1219,7 @@ inline const char* const GRA_VS = R"GLSL(
         vP = vec3(g.x + off.x, y + h * t * (1. - .18 * t * bend / h) - .01, -(g.y + off.y));
         vec3 up = normalize(vec3(-dr.x * bend * t, h * .55, dr.y * bend * t));
         vN = normalize(up + vec3(across.x, 0, -across.y) * side * .55 + vec3(0, .5, 0));
-        vec3 gc = texture(uGroundV, (g + 2048.) / 4096.).rgb;
+        vec3 gc = texture(uGroundV, (g + MAP_HALF) / (2. * MAP_HALF)).rgb;
         vec3 tint = mix(vec3(1), vec3(1.26, 1.1, .7), smoothstep(.5, .75, dry + (e - .5) * .3));
         vCol = vec4(gc * hue * tint * mix(.62, cl == 1 ? 1.25 : 1.45, t) * (.8 + .4 * c), t);
         if (cl != 1 && wide < 2. && r1(cell + 99.1) > .982 && blade == 0 && v > 11)

@@ -42,6 +42,10 @@ bool World::load(std::string& err) {
     if (!o.empty()) landuse = readFeatures(readFile(o, &ok));
     o = findData("traced.geojson");
     if (!o.empty()) traced = readFeatures(readFile(o, &ok));
+    o = findData("centre.geojson");
+    if (!o.empty() && REACH == 1) line = readFeatures(readFile(o, &ok));
+    o = findData("heights.csv");
+    if (!o.empty()) surveyed = readFile(o, &ok);
     return true;
 }
 
@@ -127,7 +131,7 @@ void World::parseAreas() {
         if (!kind(w.tags, a.area, a.kind)) continue;
         makeCCW(r);
         a.c = centroid(r);
-        if (length(a.c) > 2060 && a.area < 1e5f) continue;
+        if (!meets(r)) continue;
         a.p.outer = r;
         a.id = w.id;
         a.name = w.tags.get("name");
@@ -140,6 +144,7 @@ void World::parseAreas() {
         Area a;
         if (!kind(rel.tags, 1e6f, a.kind)) continue;
         for (auto& o : assemble(osm, rel, "outer")) {
+            if (!meets(o)) continue;
             a.p.outer = o;
             makeCCW(a.p.outer);
             a.p.holes.clear();
@@ -167,7 +172,7 @@ void World::parseBuildings() {
         if (r.size() < 3) return;
         makeCCW(r);
         vec2 c = centroid(r);
-        if (std::any_of(r.begin(), r.end(), [](vec2 p) { return length(p) > 1997; })) return;
+        if (!in(c)) return;
         if (id == 347382653) return;  // front part of the town hall, drawn with it
         Building b;
         b.fp = r;
@@ -318,7 +323,7 @@ void World::parseBuildings() {
         r = squareUp(r);
         vec2 c = centroid(r);
         serial--;
-        if (length(c) > 1997) continue;
+        if (!in(c)) continue;
         bool known = false;
         for (size_t i = 0; i < mapped && !known; i++) {
             const Building& b = buildings[i];
@@ -346,8 +351,6 @@ void World::parseBuildings() {
                     }
                 }
     drawnBuildings();
-    stats.realBuildings =
-        int(std::count_if(buildings.begin(), buildings.end(), [](const Building& b) { return b.real; }));
 }
 
 // ----------------------------------------------------------------
@@ -367,7 +370,7 @@ bool World::freeRect(vec2 c, vec2 u, float hu, float hv, uint8_t mask) const {
     for (int i = -A; i <= A; i++)
         for (int j = -B; j <= B; j++) {
             vec2 p = c + u * (hu * i / A) + v * (hv * j / B);
-            if (length(p) > 1992 || (occ.get(p, 255) & mask)) return false;
+            if (!in(p, 2) || (occ.get(p, 255) & mask)) return false;
         }
     return true;
 }
@@ -423,7 +426,7 @@ void World::gardens() {
     const uint8_t TAKEN = OC_ROAD | OC_WALK | OC_BUILD | OC_LOT | OC_WATER | OC_AREA | OC_PATH;
     for (size_t i = 0; i < buildings.size(); i++) {
         const Building& b = buildings[i];
-        if (b.landmark || length(b.c) > 1960) continue;
+        if (b.landmark || !in(b.c, 4)) continue;
         const float A = areaOf(b.fp);
         const bool urban = !town.outer.empty() && inside(town, b.c);
         if ((b.kind == BK::Apartment || b.kind == BK::Market || b.kind == BK::Industrial) && A > 200) {
@@ -500,17 +503,16 @@ void World::infill() {
     for (auto& c : chunks) c.buildings.clear();
     const uint8_t BUILD_ON = OC_ROAD | OC_WALK | OC_BUILD | OC_LOT | OC_WATER | OC_AREA | OC_PATH;
     Rng rng(20260613);
-    stats.estBuildings = int(buildings.size()) - stats.realBuildings;
     std::vector<vec2> hamlets;
     for (auto& [id, n] : osm.nodes)
         if (n.tags.is("place", "hamlet") || n.tags.is("place", "village") || n.tags.is("place", "locality") ||
             n.tags.is("place", "neighbourhood"))
             hamlets.push_back(n.p);
     auto put = [&](Building b) {
+        if (isTraced(centroid(b.fp))) return -1;  // everything that stands there has been noted
         b.real = false;
         int k = addBuilding(std::move(b));
         mark(buildings[size_t(k)].fp, OC_BUILD, .4f);
-        stats.estBuildings++;
         return k;
     };
 
@@ -574,7 +576,7 @@ void World::infill() {
                                     "clinic",   "post_office",    "music_school", "kindergarten"};
         bool ok = t.has("shop") || t.has("office") || t.has("craft") || t.is("tourism", "hotel") ||
                   std::any_of(std::begin(yes), std::end(yes), [&](const char* s) { return am == s; });
-        if (!ok || length(n.p) > 1960) continue;
+        if (!ok || !in(n.p, 4)) continue;
         if (std::any_of(buildings.begin(), buildings.end(), [&](const Building& b) {
                 return length(b.c - n.p) < b.rad + 4 && (inside(b.fp, n.p) || distToRing(b.fp, n.p) < 3.5f);
             }))
@@ -622,8 +624,7 @@ void World::infill() {
                     b.levels = centre ? (dc < 420 ? g.irange(3, 5) : g.irange(3, 4)) : 2;
                     b.flags = BF_SHOPS;
                     b.roof = g.chance(.62f) ? RK::Hip : RK::Flat;
-                    int id = put(b);
-                    yard(id, c + n * hd, n, d, hw * 2, g);
+                    if (const int id = put(b); id >= 0) yard(id, c + n * hd, n, d, hw * 2, g);
                     done = true;
                     break;
                 }
@@ -647,7 +648,7 @@ void World::infill() {
         for (int side = -1; side <= 1; side += 2)
             for (float s = g.range(3, 8); s < r.len - 4;) {
                 vec2 d, q = roadPoint(r, s, &d);
-                if (length(q) > 1985) {
+                if (!in(q, 4)) {
                     s += 20;
                     continue;
                 }
@@ -672,8 +673,7 @@ void World::infill() {
                         if (!small && (r.cls <= RC::Tertiary || dc < 330)) b.flags |= BF_SHOPS;
                         if (small && g.chance(.4f)) b.flags |= BF_OLD;
                         b.roof = small ? RK::Gable : g.chance(.6f) ? RK::Hip : RK::Flat;
-                        int id = put(b);
-                        yard(id, c + n * (D / 2), n, dm, W, g);
+                        if (const int id = put(b); id >= 0) yard(id, c + n * (D / 2), n, dm, W, g);
                         s += W + (g.chance(.25f) ? g.range(3, 7) : 0.f);
                     } else s += 3;
                     continue;
@@ -725,6 +725,10 @@ void World::infill() {
                     b.flags = 0;
                 }
                 int id = put(b);
+                if (id < 0) {
+                    s += F;
+                    continue;
+                }
                 if ((buildings[size_t(id)].flags & BF_MODERN) && g.chance(.55f)) buildings[size_t(id)].roof = RK::Flat;
                 // the plot: as deep as is free behind the house
                 Lot l;
@@ -740,7 +744,7 @@ void World::infill() {
                 for (float D = l.d; D <= want; D += 2) {
                     bool ok = true;
                     for (float x = -.5f; x <= .5f && ok; x += .25f)
-                        ok = length(l.o) < 1970 &&
+                        ok = this->in(l.o, 4) &&
                              !(occ.get(l.o + dm * (l.w * x) + n * (D + .8f), 255) & (BUILD_ON & ~OC_BUILD));
                     if (!ok) break;
                     l.d = D;
@@ -854,7 +858,7 @@ const Building* World::buildingAt(vec2 p, float within) const {
         }
     return nullptr;
 }
-bool World::blocked(vec2 p, float rad) const { return length(p) > MODEL_RADIUS - 1 || buildingAt(p, rad); }
+bool World::blocked(vec2 p, float rad) const { return !in(p, 1) || buildingAt(p, rad); }
 
 bool World::sees(vec3 from, vec3 to) const {
     vec2 a = toMap(from), b = toMap(to);
@@ -870,6 +874,7 @@ bool World::sees(vec3 from, vec3 to) const {
 }
 
 void World::buildFar() {
+    for (auto& b : buildings) (b.seen || b.landmark ? stats.seen : stats.aerial)++;
     for (auto& b : buildings) {
         size_t c = size_t(b.chunk);
         if (b.landmark) meshLandmark(*this, b, cAlways[c]);
@@ -915,6 +920,7 @@ std::vector<World::Step> World::steps() {
                      c.lo = {CH0 + i * CH, CH0 + j * CH};
                      c.hi = c.lo + vec2(CH, CH);
                  }
+             readEdge();
              parseAreas();
              parseBuildings();
              parseRoads();
@@ -923,6 +929,7 @@ std::vector<World::Step> World::steps() {
          [this] {
              dem.smooth(1.05f);
              ter.fromDem(dem, proj);
+             trustSurvey();
              parseStreams();
              shapeTerrain();
          }},

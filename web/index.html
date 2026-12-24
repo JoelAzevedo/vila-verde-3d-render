@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Vila Verde 1:1</title>
-<meta name="description" content="Interactive 3D model of the town of Vila Verde, Braga, Portugal at real scale, centred on the municipal library with a 2 km radius. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
+<title>Vila Verde Centro</title>
+<meta name="description" content="Interactive 3D model of the official centre of Vila Verde, Braga, Portugal at real scale, on the measured ground. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 @font-face{font-family:Inter;font-weight:500;src:url(Inter-Medium-latin.ttf)}
@@ -58,7 +58,7 @@ html:not(.load) :is(#progress,#facts),.load #languages{display:none}
 <body>
 <canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. Drag to look, W A S D to move." data-pt-label="Vista 3D de Vila Verde. Arraste para olhar, W A S D para andar."></canvas>
 <div id="start"><div id="column">
-  <h1>Vila Verde</h1>
+  <h1>Vila Verde Centro</h1>
   <p id="note">Choose a language&ensp;·&ensp;<span lang="pt-PT">Escolha o idioma</span></p>
   <div id="languages"><button id="en">English</button><button id="pt" lang="pt-PT">Português</button></div>
   <div id="progress" role="progressbar" aria-labelledby="note" aria-valuemin="0" aria-valuemax="100"><i></i></div>
@@ -68,12 +68,12 @@ html:not(.load) :is(#progress,#facts),.load #languages{display:none}
 <div class="lift"><button id="up" aria-label="Go up" data-pt-label="Subir">↑</button><button id="down" aria-label="Go down" data-pt-label="Descer">↓</button></div>
 <div class="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
   <select id="place" aria-label="Go to a place" data-pt-label="Ir para um local">
-    <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Igreja velha de São Paio">Old church of São Paio</option><option value="7" data-pt="Estádio do Vilaverdense">Vilaverdense stadium</option><option value="8" data-pt="Igreja de Barbudo">Barbudo church</option><option value="9">Rio Homem</option><option value="0" data-pt="Vista geral">Overview</option>
+    <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Campo da Feira">Fairground</option><option value="7" data-pt="Quartel dos Bombeiros">Fire station</option><option value="8" data-pt="Hospital da Misericórdia">Hospital</option><option value="9" data-pt="Escola Secundária">Secondary school</option><option value="0" data-pt="Vista geral">Overview</option>
   </select>
   <button id="walk" aria-pressed="false" data-pt="A pé">Walk</button>
   <label class="time"><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
   <button id="names" aria-pressed="true" data-pt="Nomes">Names</button>
-  <button id="real" aria-pressed="false" title="Blue: the outline comes from a map. Orange: placed by eye or estimated." data-pt="O que é real" data-pt-title="Azul: o contorno vem do mapa. Laranja: colocado à vista ou estimado.">What is real</button>
+  <button id="real" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt="O que é real" data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos.">What is real</button>
   <button id="tape" aria-pressed="false" data-pt="Medir">Measure</button>
 </div>
 <script>

@@ -431,17 +431,17 @@ void Renderer::upload(World& w) {
     tGround = tex2D({GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, N, N, w.groundRGBA.data(), true);
     tClass = tex2D({GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, false}, N, N, w.groundKind.data());
     std::vector<uint8_t> aux(size_t(N) * N * 4, 0);
-    Raster<uint8_t> prov(N, 2.f, 0);
+    Raster<uint8_t> prov(N, MAP_CELL, 0);
     for (auto& b : w.buildings) {
         Poly p;
         for (auto& r : toPolys(inflate({toPath(b.fp)}, 1.6f, true)))
-            prov.fill(r, [&](uint8_t& c, int, int) { c = std::max<uint8_t>(c, b.real ? 255 : 128); });
+            prov.fill(r, [&](uint8_t& c, int, int) { c = std::max<uint8_t>(c, b.seen || b.landmark ? 255 : 128); });
     }
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             size_t k = size_t(j) * N + size_t(i);
             aux[k * 4] = w.lampMap[k];
-            aux[k * 4 + 1] = uint8_t(clampv(w.ter.at({(i + .5f) * 2 - 2048, (j + .5f) * 2 - 2048}), 0.f, 255.f));
+            aux[k * 4 + 1] = uint8_t(clampv(w.ter.at(prov.centre(i, j)), 0.f, 255.f));
             aux[k * 4 + 2] = prov.d[k];
         }
     glDeleteTextures(1, &tAux);
@@ -852,6 +852,7 @@ void Renderer::mirror(const World& w, const Camera& c, const Env& e, float time,
             te.add(q0.terrain);
             su.add(q0.surf);
         }
+        te.add(w.horizon);
         common(pObjP, VP, c.eye, e, time, 0);
         glBindVertexArray(gStat.vao);
         trisDrawn += st.draw();
@@ -947,6 +948,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     common(pTer, v.moved, c.eye, e, time, number);
     Runs te;
     for (int i : vis) te.add(w.chunks[size_t(i)].terrain);
+    te.add(w.horizon);
     glBindVertexArray(gTer.vao);
     trisDrawn += te.draw();
     common(pObj, v.moved, c.eye, e, time, number);
@@ -1084,7 +1086,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     s.hazeBase = w.ter.lo + 14;
 
     float ground = w.ter.at(toMap(c.eye)), h = std::max(.5f, c.eye.y - ground), asp = float(W) / float(H);
-    if (length(toMap(c.eye)) > 2000) h = std::max(h, length(toMap(c.eye)) - 1990);
+    if (const float away = length(toMap(c.eye)) - float(MODEL_RADIUS); away > 0) h = std::max(h, away + 10);
     if (!offline || first) updateDetail(w, c.eye, ground, offline);
     View v;
     v.eye = c.eye;

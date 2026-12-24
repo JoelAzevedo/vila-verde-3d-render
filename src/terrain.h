@@ -18,7 +18,7 @@ struct Dem {  // ESRI ASCII grid in degrees
 // Regular grid of square cells, each split along its SW-NE diagonal. at() returns exactly the
 // height of the rendered triangles, so anything draped with it lies on the ground without gaps.
 struct Terrain {
-    static constexpr float CELL = 5;
+    static constexpr float CELL = 2.5f * REACH;
     static constexpr int N = 813;
     static constexpr float HALF = CELL * (N - 1) / 2;
     std::vector<float> h;

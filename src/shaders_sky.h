@@ -223,7 +223,7 @@ inline const char* const SEEN_FS = R"GLSL(
             vec2 d = vec2(cos(an), sin(an));
             vec4 hs = vec4(0), ht = vec4(0);
             for (int k = 0; k < 8; k++) {
-                vec2 h = textureLod(uTop, uv + d * r / 4096., 0.).rg;
+                vec2 h = textureLod(uTop, uv + d * r / (2. * MAP_HALF), 0.).rg;
                 hs = max(hs, (h.r - z) / r);
                 ht = max(ht, (h.g - z) / r);
                 r *= 1.68;
@@ -254,7 +254,7 @@ inline const char* const BOUNCE_FS = R"GLSL(
         vec2 uv = vQ * .5 + .5, d = normalize(vec2(uSun.x, -uSun.z) + 1e-5);
         float tn = uSun.y / max(length(uSun.xz), 1e-3), g = textureLod(uGndH, uv, 0.).r + .3, lit = 1., r = 2.5;
         for (int k = 0; k < 26; k++) {
-            vec2 h = textureLod(uTop, uv + d * r / 4096., 0.).rg;
+            vec2 h = textureLod(uTop, uv + d * r / (2. * MAP_HALF), 0.).rg;
             lit = min(lit, clamp((g + r * tn - max(h.r, mix(g, h.g, .8))) / (r * .025 + .7) + .5, 0., 1.));
             r *= 1.21;
         }

@@ -1,12 +1,12 @@
-# Vila Verde 3D render
+# Vila Verde Centro
 
-O centro de Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
-The centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size.
+O centro oficial de Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
+The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size.
 
 **[Português](#português)** · **[English](#english)**
 
-**Descarregar / Download:** [Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe) ·
-[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
+**Descarregar / Download:** [Windows (.exe)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe) ·
+[browser (.zip)](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip) ·
 [todas as versões / all versions](CHANGELOG.md)
 
 ![A biblioteca e a praça a norte dela / The library and the square to the north of it](docs/images/library.jpg)
@@ -16,14 +16,19 @@ The centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size
 | ![A igreja matriz no seu adro elevado / The parish church on its terrace](docs/images/church.jpg) | ![Os plátanos antigos da avenida / The old plane trees of the avenue](docs/images/avenue.jpg) |
 | ![A Praça do Município com os canteiros, a câmara municipal e a biblioteca / Praça do Município with its beds, the town hall and the library](docs/images/town.jpg) | ![A praça à luz dos candeeiros / The square by lamp light](docs/images/evening.jpg) |
 | ![Casas da Praça da República / Houses on Praça da República](docs/images/houses.jpg) | ![A rotunda junto à biblioteca, com os muros, as sebes e os jardins das casas / The roundabout by the library with the walls, hedges and gardens of the houses](docs/images/crossing.jpg) |
+| ![O hospital, com as lâminas brancas à frente das janelas / The hospital with its white fins](docs/images/hospital.jpg) | ![A Rua da Misericórdia / Rua da Misericórdia](docs/images/misericordia.jpg) |
 | ![Uma casa antiga com a pintura a cair, na Praça de Santo António / An old house losing its paint on Praça de Santo António](docs/images/street.jpg) | ![A Praça da República vista de cima / Praça da República from above](docs/images/roofs.jpg) |
 
-![O círculo completo de 2 km / The whole 2 km circle](docs/images/overview.jpg)
+![O centro inteiro, sobre o relevo medido / The whole centre, on the measured ground](docs/images/overview.jpg)
 
 ## Português
 
-O centro de Vila Verde como modelo 3D à escala real: uma unidade no programa é um metro na vila. O modelo tem o centro na
-biblioteca municipal e termina exatamente a 2000 m dela.
+O centro de Vila Verde como modelo 3D à escala real: uma unidade no programa é um metro na vila. O modelo termina na linha
+da «zona central» que a câmara municipal definiu em 2022 no programa de reabilitação urbana da vila, com 56 hectares. Do
+lado de fora dessa linha só há o relevo, com uma curva de nível a cada 5 metros de altitude, e nada é inventado.
+
+As versões até à 1.2.0 iam até 2 km da biblioteca. Os dados dessa área continuam neste repositório, para alargar o modelo
+mais tarde: [como se faz](docs/DATA.md#the-edge-of-the-model).
 
 Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, mudar a hora e a data e medir distâncias.
 
@@ -36,8 +41,8 @@ vila; as fontes de cada um estão em [docs/DATA.md](docs/DATA.md#history-on-the-
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -50,20 +55,22 @@ Estes dois links dão sempre a versão mais recente. As versões numeradas, com 
 
 | Parte do modelo | De onde vem |
 |---|---|
-| Ruas, caminhos, ribeiros, campos de jogos, linhas elétricas, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos em 11 ruas do centro, medidas na fotografia aérea oficial de 2025 e em imagens ao nível da rua. Sobreposta a essa fotografia, acerta nos lancis do centro em quase todo o lado. Dois cruzamentos da avenida dos plátanos estão tapados pelas árvores na fotografia aérea e foram deslocados cerca de 4 m, com base em imagens ao nível da rua. |
-| Contornos de 4736 edifícios | **Do mapa.** 109 vêm do OpenStreetMap, 1118 foram traçados à vista sobre a fotografia aérea de 2025, sobretudo no centro e onde faltavam nas outras fontes, e 3509 foram traçados automaticamente pela Microsoft e publicados pela Overture Maps. Os automáticos podem ter um desvio de 3 ou 4 m. |
-| Biblioteca, câmara municipal, tribunal, solar, capela, igreja matriz, Praça do Município e avenida dos plátanos | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As posições vêm do mapa e da fotografia aérea. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
-| Fachadas de cerca de 170 edifícios do centro | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. As traseiras que não se veem da rua são estimadas. |
-| Pavimento, passeios e lugares de estacionamento das ruas do centro; muros, gradeamentos, sebes, portões e jardins à volta da biblioteca | **Vistos em imagens ao nível da rua** e colocados sobre a fotografia aérea. No resto da vila seguem o que é habitual na região. |
-| Alturas, fachadas e cores de todos os outros edifícios | **Estimadas** a partir do tamanho, da posição e, nos edifícios traçados à vista, da cor e da forma do telhado na fotografia. |
-| Bosques, campos, vinhas, pomares, áreas construídas | **Oficiais.** Carta de Uso e Ocupação do Solo de 2025 (COS2025), da Direção-Geral do Território, completada com cerca de 1150 árvores isoladas e com campos, jardins, piscinas e parques de estacionamento traçados sobre a fotografia. |
-| Terreno | **Medido, mas com pouco detalhe.** Dados de altitude da NASA, com um ponto a cada 30 m, mais ou menos. As cotas podem falhar por alguns metros. Três zonas do centro foram corrigidas à vista, e só existem os muros e os socalcos do centro. |
-| Carros estacionados e em movimento, mobiliário urbano, plantas dos jardins privados | **Estimados.** É o programa que os coloca. |
+| Limite do modelo | **Oficial.** A «zona central» do programa estratégico de reabilitação urbana de Vila Verde, de novembro de 2022, lida à vista no mapa da câmara à escala 1:5000. A linha foi alargada até 57,5 hectares para não cortar ao meio as ruas e as casas que estão sobre ela. |
+| Terreno | **Medido por topógrafos.** 889 altitudes lidas nas plantas da câmara: 787 num levantamento à escala 1:1000, com um erro até 40 cm, e 102 num mapa à escala 1:10 000, nas zonas a que o primeiro não chega. Metade do terreno do modelo fica a menos de 10 cm dos pontos do levantamento e nove em cada dez a menos de 40 cm. Fora do centro vem de dados da NASA, com um ponto a cada 30 m. |
+| Contornos e telhados dos 428 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
+| Fachadas de 313 edifícios | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. Os lados que não se veem da rua são estimados. |
+| Os outros 115 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
+| Biblioteca, câmara municipal, tribunal, solar, capela, igreja matriz, Praça do Município e avenida dos plátanos | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Ruas, caminhos, ribeiros, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos nas que foram medidas na fotografia aérea. |
+| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. |
+| Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um. As espécies vêm das imagens da rua onde estas chegam. |
+| Materiais das paredes, dos telhados e do chão | **Digitalizações de materiais iguais**, com a cor de cada casa. Não são fotografias das próprias paredes. |
+| Carros, candeeiros, bancos, plantas dos jardins privados | **Estimados.** É o programa que os coloca. |
 
-Carregue em `V` no programa para ver isto a cores: os contornos que vêm do mapa ou da fotografia aparecem a azul e os
-colocados à vista a laranja.
+Carregue em `V` no programa para ver isto a cores: a azul os edifícios com a fachada vista da rua, a laranja os que só se
+veem do ar e a verde os pontos medidos pelos topógrafos, com a sua altitude.
 
-![Contornos do mapa a azul, os colocados à vista a laranja](docs/images/mapped-estimated.jpg)
+![A azul as fachadas vistas da rua, a laranja os edifícios só vistos do ar, a verde as altitudes medidas](docs/images/mapped-estimated.jpg)
 
 ### Como é desenhado
 
@@ -112,8 +119,6 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 
 ### Controlos
 
-Os textos do programa estão em inglês.
-
 | Tecla | Ação |
 |---|---|
 | `W` `A` `S` `D` ou setas | Mover |
@@ -128,7 +133,7 @@ Os textos do programa estão em inglês.
 | `N`, `K` | Noite ou dia; pôr o relógio a andar |
 | `L` | Nomes: pontos de interesse e ruas, também lojas, ou nenhuns |
 | `R` | Medir: clique em dois pontos |
-| `V` | Mostrar que contornos de edifícios vêm do mapa |
+| `V` | Mostrar o que é real |
 | `M`, `U` | Minimapa; esconder todos os painéis |
 | `P` | Guardar uma imagem |
 | `G` | Velocidade do desenho, em imagens por segundo |
@@ -136,8 +141,7 @@ Os textos do programa estão em inglês.
 | `F11`, `Esc` | Ecrã inteiro; sair |
 
 Os pontos de interesse são a biblioteca (1), a Praça do Município (2), a igreja matriz (3), a capela de Santo António (4),
-a Praça da República (5), a igreja velha de São Paio (6), o estádio do Vilaverdense (7), a igreja de Barbudo (8) e o rio
-Homem (9).
+a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o hospital (8) e a escola secundária (9).
 
 ### Verificar a escala
 
@@ -145,15 +149,16 @@ Homem (9).
 ./build/vila_verde --check
 ```
 
-Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 8555 pontos do mapa
-dentro do círculo. O maior erro é de 10,6 cm, no limite do modelo. `ctest --test-dir build` faz a mesma verificação.
+Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 4129 pontos do mapa até
+1 km da biblioteca. O maior erro é de 2,7 cm. Compara também o terreno já acabado, com as ruas niveladas, com 614 pontos do
+levantamento topográfico: o desvio típico é de 27 cm. `ctest --test-dir build` faz a mesma verificação.
 
 | Da biblioteca até | Modelo | Real |
 |---|---|---|
 | Câmara municipal | 81,29 m | 81,29 m |
 | Igreja matriz | 153,03 m | 153,03 m |
-| Igreja velha de São Paio | 790,88 m | 790,89 m |
-| Quinta da Praia Verde | 1659,68 m | 1659,71 m |
+| Quartel dos bombeiros | 350,43 m | 350,43 m |
+| Escola secundária | 373,42 m | 373,42 m |
 
 Isto diz respeito às posições no mapa. A fidelidade do mapa ao terreno depende do OpenStreetMap.
 
@@ -189,7 +194,7 @@ faz-se com `--lang pt` ou `--lang en`.
 3. Execute `tools/release.sh` em Ubuntu, que também pode ser o do WSL no Windows.
 
 O script verifica a escala, cria os dois ficheiros e envia-os para o ramo
-[downloads](https://github.com/JoelAzevedo/vila-verde-3d-render/tree/downloads), que tem uma pasta por versão. Os links do
+[downloads](https://github.com/JoelAzevedo/Vila-Verde-Centro/tree/downloads), que tem uma pasta por versão. Os links do
 início passam a dar a versão nova e as anteriores mantêm os seus. `tools/release.sh --build` só cria os ficheiros, na pasta
 `dist`. As ferramentas de que precisa estão no início do script.
 
@@ -200,6 +205,7 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 | Ficheiro | O que faz |
 |---|---|
 | `src/osm`, `src/terrain`, `src/footprints`, `src/geojson` | Leem o mapa, a grelha de altitudes, os contornos dos edifícios e o que foi traçado |
+| `src/extent.cpp` | O limite do modelo e as altitudes medidas pelos topógrafos |
 | `src/landuse.cpp`, `src/traced.cpp` | Põem no modelo a carta de uso do solo e o que foi traçado sobre a fotografia aérea |
 | `src/roads.cpp` | Ruas, passeios, lancis, marcas, passadeiras, pontes, água; nivela o terreno à volta |
 | `src/town.cpp`, `src/buildings.cpp` | Decidem o que é cada edifício; pavilhões, edifícios públicos e telhados |
@@ -224,9 +230,11 @@ Cada versão ocupa cerca de 40 MB nesse ramo. Para obter só o código, use `git
 - Contornos dos edifícios: [Overture Maps Foundation](https://overturemaps.org), versão 2026-12-16.0, com dados do
   Microsoft ML Buildings, também com a Open Database License.
 - Uso do solo: Carta de Uso e Ocupação do Solo de 2025, © [Direção-Geral do Território](https://www.dgterritorio.gov.pt),
-  CC BY 4.0, recortada ao círculo e simplificada. `data/traced.geojson` foi desenhado à vista sobre o ortofoto de 2025 da
+  CC BY 4.0, recortada e simplificada. `data/traced.geojson` foi desenhado à vista sobre o ortofoto de 2025 da
   mesma entidade, também CC BY 4.0. O ortofoto em si não está neste repositório.
-- Altitude: NASA SRTM, domínio público.
+- Altitudes do centro e limite do modelo: lidos à vista em documentos públicos da
+  [Câmara Municipal de Vila Verde](https://www.cm-vilaverde.pt). Os documentos não estão neste repositório. Fora do centro:
+  NASA SRTM, domínio público.
 - Materiais: digitalizações fotográficas do [ambientCG](https://ambientcg.com), CC0. Ramos e casca de árvore do
   [ez-tree](https://github.com/dgreenheck/ez-tree), licença MIT.
 - O Google Maps e o Street View serviram apenas para consulta visual. Não há neste repositório nenhuma imagem, nenhum
@@ -241,8 +249,12 @@ ponto de interesse.
 
 ## English
 
-The centre of Vila Verde as a 3D model at real size: one unit in the program is one metre in the town. The model is centred
-on the municipal library and ends at exactly 2,000 m from it.
+The centre of Vila Verde as a 3D model at real size: one unit in the program is one metre in the town. The model ends at the
+line of the "central zone" that the town council set in 2022 in its programme for the renewal of the town, 56 hectares.
+Outside that line there is only the relief, with a contour line for every 5 metres of height, and nothing is made up.
+
+Versions up to 1.2.0 reached 2 km from the library. The data of that area is still in this repository, so that the model can
+grow again later: [how to do it](docs/DATA.md#the-edge-of-the-model).
 
 Written in C++17 with OpenGL. You can fly over the town or walk through its streets, change the time and date, and measure
 distances.
@@ -256,8 +268,8 @@ of the town; the sources of each one are in [docs/DATA.md](docs/DATA.md#history-
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-windows.exe), 24 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads/latest/vila-verde-browser.zip), 18 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
@@ -270,19 +282,22 @@ These two links always give the newest version. The numbered versions, each with
 
 | Part of the model | Where it comes from |
 |---|---|
-| Streets, paths, streams, pitches, power lines, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except in 11 streets of the centre that were measured on the official aerial photo of 2025 and in street pictures. Laid over that photo, they fit the kerbs of the centre almost everywhere. Two junctions of the plane avenue are hidden under trees on the aerial photo and were moved about 4 m after pictures taken from the street. |
-| Outlines of 4,736 buildings | **Mapped.** 109 from OpenStreetMap, 1,118 traced by eye on the aerial photo of 2025, mostly in the centre and wherever the other sources had gaps, and 3,509 that Microsoft traced by machine, published by Overture Maps. The machine-traced ones can be 3 or 4 m off. |
-| Library, town hall, court, manor, chapel, parish church, Praça do Município and the plane avenue | **Modelled one by one** after Street View pictures of 2024 and 2026. Positions come from the map and the photo; heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
-| Fronts of about 170 buildings of the centre | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Backs that cannot be seen from the street are estimated. |
-| Surfaces, pavements and parking bays of the streets in the centre; walls, railings, hedges, gates and gardens around the library | **Seen on street pictures** and placed on the aerial photo. In the rest of the town they follow what is usual in the region. |
-| Heights, fronts and colours of all other buildings | **Estimated** from size, position and, for the traced ones, the colour and shape of the roof on the photo. |
-| Woods, fields, vineyards, orchards, built-up land | **Official.** The land-use map COS2025 of the Direção-Geral do Território, refined with about 1,150 single trees and with fields, gardens, pools and car parks traced on the photo. |
-| Ground | **Measured, but coarse.** NASA elevation data with a point every 30 m or so. Heights can be a few metres off. Three places in the centre were corrected by eye, and only the walls and terraces of the centre are there. |
-| Parked cars, moving cars, street furniture, plants in private gardens | **Estimated.** The program places them. |
+| Edge of the model | **Official.** The "zona central" of the strategic programme for the urban renewal of Vila Verde, November 2022, read by eye from the council's map at 1:5,000. The line was widened to 57.5 hectares, so that it does not cut the streets and houses that lie on it in half. |
+| Ground | **Measured by surveyors.** 889 heights read from the council's plans: 787 in a survey at 1:1,000, good to 40 cm, and 102 on a map at 1:10,000 where the first does not reach. Half of the model's ground is within 10 cm of the survey's points and nine in ten within 40 cm. Outside the centre it comes from NASA data with a point every 30 m. |
+| Outlines and roofs of the 428 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
+| Fronts of 313 buildings | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Sides that cannot be seen from a street are estimated. |
+| The other 115 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
+| Library, town hall, court, manor, chapel, parish church, Praça do Município and the plane avenue | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
+| Streets, paths, streams, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except where they were measured on the aerial photo. |
+| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. |
+| Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one. Species come from street pictures where these reach. |
+| Materials of walls, roofs and ground | **Scans of the same kind of material**, in the colour of each house. They are not photos of the walls themselves. |
+| Cars, lamps, benches, plants in private gardens | **Estimated.** The program places them. |
 
-Press `V` in the program to see it in colour: outlines from a map or the photo are blue, the ones placed by eye are orange.
+Press `V` in the program to see it in colour: buildings whose front was seen from the street are blue, the ones seen only from
+the air are orange, and the points that surveyors measured are green, each with its height.
 
-![Mapped outlines in blue, the ones placed by eye in orange](docs/images/mapped-estimated.jpg)
+![Fronts seen from the street in blue, buildings seen only from the air in orange, measured heights in green](docs/images/mapped-estimated.jpg)
 
 ### How it is drawn
 
@@ -344,7 +359,7 @@ Windows PC yet. It has not been tried on macOS.
 | `N`, `K` | Night or day; let the clock run |
 | `L` | Names: landmarks and streets, shops too, or none |
 | `R` | Measure: click two points |
-| `V` | Show which building outlines are mapped |
+| `V` | Show what is real |
 | `M`, `U` | Minimap; hide all panels |
 | `P` | Save a picture |
 | `G` | Drawing speed, in pictures per second |
@@ -352,7 +367,7 @@ Windows PC yet. It has not been tried on macOS.
 | `F11`, `Esc` | Full screen; quit |
 
 The landmarks are the library (1), Praça do Município (2), the new parish church (3), the chapel of Santo António (4), Praça da
-República (5), the old church of São Paio (6), the Vilaverdense stadium (7), the church of Barbudo (8) and the Rio Homem (9).
+República (5), the fairground (6), the fire station (7), the hospital (8) and the secondary school (9).
 
 ### Checking the scale
 
@@ -360,15 +375,16 @@ República (5), the old church of São Paio (6), the Vilaverdense stadium (7), t
 ./build/vila_verde --check
 ```
 
-This compares the model with distances on the WGS84 ellipsoid, the one GPS uses, for all 8,555 map points in the circle.
-The largest error is 10.6 cm, at the edge of the model. `ctest --test-dir build` runs the same check.
+This compares the model with distances on the WGS84 ellipsoid, the one GPS uses, for all 4,129 map points up to 1 km from the
+library. The largest error is 2.7 cm. It also compares the finished ground, with its levelled streets, with 614 points of the
+survey: the typical difference is 27 cm. `ctest --test-dir build` runs the same check.
 
 | From the library to | Model | Real |
 |---|---|---|
 | Town hall | 81.29 m | 81.29 m |
 | New parish church | 153.03 m | 153.03 m |
-| Old church of São Paio | 790.88 m | 790.89 m |
-| Quinta da Praia Verde | 1,659.68 m | 1,659.71 m |
+| Fire station | 350.43 m | 350.43 m |
+| Secondary school | 373.42 m | 373.42 m |
 
 This is about positions on the map. How closely the map follows the ground is up to OpenStreetMap.
 
@@ -404,7 +420,7 @@ the same.
 3. Run `tools/release.sh` on Ubuntu, which can be the one inside Windows (WSL).
 
 The script checks the scale, makes the two files and pushes them to the branch
-[downloads](https://github.com/JoelAzevedo/vila-verde-3d-render/tree/downloads), which has one folder for each version. The
+[downloads](https://github.com/JoelAzevedo/Vila-Verde-Centro/tree/downloads), which has one folder for each version. The
 links at the top then give the new version, and earlier versions keep theirs. `tools/release.sh --build` only makes the files,
 in the folder `dist`. The tools it needs are listed at the top of the script.
 
@@ -415,6 +431,7 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 | File | What it does |
 |---|---|
 | `src/osm`, `src/terrain`, `src/footprints`, `src/geojson` | Read the map, the elevation grid, the building outlines and the traced features |
+| `src/extent.cpp` | The edge of the model and the heights measured by surveyors |
 | `src/landuse.cpp`, `src/traced.cpp` | Put the land-use map and what was traced on the aerial photo into the model |
 | `src/roads.cpp` | Streets, pavements, kerbs, markings, crossings, bridges, water; levels the ground around them |
 | `src/town.cpp`, `src/buildings.cpp` | Decide what each building is; halls, public buildings and roofs |
@@ -439,9 +456,11 @@ Each version takes about 40 MB in that branch. To get the code alone, use `git c
 - Building outlines: [Overture Maps Foundation](https://overturemaps.org), release 2026-12-16.0, with data from Microsoft
   ML Buildings, also under the Open Database License.
 - Land use: Carta de Uso e Ocupação do Solo 2025, © [Direção-Geral do Território](https://www.dgterritorio.gov.pt), CC BY
-  4.0, cut to the circle and simplified. `data/traced.geojson` was drawn by eye over the orthophoto of 2025 by the same
+  4.0, cut and simplified. `data/traced.geojson` was drawn by eye over the orthophoto of 2025 by the same
   office, also CC BY 4.0. The photo itself is not in this repository.
-- Elevation: NASA SRTM, public domain.
+- Heights in the centre and the edge of the model: read by eye from public documents of the
+  [town council of Vila Verde](https://www.cm-vilaverde.pt). The documents are not in this repository. Outside the centre:
+  NASA SRTM, public domain.
 - Materials: photo scans from [ambientCG](https://ambientcg.com), CC0. Twigs and bark from
   [ez-tree](https://github.com/dgreenheck/ez-tree), MIT licence.
 - Google Maps and Street View were only looked at. No Google image, map tile or 3D model is in this repository.

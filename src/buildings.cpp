@@ -862,27 +862,60 @@ void meshBuilding(const World& w, const Building& b, Mesh& m, bool detail) {
     const Color stone(200, 193, 182), white(240, 239, 235);
     const float eave = b.eave();
     Rng rng(b.seed);
-    if (b.kind == BK::Canopy) {  // open roof on columns
-        const float z = b.base + b.levelH - .5f;
-        const Color top = b.roofSet ? b.roofCol : white;
+    if (b.kind == BK::Canopy) {                    // open roof on columns
+        const auto noted = b.notes.find("posts");  // "thin": slim posts along the edge; "v": pairs that spread upwards
+        const std::string posts = noted == b.notes.end() ? "" : noted->second;
+        const float thick = posts.empty() ? .5f : .28f, top = b.base + b.levelH, z = top - thick;
+        const Color sheet = b.roofSet ? b.roofCol : white;
         const Ring& r = b.fp;
         Poly p;
         p.outer = r;
-        for (float zz : {z, z + .5f}) {
+        for (float zz : {z, top}) {
             Ring v;
             std::vector<uint32_t> ix;
             triangulate(p, v, ix);
             uint32_t f = uint32_t(m.v.size());
             for (vec2 a : v)
-                m.vert(toWorld(a, zz), {0, zz > z ? 1.f : -1.f, 0}, M_METAL, a.x, a.y, zz > z ? top : white);
+                m.vert(toWorld(a, zz), {0, zz > z ? 1.f : -1.f, 0}, M_METAL, a.x, a.y, zz > z ? sheet : white);
             for (uint32_t k : ix) m.i.push_back(f + k);
         }
         const bool fuel = b.flags & BF_SHOPS;
         for (size_t i = 0; i < r.size(); i++) {
             Wall wl(r[i], r[(i + 1) % r.size()]);
-            wl.rect(m, 0, wl.L, z, z + .5f, 0, M_PLAIN, fuel ? b.shutter : mix(top, white, .4f));
+            wl.rect(m, 0, wl.L, z, top, 0, M_PLAIN, fuel ? b.shutter : mix(sheet, white, .4f));
         }
         const OBB o = orientedBox(r);
+        if (posts == "thin") {
+            const Ring edge = [&] {
+                Paths q = inflate({toPath(r)}, -.7f, true);
+                Ring e;
+                if (!q.empty())
+                    for (auto& a : q[0]) e.push_back({float(a.x / 1000.), float(a.y / 1000.)});
+                return e;
+            }();
+            for (size_t i = 0; i < edge.size(); i++) {
+                const vec2 a = edge[i], e = edge[(i + 1) % edge.size()];
+                const int n = std::max(1, int(length(e - a) / 3.8f));
+                for (int k = 0; k < n; k++) {
+                    const vec2 c = mix(a, e, float(k) / float(n));
+                    m.tube(toWorld(c, w.ter.at(c) - .2f), toWorld(c, z), .06f, .06f, 8, M_STEEL, white);
+                }
+            }
+            return;
+        }
+        if (posts == "v") {
+            const int n = std::max(2, int(o.hu * 2 / 8.5f));
+            for (int i = 0; i < n; i++) {
+                const vec2 c = o.c + o.u * (o.hu * (2.f * (float(i) + .5f) / float(n) - 1));
+                const float g = w.ter.at(c);
+                m.box(c, o.u, .45f, .45f, g - .2f, g + .35f, M_CONCRETE, stone);
+                for (float s : {-1.f, 1.f}) {
+                    const vec2 e = c + o.v * (s * std::min(o.hv * .55f, 2.4f));
+                    m.tube(toWorld(c, g + .3f), toWorld(e, z), .11f, .09f, 8, M_STEEL, Color(92, 96, 100));
+                }
+            }
+            return;
+        }
         const int n = std::max(2, int(o.hu * 1.5f / 6.5f) + 1), rows = o.hv > 2.6f ? 2 : 1;
         for (int i = 0; i < n; i++)
             for (int j = 0; j < rows; j++) {

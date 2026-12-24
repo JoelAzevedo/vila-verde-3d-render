@@ -158,6 +158,7 @@ struct Building {
     int chunk = 0;
     int landmark = 0;
     bool traced = false, wallSet = false, roofSet = false;  // from traced.geojson; colours that must stay
+    bool seen = false;  // its front is known from the street; else only the outline and the roof, from the air
     Skin skin = Skin::Plaster, groundSkin = Skin::Plaster;
     Balcony balcony = Balcony::None;
     Color ground, accent;                       // walls of the ground floor; bands, panels and balcony fronts
@@ -340,7 +341,7 @@ struct Drawn {  // a feature of data/traced.geojson in map coordinates
 };
 
 struct Stats {
-    int realBuildings = 0, estBuildings = 0, trees = 0;
+    int seen = 0, aerial = 0, trees = 0;  // buildings whose front is known, and those only seen from the air
     double roadKm = 0, pathKm = 0;
     int crossings = 0, chunks = 0;
     size_t tris = 0;
@@ -365,10 +366,24 @@ public:
     float floorAt(vec2 p) const;               // terrain, or the slabs of that square
 
     static constexpr int GROUND_N = 2048, MINI_N = 1024;
+    // Where the model ends: the line in data/centre.geojson, or a circle if there is no such file.
+    Ring edge;
+    bool in(vec2 p, float margin = 0) const { return float(depth.get(p, -127)) >= margin; }  // metres inside the line
+    bool meets(const Ring& r) const;
+    float land(
+        vec2 p) const;  // height of the ground, also beyond the grid  // some part of an area or line lies inside
     Projection proj;
     OsmData osm;
     std::vector<Footprint> outlines;          // building outlines, see footprints.h
     std::vector<GeoFeature> landuse, traced;  // data/landuse.geojson and data/traced.geojson
+    std::vector<GeoFeature> line;             // data/centre.geojson
+    std::string surveyed;                     // data/heights.csv: longitude, latitude, metres, scale of the map
+    struct Height {
+        vec2 p;
+        float h;
+        bool fine;  // from the survey at 1:1000
+    };
+    std::vector<Height> measured;
     std::vector<LandPatch> patches;
     std::vector<Field> fields;
     std::vector<Drawn> drawn;
@@ -395,15 +410,17 @@ public:
     std::vector<Chunk> chunks;
     std::vector<TerrainVertex> tv;
     std::vector<uint32_t> ti;
+    Range horizon;  // the ground beyond the grid
     Mesh surf, stat, water;
     std::vector<Inst> inst;
     std::vector<WireVertex> wires;
-    Raster<uint8_t> occ{4096, 1.f, 0};
+    Raster<uint8_t> occ{4096, MAP_CELL / 2, 0};
     std::vector<uint8_t> groundRGBA, groundClass, lampMap, miniRGBA, heights;
-    std::vector<uint8_t> ownGround;            // 1 where the ground was traced from the photo
-    std::vector<uint8_t> groundKind;           // for the graphics card: class, direction of the rows, share of paving
-    Raster<uint8_t> use{GROUND_N, 2.f, 0};     // LandUse
-    Raster<uint16_t> field{GROUND_N, 2.f, 0};  // index + 1 into fields
+    std::vector<uint8_t> ownGround;              // 1 where the ground was traced from the photo
+    std::vector<uint8_t> groundKind;             // for the graphics card: class, direction of the rows, share of paving
+    Raster<uint8_t> use{GROUND_N, MAP_CELL, 0};  // LandUse
+    Raster<uint16_t> field{GROUND_N, MAP_CELL, 0};   // index + 1 into fields
+    Raster<int8_t> depth{GROUND_N, MAP_CELL, -127};  // metres from the edge of the model, positive inside
 
     // helpers shared by the generator modules
     static int chunkOf(vec2 p) {
@@ -430,6 +447,9 @@ public:
         pLawn, pRide;
 
 private:
+    void readEdge();
+    void trustSurvey();
+    float shift = 0;  // what was added to the satellite heights to meet the surveyed ones
     void parseAreas();
     void parseBuildings();
     void narrow(Road& r) const;

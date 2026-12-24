@@ -1,4 +1,4 @@
-// Vila Verde at 1:1 - window, input, camera, on-screen information and offscreen screenshots.
+// Vila Verde Centro - window, input, camera, on-screen information and offscreen screenshots.
 #include "renderer.h"
 #include "start.h"
 #include "words.h"
@@ -44,16 +44,16 @@ struct Place {
     float th;
 };  // heights above local ground
 static const Place PLACES[] = {
-    {"Overview", "Vista geral", {-300, -2350}, 1180, {40, -330}, 0},
+    {"Overview", "Vista geral", {-560, -820}, 430, {-60, 30}, 0},
     {"Library", "Biblioteca", {15, 55}, 7.5f, {-1, 6}, 5.2f},
     {"Town square", "Praça do Município", {-6, -100}, 9, {-19, -48}, 1},
     {"New parish church", "Igreja nova", {-30, -131.5f}, 5.2f, {-1, -148.6f}, 11},
     {"Chapel of Santo António", "Capela de Santo António", {23, -10.5f}, 2.8f, {41.5f, -1}, 4.2f},
     {"Praça da República", "Praça da República", {96, 78}, 34, {52, 190}, 0},
-    {"Old church of São Paio", "Igreja velha de São Paio", {385, -697}, 7, {405, -681}, 6.5f},
-    {"Vilaverdense stadium", "Estádio do Vilaverdense", {968, -92}, 40, {1070, 20}, 0},
-    {"Barbudo church", "Igreja de Barbudo", {-1314, -107}, 9, {-1281, -128}, 6.5f},
-    {"Rio Homem", "Rio Homem", {1452, -1190}, 24, {1330, -1400}, 0},
+    {"Fairground", "Campo da Feira", {-112, 452}, 19, {-196, 520}, 0},
+    {"Fire station", "Quartel dos Bombeiros", {-198.5f, 257.5f}, 2.8f, {-215, 267}, 5.5f},
+    {"Hospital", "Hospital da Misericórdia", {205, 425}, 24, {120, 480}, 3},
+    {"Secondary school", "Escola Secundária", {262, -395}, 26, {165, -335}, 2},
 };
 static const int NPLACES = int(sizeof PLACES / sizeof *PLACES);
 
@@ -66,6 +66,9 @@ static void pixelSize(GLFWwindow*, int& w, int& h) { w = pageW, h = pageH; }
 static void windowSize(GLFWwindow* win, int& w, int& h) { glfwGetWindowSize(win, &w, &h); }
 static void pixelSize(GLFWwindow* win, int& w, int& h) { glfwGetFramebufferSize(win, &w, &h); }
 #endif
+
+// How far the camera may go, and how far there is ground under it.
+static constexpr float EDGE = float(MODEL_RADIUS), FAR_OUT = EDGE * 2.6f;
 
 struct App {
     GLFWwindow* win = nullptr;
@@ -87,6 +90,7 @@ struct App {
     Camera from, to;
     float flyT = 0, flyD = 1;
     float axes[3] = {0, 0, 0};
+    vec2 mid;  // middle of the model
     int fbW = 1280, fbH = 720;
     float ui = 1;
     float page =
@@ -96,6 +100,16 @@ struct App {
     void say(const std::string& s) {
         toastText = s;
         toast = 2.6f;
+    }
+    // The closest place inside the model, a few steps from its edge.
+    vec2 nearestInside(vec2 p) const {
+        vec2 best = mid;
+        for (float r2 = 4; r2 < 2500; r2 *= 1.04f)
+            for (int a = 0; a < 64; a++) {
+                const vec2 q = p + vec2(std::cos(float(a) * PI / 32), std::sin(float(a) * PI / 32)) * r2;
+                if (world.in(q, 4)) return q;
+            }
+        return best;
     }
     Camera placeCam(int k) const {
         const Place& p = PLACES[k];
@@ -125,7 +139,7 @@ struct App {
         vy = 0;
         if (on) {
             vec2 p = toMap(cam.eye);
-            if (length(p) > 1990) p = normalize(p) * 1985;
+            if (!world.in(p, 2)) p = nearestInside(p);
             for (float r2 = 0; r2 < 60 && world.blocked(p, .5f); r2 += 1.5f)
                 for (int a = 0; a < 16; a++) {
                     vec2 q = toMap(cam.eye) + vec2(std::cos(a * PI / 8), std::sin(a * PI / 8)) * r2;
@@ -154,7 +168,7 @@ struct App {
         for (int k = 0; k < 4000 && t < 9000; k++) {
             vec3 p = a + d * t;
             vec2 m = toMap(p);
-            float gap = length(m) < 2000 ? p.y - world.groundAt(m) : 50;
+            float gap = length(m) < EDGE ? p.y - world.groundAt(m) : 50;
             if (gap < .03f) {
                 hit = p;
                 return true;
@@ -279,7 +293,7 @@ struct App {
             float d = length(b - a);
             p.y += std::sin(PI * s) * std::min(220.f, d * .16f);
             vec2 m = toMap(p);
-            if (length(m) < 2000) p.y = std::max(p.y, world.ter.at(m) + 1.6f + std::sin(PI * s) * 14);
+            p.y = std::max(p.y, world.land(m) + 1.6f + std::sin(PI * s) * 14);
             cam.eye = p;
             cam.yaw = lerp(from.yaw, to.yaw, s);
             cam.pitch = lerp(from.pitch, to.pitch, s);
@@ -306,7 +320,7 @@ struct App {
             cam.eye = toWorld(p, lerp(cam.eye.y, gy + bob, std::min(1.f, dt * 12)));
         } else {
             vec2 m = toMap(cam.eye);
-            float g = length(m) < 2000 ? world.ter.at(m) : world.ter.lo - 40, h = std::max(2.f, cam.eye.y - g),
+            float g = world.land(m), h = std::max(2.f, cam.eye.y - g),
                   v = clampv(h * .85f, 7.f, 700.f) * speed * (fast ? 3.5f : 1.f);
             vec3 d = f * fw + rt * sd + vec3(0, 1, 0) * up;
             float l = length(d);
@@ -314,12 +328,12 @@ struct App {
             cam.eye += d * (v * dt);
             m = toMap(cam.eye);
             float R = length(m);
-            if (R > 5200) {
-                m = m * (5200 / R);
+            if (R > FAR_OUT) {
+                m = m * (FAR_OUT / R);
                 cam.eye.x = m.x;
                 cam.eye.z = -m.y;
             }
-            cam.eye.y = clampv(cam.eye.y, R < 2000 ? world.ter.at(m) + 1.2f : world.ter.lo - 30, 5200.f);
+            cam.eye.y = clampv(cam.eye.y, world.land(m) + 1.2f, FAR_OUT);
         }
     }
 
@@ -378,15 +392,13 @@ struct App {
         streetT -= dt;
         if (streetT < 0) {
             streetT = .3f;
-            street = length(m) < 2000 ? world.streetAt(m) : "";
+            street = world.in(m) ? world.streetAt(m) : "";
         }
-        float g = length(m) < 2000 ? world.ter.at(m) : 0;
-        std::string t = street.empty() ? (length(m) > 2000  ? tr("Outside the model", "Fora do modelo")
-                                          : length(m) < 700 ? "Vila Verde"
-                                                            : tr("Vila Verde, outskirts", "Vila Verde, arredores"))
+        float g = world.land(m);
+        std::string t = street.empty() ? (world.in(m) ? "Vila Verde" : tr("Outside the model", "Fora do modelo"))
                                        : street,
                     s = fmt(tr("%.5f° N  %.5f° W", "%.5f° N  %.5f° O"), la, -lo),
-                    s3 = length(m) > 2000 ? fmt(tr("%.0f m from the library", "a %.0f m da biblioteca"), length(m))
+                    s3 = length(m) > EDGE ? fmt(tr("%.0f m from the library", "a %.0f m da biblioteca"), length(m))
                          : walk           ? fmt(tr("%.0f m above sea level", "%.0f m acima do nível do mar"), g)
                                           : fmt(tr("%.0f m above ground, %.0f m above sea",
                                                    "%.0f m acima do solo, %.0f m de altitude"),
@@ -423,27 +435,33 @@ struct App {
         }
         // what the colours mean while the mapped / estimated view is on
         if (env.source) {
-            const char* K[] = {tr("Mapped outline", "Contorno do mapa"),
-                               tr("Placed by eye or estimated", "Colocado à vista ou estimado")};
-            const Color sw[] = {Color(38, 150, 196), Color(236, 138, 44)};
-            float w = 24 * S, x, y = narrow ? 98 * S : 14 * S;
-            for (auto k : K) w += r.text.width(k, 14 * S) + 34 * S;
+            const char* K[] = {tr("Front seen from the street", "Fachada vista da rua"),
+                               tr("Seen only from the air, walls left plain", "Visto só do ar, paredes deixadas lisas"),
+                               tr("Height measured by surveyors", "Altura medida por topógrafos")};
+            const Color sw[] = {Color(38, 150, 196), Color(236, 138, 44), Color(120, 226, 120)};
+            const bool list = W / S < 1180;
+            float w = 0, x, y = narrow ? 98 * S : 14 * S;
+            for (auto k : K)
+                w = list ? std::max(w, r.text.width(k, 14 * S) + 54 * S) : w + r.text.width(k, 14 * S) + 34 * S;
+            if (!list) w += 22 * S;
             x = narrow ? 14 * S : (W - w) / 2;
-            u.box(x, y, w, 34 * S, 10 * S, panel);
+            u.box(x, y, w, (list ? 82 : 34) * S, 10 * S, panel);
             x += 18 * S;
-            for (int i = 0; i < 2; i++) {
-                u.box(x, y + 11 * S, 12 * S, 12 * S, 3 * S, sw[i]);
+            for (int i = 0; i < 3; i++) {
+                if (i < 2) u.box(x, y + 11 * S, 12 * S, 12 * S, 3 * S, sw[i]);
+                else u.ring(x + 6 * S, y + 17 * S, 5 * S, 5 * S, sw[i]);
                 u.text(x + 19 * S, y + 22 * S, 14 * S, K[i], ink);
-                x += r.text.width(K[i], 14 * S) + 34 * S;
+                if (list) y += 24 * S;
+                else x += r.text.width(K[i], 14 * S) + 34 * S;
             }
         }
         // minimap
         if (mini && !narrow && !touch) {
             float R = 84 * S, x = W - R - 20 * S, y = H - R - (page > 0 && W / S < 1180 ? 92 : 20) * S,
-                  span = walk || cam.eye.y - g < 40 ? 260.f : clampv((cam.eye.y - g) * 2.2f, 330.f, 2150.f);
+                  span = walk || cam.eye.y - g < 40 ? 260.f : clampv((cam.eye.y - g) * 2.2f, 330.f, EDGE * .82f);
             u.ring(x, y, R + 4 * S, R + 4 * S, Color(16, 24, 26, 210));
-            vec2 centre = span > 1900 || length(m) > 2000 ? vec2() : m;
-            if (length(m) > 2000) span = 2150;
+            vec2 centre = span > EDGE * .7f || length(m) > EDGE ? mid : m;
+            if (length(m) > EDGE) span = EDGE * .82f;
             u.minimap(x, y, R, centre, span, cam.yaw, H);
             vec2 off = m - centre;
             float ss = std::sin(cam.yaw), cc = std::cos(cam.yaw);
@@ -492,7 +510,7 @@ struct App {
                                   {"K", tr("Let the clock run", "Pôr o relógio a andar")},
                                   {"L", tr("Names: streets, shops, off", "Nomes: ruas, lojas, desligados")},
                                   {"R", tr("Measure a distance", "Medir uma distância")},
-                                  {"V", tr("Show which outlines are mapped", "Mostrar que contornos vêm do mapa")},
+                                  {"V", tr("Show what is real", "Mostrar o que é real")},
                                   {"M, U", tr("Minimap, hide all panels", "Minimapa, esconder todos os painéis")},
                                   {"G", tr("Drawing speed", "Velocidade de desenho")},
                                   {"P", tr("Save a picture", "Guardar uma imagem")},
@@ -517,7 +535,33 @@ struct App {
             u.text((W - w) / 2 + 15 * S, y + 22 * S, 15 * S, toastText, Color(255, 255, 255, int(255 * al)));
         }
     }
+    void heights() {  // the surveyed points around the camera, each with its height
+        const float S = ui;
+        struct Point {
+            float d;
+            const World::Height* q;
+        };
+        std::vector<Point> near;
+        for (auto& q : world.measured)
+            if (world.in(q.p))
+                if (const float d = length(toWorld(q.p, q.h) - cam.eye); d < 420) near.push_back({d, &q});
+        std::sort(near.begin(), near.end(), [](const Point& a, const Point& b) { return a.d < b.d; });
+        int shown = 0;
+        for (auto& [d, q] : near) {
+            const vec3 p = toWorld(q->p, world.floorAt(q->p) + .05f);
+            const vec4 c = r.viewProj.mul(p);
+            if (c.w < 1) continue;
+            const float x = (c.x / c.w * .5f + .5f) * fbW, y = (.5f - c.y / c.w * .5f) * fbH;
+            if (x < 0 || x > fbW || y < 0 || y > fbH || !world.sees(cam.eye, p + vec3(0, .3f, 0))) continue;
+            const float R = clampv(300 / d, 1.6f, 4.5f) * S;
+            r.ui.ring(x, y, R + S, R + S, Color(10, 30, 14, 190));
+            r.ui.ring(x, y, R, R, Color(120, 226, 120));
+            if (d < 130) r.ui.text(x + R + 4 * S, y + 4 * S, 12 * S, fmt("%.2f m", q->h), Color(214, 250, 206), .3f, 1);
+            if (++shown > 160) break;
+        }
+    }
     void labels() {
+        if (env.source) heights();
         if (labelMode == 2) return;
         struct B {
             float x0, y0, x1, y1;
@@ -526,7 +570,7 @@ struct App {
         Ui& u = r.ui;
         const float S = ui;
         vec2 m = toMap(cam.eye);
-        float g = length(m) < 2000 ? world.ter.at(m) : 80, h = std::max(2.f, cam.eye.y - g);
+        float g = world.land(m), h = std::max(2.f, cam.eye.y - g);
         used.push_back({0, 0, 330 * S, 100 * S});
         if (mini && !touch) used.push_back({fbW - 210 * S, fbH - 282 * S, float(fbW), float(fbH)});
         used.push_back({fbW - 220 * S, 0, float(fbW), 80 * S});
@@ -675,9 +719,9 @@ struct App {
         readyAt = glfwGetTime();
         cam = placeCam(1);
         logf(
-            "%d buildings with a mapped outline, %d placed by eye or estimated, %.0f km of streets, %d trees, %zu triangles before close-up detail\n",
-            world.stats.realBuildings, world.stats.estBuildings, world.stats.roadKm, world.stats.trees,
-            world.stats.tris);
+            "%d buildings, %d with the front as seen from the street, %d seen only from the air, %.1f km of streets, %d trees, %zu triangles before close-up detail\n",
+            world.stats.seen + world.stats.aerial, world.stats.seen, world.stats.aerial, world.stats.roadKm,
+            world.stats.trees, world.stats.tris);
     }
 #ifdef __EMSCRIPTEN__
     // The page draws the start screen (web/index.html). While a step runs, the page cannot do anything else, so it
@@ -937,8 +981,8 @@ static int check() {
         n++;
     }
     logf(
-        "Scale check over %d map points inside the 2 km circle\n  largest error against the WGS84 geodesic: %.1f cm (%.4f %%)\n",
-        n, worst * 100, worstPct);
+        "Scale check over %d map points up to %.0f m from the library\n  largest error against the WGS84 geodesic: %.1f cm (%.4f %%)\n",
+        n, MODEL_RADIUS, worst * 100, worstPct);
     struct P {
         const char* n;
         double la, lo;
@@ -946,14 +990,32 @@ static int check() {
     P p[] = {{"Library", 41.64925280, -8.43605065},
              {"Town hall", 41.6485621, -8.4363736},
              {"New church", 41.6478752, -8.4360151},
-             {"Old church of Sao Paio", 41.6431236, -8.431218},
-             {"Quinta da Praia Verde", 41.6470942, -8.4163365}};
+             {"Fire station", 41.6517650, -8.4385957},
+             {"Secondary school", 41.6462367, -8.4340699}};
     for (int i = 1; i < 5; i++) {
         vec2 a = w.proj.toMap(p[0].la, p[0].lo), b = w.proj.toMap(p[i].la, p[i].lo);
         logf("  Library to %-24s model %8.2f m   geodesic %8.2f m\n", p[i].n, double(length(b - a)),
              geodesicMetres(p[0].la, p[0].lo, p[i].la, p[i].lo));
     }
-    return worst < .25 ? 0 : 2;
+    // the finished ground against the heights that surveyors measured
+    const auto steps = w.steps();
+    steps[0].run();
+    steps[1].run();
+    std::vector<double> off;
+    double sum = 0, squares = 0;
+    for (auto& q : w.measured)
+        if (q.fine && w.in(q.p)) {
+            const double d = double(w.ter.at(q.p) - q.h);
+            sum += d, squares += d * d;
+            off.push_back(std::fabs(d));
+        }
+    if (off.empty()) return worst < .25 ? 0 : 2;
+    std::sort(off.begin(), off.end());
+    const double rms = std::sqrt(squares / double(off.size()));
+    logf(
+        "Height check over %zu points of the 1:1000 survey\n  mean difference %+.2f m, root mean square %.2f m, half within %.2f m, nine in ten within %.2f m, largest %.2f m\n",
+        off.size(), sum / double(off.size()), rms, off[off.size() / 2], off[off.size() * 9 / 10], off.back());
+    return worst < .25 && rms < .75 ? 0 : 2;
 }
 
 static void onKey(GLFWwindow*, int k, int, int a, int m) {
@@ -1008,11 +1070,11 @@ static void onWheel(GLFWwindow*, double, double y) {
     }
     app.fly = false;
     vec2 m = toMap(app.cam.eye);
-    float g = length(m) < 2000 ? app.world.ter.at(m) : 60;
+    float g = app.world.land(m);
     float s = clampv((app.cam.eye.y - g) * .14f, 1.5f, 160.f) * float(clampv(y, -3., 3.));
     vec3 e = app.cam.eye + app.cam.dir() * s;
     vec2 q = toMap(e);
-    if (length(q) < 5000 && e.y > (length(q) < 2000 ? app.world.ter.at(q) + 1.5f : 20) && e.y < 5000) app.cam.eye = e;
+    if (length(q) < FAR_OUT && e.y > app.world.land(q) + 1.5f && e.y < FAR_OUT) app.cam.eye = e;
 }
 
 #ifdef __EMSCRIPTEN__
@@ -1095,7 +1157,7 @@ int main(int argc, char** argv) {
             return 0;
         } else {
             logf(
-                "Vila Verde at 1:1\n  (no arguments)        open the model\n  --check               verify the scale against geodesic distances\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
+                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
@@ -1137,7 +1199,7 @@ int main(int argc, char** argv) {
         H = std::max(400, deskH * 84 / 100);
     }
 #endif
-    app.win = glfwCreateWindow(offscreen ? 64 : W, offscreen ? 64 : H, "Vila Verde 1:1", mon, nullptr);
+    app.win = glfwCreateWindow(offscreen ? 64 : W, offscreen ? 64 : H, "Vila Verde Centro", mon, nullptr);
     if (!app.win) {
         complain(tr(
             "This program needs a graphics card with OpenGL 3.3 or newer. Updating its driver may help.",
@@ -1182,7 +1244,7 @@ int main(int argc, char** argv) {
                 float q[6] = {0, 0, 50, 0, 0, 62};
                 std::sscanf(c.c_str(), "%f,%f,%f,%f,%f,%f", q, q + 1, q + 2, q + 3, q + 4, q + 5);
                 app.cam.eye = toWorld({q[0], q[1]},
-                                      (length(vec2(q[0], q[1])) < 2000 ? app.world.groundAt({q[0], q[1]}) : 80) + q[2]);
+                                      (length(vec2(q[0], q[1])) < EDGE ? app.world.groundAt({q[0], q[1]}) : 80) + q[2]);
                 app.cam.yaw = q[3] * PI / 180;
                 app.cam.pitch = q[4] * PI / 180;
                 app.cam.fov = q[5];

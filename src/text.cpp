@@ -103,7 +103,7 @@ void Ui::minimap(float cx, float cy, float r, vec2 c, float m, float head, float
     for (int i = 0; i < 4; i++) {
         float x = (p[i].x - cx) / r * m, y = -(p[i].y - cy) / r * m;
         vec2 q = c + vec2(x * k + y * s, -x * s + y * k);
-        t[i] = {(q.x + 2048) / 4096, (q.y + 2048) / 4096};
+        t[i] = {(q.x / MAP_HALF + 1) / 2, (q.y / MAP_HALF + 1) / 2};
     }
     quad(p, t, Color(255, 255, 255), 2, cx, H - cy, r);
 }

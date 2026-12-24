@@ -177,6 +177,7 @@ inline const char* const AIR_FS = R"GLSL(
             vec3 sky = textureLod(uEnv, v, 3.).rgb;
             float p = min((1. - .5776) / (4. * PI * pow(1.5776 - 1.52 * m, 1.5)), .5);
             vec3 glow = uSunCol * PI * p * uHaze.w * soft.g;
+            a = max(a, smoothstep(1.3, 2.4, length((uEye + W).xz) / REACH_END));  // where the land ends
             c.rgb = mix(c.rgb, sky * (.72 + .28 * soft.g) + glow, a);
             // beams are seen even where the haze is thin
             c.rgb += uSunCol * p * soft.g * (1. - exp(-min(far, 700.) * .00016)) * uHaze.w;

@@ -4,6 +4,8 @@
 
 namespace vv {
 
+static const Color OUTSIDE(138, 140, 126);  // of the relief round the model
+
 static vec2 rot(vec2 p, float a) {
     float c = std::cos(a), s = std::sin(a);
     return {p.x * c - p.y * s, p.x * s + p.y * c};
@@ -16,22 +18,22 @@ static float apron(const Building& b) {
 
 void World::landCover() {
     const int N = GROUND_N;
-    Raster<uint8_t> cls(N, 2.f, uint8_t(G_MEADOW));
+    Raster<uint8_t> cls(N, MAP_CELL, uint8_t(G_MEADOW));
     std::vector<uint16_t> pid(size_t(N) * N, 0);  // tells neighbouring fields apart
     std::vector<float> built(size_t(N) * N, 0), ang(size_t(N) * N, 0);
     groundRGBA.assign(size_t(N) * N * 4, 128);
     groundClass.assign(size_t(N) * N * 2, 0);
     divideLand();
     // crops keep a few metres from the houses, woods a little more
-    Raster<uint8_t> nearHouse(N, 2.f, 0);
+    Raster<uint8_t> nearHouse(N, MAP_CELL, 0);
     for (auto& b : buildings) {
         nearHouse.stroke(b.c, b.c + vec2(.1f, 0), b.rad + 13, [](uint8_t& c, float, float, int, int) { c |= 1; });
         nearHouse.stroke(b.c, b.c + vec2(.1f, 0), b.rad + 5, [](uint8_t& c, float, float, int, int) { c |= 2; });
     }
-    Raster<uint8_t> zone(N, 2.f, 0);
+    Raster<uint8_t> zone(N, MAP_CELL, 0);
     for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
     // Which kind of building stands nearest: round houses lie gardens, round shops, flats and halls paved yards.
-    Raster<uint8_t> hard(N, 2.f, 0);
+    Raster<uint8_t> hard(N, MAP_CELL, 0);
     for (auto& b : buildings) {
         const bool home = b.kind == BK::House || (b.kind == BK::Shed && areaOf(b.fp) < 90) || b.kind == BK::Greenhouse;
         for (size_t i = 0; i < b.fp.size(); i++)
@@ -52,7 +54,7 @@ void World::landCover() {
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             const vec2 p = cls.centre(i, j);
-            if (length(p) > 2012) continue;
+            if (!in(p, -6)) continue;
             const size_t q = size_t(j) * N + size_t(i);
             const uint8_t near = nearHouse.d[q];
             const LandUse u = LandUse(use.d[q]);
@@ -175,6 +177,8 @@ void World::landCover() {
             built.swap(t);
         }
     }
+    for (size_t q = 0; q < cls.d.size(); q++)
+        if (depth.d[q] < 0) cls.d[q] = G_DRY, pid[q] = 0;
     static const Color base[G_CLASSES] = {
         Color(101, 109, 66), Color(88, 105, 58),   Color(134, 126, 86),  Color(74, 76, 48),   Color(122, 98, 74),
         Color(98, 112, 56),  Color(164, 152, 130), Color(166, 162, 152), Color(120, 118, 76), Color(76, 95, 50),
@@ -184,7 +188,12 @@ void World::landCover() {
             size_t q = size_t(j) * N + size_t(i);
             vec2 p = cls.centre(i, j);
             uint8_t c = cls.d[q];
-            if (length(p) > 2012) continue;
+            if (!in(p)) {  // outside the line: bare relief in one quiet colour, nothing invented
+                uint8_t* o = &groundRGBA[q * 4];
+                o[0] = OUTSIDE.r, o[1] = OUTSIDE.g, o[2] = OUTSIDE.b, o[3] = 0;  // no shade: the sign for the shader
+                groundClass[q * 2] = G_DRY;
+                continue;
+            }
             float big = fbm(p.x / 60, p.y / 60, 3, 41), fine = hash2(i, j, 42), id = pid[q] ? hash2(pid[q], 7) : .5f;
             Color k = base[c];
             float s = .86f + .28f * big + .05f * (fine - .5f) + (pid[q] ? .16f * (id - .5f) : 0);
@@ -238,7 +247,7 @@ void World::landCover() {
                 vec2 p = c + u * a + v * b, e0 = p - u * 2.3f, e1 = p + u * 2.3f;
                 auto ok = [&](vec2 z) {
                     int i = cls.ix(z.x), j = cls.ix(z.y);
-                    return length(z) < 1994 && cls.in(i, j) && cls.at(i, j) == G_VINE && in(z) &&
+                    return this->in(z, 2) && cls.in(i, j) && cls.at(i, j) == G_VINE && in(z) &&
                            !(occ.get(z) & ~OC_TREE);
                 };
                 if (ok(e0) && ok(e1) && ok(p)) add(I_VINE, p, hgt, yaw, tint, ter.at(e1) - ter.at(e0));
@@ -268,8 +277,10 @@ void World::addAt(IT t, vec3 p, float s, float yaw, float tint, float a, float b
 
 void World::vegetation() {
     Rng g(4711);
+    vec2 from, to;
+    bounds(edge, from, to);
     auto plant = [&](IT t, vec2 p, float s) {
-        if (length(p) > 1993) return;
+        if (!in(p, 1)) return;
         add(t, p, s, g.f() * 2 * PI, g.f(), g.f());
         int i = occ.ix(p.x), j = occ.ix(p.y);
         if (occ.in(i, j)) occ.at(i, j) |= OC_TREE;
@@ -278,11 +289,12 @@ void World::vegetation() {
     const uint8_t HARD = OC_ROAD | OC_WALK | OC_BUILD | OC_WATER | OC_PATH;
     const int N = GROUND_N;
     auto at = [&](vec2 p) {
-        int i = clampv(int((p.x + 2048) / 2), 0, N - 1), j = clampv(int((p.y + 2048) / 2), 0, N - 1);
+        int i = clampv(int((p.x + MAP_HALF) / MAP_CELL), 0, N - 1),
+            j = clampv(int((p.y + MAP_HALF) / MAP_CELL), 0, N - 1);
         return size_t(j) * N + size_t(i);
     };
     auto cls = [&](vec2 p) { return groundClass[at(p) * 2] & 127; };
-    Raster<uint8_t> zone(N, 2.f, 0);
+    Raster<uint8_t> zone(N, MAP_CELL, 0);
     for (auto& q : toPolys(tracedZone)) zone.fill(q, [](uint8_t& c, int, int) { c = 1; });
     // not in the part whose trees are drawn one by one, nor on ground that the photo shows bare
     auto free = [&](vec2 p) { return !zone.get(p) && !ownGround[at(p)]; };
@@ -293,8 +305,8 @@ void World::vegetation() {
     };
     // woods, by the species that the land-use map gives
     const float S = 6.1f;
-    for (float y = -2000; y < 2000; y += S)
-        for (float x = -2000; x < 2000; x += S) {
+    for (float y = from.y; y < to.y; y += S)
+        for (float x = from.x; x < to.x; x += S) {
             vec2 p(x + g.f() * S * .9f, y + g.f() * S * .9f);
             const int c = cls(p);
             if (c != G_FOREST || !clear(p, 3, HARD | OC_LOT | OC_AREA) || g.chance(.07f)) continue;
@@ -313,16 +325,16 @@ void World::vegetation() {
             else plant(r < .55f ? I_OAK : r < .93f ? I_PLANE : I_PINE, p, patchy * g.range(.72f, 1.18f));
         }
     // under the trees: ferns, brambles and gorse in patches
-    for (float y = -2000; y < 2000; y += 4.4f)
-        for (float x = -2000; x < 2000; x += 4.4f) {
+    for (float y = from.y; y < to.y; y += 4.4f)
+        for (float x = from.x; x < to.x; x += 4.4f) {
             vec2 p(x + g.f() * 4.2f, y + g.f() * 4.2f);
             if (cls(p) != G_FOREST || !clear(p, 1.2f, HARD | OC_LOT | OC_AREA | OC_TREE)) continue;
             if (g.f() < .75f * smoothst(.42f, .7f, vnoise(p.x / 13, p.y / 13, 57)))
                 add(I_SHRUB, p, g.range(.55f, 1.25f), g.f() * 2 * PI, g.f(), g.f());
         }
     // scrub: gorse and broom, a few young pines
-    for (float y = -2000; y < 2000; y += 3.6f)
-        for (float x = -2000; x < 2000; x += 3.6f) {
+    for (float y = from.y; y < to.y; y += 3.6f)
+        for (float x = from.x; x < to.x; x += 3.6f) {
             vec2 p(x + g.f() * 3.4f, y + g.f() * 3.4f);
             if (cls(p) != G_SCRUB || !clear(p, 1.5f, HARD | OC_LOT | OC_AREA)) continue;
             float k = vnoise(p.x / 17, p.y / 17, 53), r = g.f();
@@ -332,8 +344,8 @@ void World::vegetation() {
             else plant(I_SHRUB, p, g.range(.8f, 2.f));
         }
     // pasture and crops under trees
-    for (float y = -2000; y < 2000; y += 13)
-        for (float x = -2000; x < 2000; x += 13) {
+    for (float y = from.y; y < to.y; y += 13)
+        for (float x = from.x; x < to.x; x += 13) {
             vec2 p(x + g.f() * 12, y + g.f() * 12);
             if (use.d[at(p)] == U_FARMED_TREES && clear(p, 3, HARD | OC_LOT | OC_AREA) && g.chance(.75f))
                 plant(I_OAK, p, g.range(.6f, 1.05f));
@@ -353,8 +365,8 @@ void World::vegetation() {
         for (float b = -f.hv - 5; b < f.hv + 5; b += across)
             for (float a = -f.hu - 5; a < f.hu + 5; a += along) {
                 vec2 p = f.c + f.u * (a + q.range(-.3f, .3f)) + v * (b + q.range(-.3f, .3f));
-                if (length(p) > 1990 || field.d[at(p)] != k + 1 || cls(p) != G_ORCHARD ||
-                    !clear(p, 2, HARD | OC_LOT | OC_AREA) || q.chance(.05f))
+                if (field.d[at(p)] != k + 1 || cls(p) != G_ORCHARD || !clear(p, 2, HARD | OC_LOT | OC_AREA) ||
+                    q.chance(.05f))
                     continue;
                 plant(olives ? I_OLIVE : I_OAK, p, size * q.range(.85f, 1.15f));
             }
@@ -374,8 +386,8 @@ void World::vegetation() {
                 }
     // back gardens: fruit trees and bushes
     const float T = 7.5f;
-    for (float y = -2000; y < 2000; y += T)
-        for (float x = -2000; x < 2000; x += T) {
+    for (float y = from.y; y < to.y; y += T)
+        for (float x = from.x; x < to.x; x += T) {
             vec2 p(x + g.f() * T * .9f, y + g.f() * T * .9f);
             const LandUse u = LandUse(use.d[at(p)]);
             if (u < U_TOWN || u > U_PUBLIC || !free(p) || !clear(p, 2.4f, HARD | OC_LOT | OC_AREA)) continue;
@@ -391,8 +403,8 @@ void World::vegetation() {
             else plant(I_CYPRESS, p, g.range(.5f, .7f));
         }
     // trees on the banks between the fields
-    for (float y = -2000; y < 2000; y += 6.5f)
-        for (float x = -2000; x < 2000; x += 6.5f) {
+    for (float y = from.y; y < to.y; y += 6.5f)
+        for (float x = from.x; x < to.x; x += 6.5f) {
             vec2 p(x + g.f() * 6, y + g.f() * 6);
             const LandUse u = LandUse(use.d[at(p)]);
             if ((u != U_CROPS && u != U_PASTURE) || !free(p) || !clear(p, 2.5f, HARD | OC_LOT | OC_AREA)) continue;
@@ -532,7 +544,7 @@ void World::vegetation() {
         }
     }
     for (auto& [id, n] : osm.nodes)
-        if (n.tags.is("natural", "tree") && length(n.p) < 1990 && free(n.p)) plant(I_PLANE, n.p, .7f);
+        if (n.tags.is("natural", "tree") && free(n.p)) plant(I_PLANE, n.p, .7f);
     // street trees on the wider pavements
     for (auto& r : roads) {
         if (!r.urban || r.walk < 1.9f || r.bridge || r.roundabout || r.surf != Surf::Asphalt) continue;
@@ -564,16 +576,18 @@ void World::props() {
     lampMap.assign(size_t(N) * N, 0);
     std::vector<float> lit(size_t(N) * N, 0);
     auto lamp = [&](vec2 p, vec2 d, IT t) {
-        if (length(p) > 1990) return;
+        if (!in(p, 1)) return;
         add(t, p, 1, std::atan2(d.y, d.x));
         vec2 c = p + d * (t == I_LAMP ? 1.8f : 0.f);
         float R = t == I_LAMP ? 17.f : 14.f;
         Raster<uint8_t> k(1, 1);
-        int i0 = int((c.x - R + 2048) / 2), i1 = int((c.x + R + 2048) / 2), j0 = int((c.y - R + 2048) / 2),
-            j1 = int((c.y + R + 2048) / 2);
+        const auto cell = [](float v) { return int((v + MAP_HALF) / MAP_CELL); };
+        const int i0 = cell(c.x - R), i1 = cell(c.x + R), j0 = cell(c.y - R), j1 = cell(c.y + R);
         for (int j = std::max(0, j0); j <= std::min(N - 1, j1); j++)
             for (int i = std::max(0, i0); i <= std::min(N - 1, i1); i++) {
-                float q = length(vec2((i + .5f) * 2 - 2048, (j + .5f) * 2 - 2048) - c) / R;
+                float q =
+                    length(vec2((float(i) + .5f) * MAP_CELL - MAP_HALF, (float(j) + .5f) * MAP_CELL - MAP_HALF) - c) /
+                    R;
                 if (q < 1) lit[size_t(j) * N + size_t(i)] += (1 - q) * (1 - q) * .95f;
             }
     };
@@ -619,7 +633,7 @@ void World::props() {
     // cars: mapped car parks half full, some along residential kerbs
     static const float tone[] = {.02f, .02f, .12f, .12f, .22f, .32f, .32f, .42f, .52f, .62f, .72f, .82f, .92f};
     auto car = [&](vec2 p, float yaw) {
-        if (length(p) > 1988) return;
+        if (!in(p, 2)) return;
         vec3 n = ter.normal(p);
         const float kind = g.f();
         add(kind < .13f   ? I_VAN
@@ -714,7 +728,7 @@ void World::props() {
         }
     // mapped street furniture
     for (auto& [id, n] : osm.nodes) {
-        if (length(n.p) > 1985) continue;
+        if (!in(n.p, 3)) continue;
         if (n.tags.is("amenity", "recycling")) {
             int k = nearestRoad(n.p, 40);
             vec2 d(1, 0);
@@ -795,7 +809,7 @@ void World::props() {
         Ring r = wayRing(w);
         if (w.closed()) r.push_back(r[0]);
         for (size_t i = 0; i + 1 < r.size(); i++) {
-            if (length(r[i]) > 1990 || length(r[i + 1]) > 1990) continue;
+            if (!in(r[i], 1) || !in(r[i + 1], 1)) continue;
             Mesh& m = cAlways[size_t(chunkOf(r[i]))];
             if (b == "wall" || b == "retaining_wall")
                 stripWall(*this, m, r[i], r[i + 1], b == "wall" ? 1.6f : 1.1f, .3f, M_SPLIT, Color(255, 250, 238));
@@ -828,7 +842,7 @@ void World::power() {
         bool tower = k == "tower";
         if (k != "pole" && !tower) continue;
         top[id] = tower ? 17.5f : 9.6f;
-        if (length(n.p) < 1995 && !(occ.get(n.p) & OC_BUILD))
+        if (in(n.p, 1) && !(occ.get(n.p) & OC_BUILD))
             add(tower ? I_TOWER : I_POLE, n.p, 1, dir.count(id) ? dir[id] : 0);
     }
     for (auto& w : osm.ways) {
@@ -844,9 +858,9 @@ void World::power() {
                 auto t = top.find(id);
                 return ter.at(z) + (t == top.end() ? 8.5f : t->second);
             };
-            if (length(p) > 2000 && length(q) > 2000) continue;
-            float hp = length(p) < 2020 ? T(w.refs[i], p) : T(w.refs[i + 1], q),
-                  hq = length(q) < 2020 ? T(w.refs[i + 1], q) : hp, sag = L * L * .00032f;
+            if (!in(p) && !in(q)) continue;
+            float hp = in(p) ? T(w.refs[i], p) : T(w.refs[i + 1], q), hq = in(q) ? T(w.refs[i + 1], q) : hp,
+                  sag = L * L * .00032f;
             vec2 n = perpL(normalize(q - p));
             for (float o : {-1.15f, 0.f, 1.15f}) {
                 const int K = 10;
@@ -855,7 +869,7 @@ void World::power() {
                     float t = float(s) / K;
                     vec2 z = mix(p, q, t) + n * o;
                     vec3 v = toWorld(z, lerp(hp, hq, t) - 4 * sag * t * (1 - t) + (o == 0 ? .55f : 0));
-                    if (s && length(z) < 2000 && length(toMap(prev)) < 2000) {
+                    if (s && in(z) && in(toMap(prev))) {
                         wires.push_back({prev});
                         wires.push_back({v});
                     }
@@ -917,7 +931,7 @@ void World::sports() {
         Poly p;
         p.outer = rectRing(mix(a, b, .5f), d, length(b - a) / 2 + w, w);
         int c = chunkOf(mix(a, b, .5f));
-        if (length(mix(a, b, .5f)) < 1995) ter.drape(p, cOver[size_t(c)], M_PLAIN, white, .012f);
+        if (in(mix(a, b, .5f), 1)) ter.drape(p, cOver[size_t(c)], M_PLAIN, white, .012f);
     };
     const Paths solid = unite(pCarriage, pBuild);
     auto surface = [&](const Ring& r, Mat m, Color c, float lift = .01f) {
@@ -931,7 +945,7 @@ void World::sports() {
         auto P = [&](float x, float y) { return b.c + b.u * x + b.v * y; };
         Mesh& m = cAlways[size_t(chunkOf(a.c))];
         float z = ter.at(a.c);
-        if (length(a.c) > 1990) continue;
+        if (!in(a.c)) continue;
         if (a.kind == AK::Pool || a.kind == AK::Playground || a.kind == AK::Platform || a.kind == AK::Tank ||
             (a.kind == AK::Pitch && a.area < 3000))
             mark(a.p.outer, OC_PATH);  // no grass there
@@ -1099,7 +1113,7 @@ void World::sports() {
 
 void World::cemeteries() {
     for (auto& a : areas)
-        if (a.kind == AK::Cemetery && length(a.c) < 1970) {
+        if (a.kind == AK::Cemetery && in(a.c)) {
             Mesh& m = cAlways[size_t(chunkOf(a.c))];
             Ring r = a.p.outer;
             OBB b = orientedBox(r);
@@ -1145,7 +1159,7 @@ void World::cemeteries() {
 
 void World::labelsPass() {
     auto lab = [&](const std::string& t, vec2 p, float lift, int kind, float prio) {
-        if (!t.empty() && length(p) < 1980) labels.push_back({t, toWorld(p, ter.at(p) + lift), kind, prio});
+        if (!t.empty() && in(p)) labels.push_back({t, toWorld(p, ter.at(p) + lift), kind, prio});
     };
     std::map<std::string, int> seen;
     for (auto& b : buildings)
@@ -1183,7 +1197,7 @@ void World::labelsPass() {
     for (auto& s : streams)
         if (!s.name.empty() && s.p.size() > 20 && seen[s.name]++ < 3) {
             vec2 p = s.p[s.p.size() / 2];
-            if (length(p) < 1950) labels.push_back({s.name, toWorld(p, s.h[s.p.size() / 2] + 5), 3, 4});
+            if (in(p)) labels.push_back({s.name, toWorld(p, s.h[s.p.size() / 2] + 5), 3, 4});
         }
     std::map<std::string, std::vector<vec2>> placed;
     std::vector<size_t> o(roads.size());
@@ -1194,7 +1208,7 @@ void World::labelsPass() {
         if (r.name.empty() || !drivable(r.cls) || r.len < 26) continue;
         for (float s = std::min(r.len / 2, 90.f); s < r.len; s += 230) {
             vec2 d, p = roadPoint(r, s, &d);
-            if (length(p) > 1960) continue;
+            if (!in(p, 6)) continue;
             bool far = true;
             for (vec2 q : placed[r.name]) far &= length(q - p) > 170;
             if (!far) continue;
@@ -1211,8 +1225,8 @@ void World::shopSigns() {
     std::vector<vec3> taken;
     for (auto& [id, n] : osm.nodes) {
         const std::string& s = n.tags.get("name");
-        if (s.empty() || length(n.p) > 1950 || n.tags.is("amenity", "place_of_worship") ||
-            n.tags.is("amenity", "recycling") || n.tags.is("amenity", "charging_station") ||
+        if (s.empty() || !in(n.p) || n.tags.is("amenity", "place_of_worship") || n.tags.is("amenity", "recycling") ||
+            n.tags.is("amenity", "charging_station") ||
             !(n.tags.has("shop") || n.tags.has("amenity") || n.tags.has("office") || n.tags.has("craft")))
             continue;
         const Building* at = buildingAt(n.p, 9);
@@ -1285,7 +1299,7 @@ void World::finishGround() {
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             const size_t q = size_t(j) * N + size_t(i);
-            const vec2 p((float(i) + .5f) * 2 - 2048, (float(j) + .5f) * 2 - 2048);
+            const vec2 p((float(i) + .5f) * MAP_CELL - MAP_HALF, (float(j) + .5f) * MAP_CELL - MAP_HALF);
             int hard = 0;  // streets, paths and houses, so that no grass grows on them
             for (int a = 0; a < 16; a++)
                 hard += (occ.get(p + vec2(float(a & 3) * .5f - .75f, float(a >> 2) * .5f - .75f)) &
@@ -1293,19 +1307,19 @@ void World::finishGround() {
             groundKind[q * 4] = todo[q] ? uint8_t(G_DRY) : uint8_t(groundClass[q * 2] & 127);
             groundKind[q * 4 + 1] = groundClass[q * 2 + 1];
             groundKind[q * 4 + 2] = uint8_t(clampv(share[q], 0.f, 1.f) * 255);
-            groundKind[q * 4 + 3] = uint8_t(hard * 255 / 16);
+            groundKind[q * 4 + 3] = in(p) ? uint8_t(hard * 255 / 16) : uint8_t(255);  // no blades of grass outside
         }
     groundClass = {};
 }
 
 void World::minimap() {
     const int N = MINI_N;
-    Raster<Color> m(N, 4.f, Color(228, 231, 220));
+    Raster<Color> m(N, 2 * MAP_CELL, Color(228, 231, 220));
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
             vec2 p = m.centre(i, j);
-            size_t q = size_t(clampv(int((p.y + 2048) / 2), 0, GROUND_N - 1)) * GROUND_N +
-                       size_t(clampv(int((p.x + 2048) / 2), 0, GROUND_N - 1));
+            size_t q = size_t(clampv(int((p.y + MAP_HALF) / MAP_CELL), 0, GROUND_N - 1)) * GROUND_N +
+                       size_t(clampv(int((p.x + MAP_HALF) / MAP_CELL), 0, GROUND_N - 1));
             uint8_t c = groundClass[q * 2] & 127;
             vec3 n = ter.normal(p);
             float sh = clampv(.94f + .5f * (-n.x + n.z) * .7f, .7f, 1.12f);
@@ -1349,11 +1363,11 @@ void World::minimap() {
         for (int i = 0; i < N; i++) {
             size_t q = (size_t(j) * N + size_t(i)) * 4;
             Color c = m.at(i, j);
-            float d = length(m.centre(i, j));
+            const bool shown = in(m.centre(i, j));
             miniRGBA[q] = c.r;
             miniRGBA[q + 1] = c.g;
             miniRGBA[q + 2] = c.b;
-            miniRGBA[q + 3] = d < 2000 ? 255 : 0;
+            miniRGBA[q + 3] = shown ? 255 : 0;
         }
 }
 
@@ -1414,25 +1428,6 @@ void World::pack() {
                     }
                 });
         }
-    // the cut face of the model: soil and bedrock down to a flat base
-    const float base = std::floor(ter.lo / 10) * 10 - 50;
-    std::vector<float> t;
-    for (int k = 0; k < SEG; k++) {
-        vec2 a = rim(k), b = rim(k + 1);
-        ter.splitLine(a, b, t);
-        Mesh& m = cAlways[size_t(chunkOf(a))];
-        for (size_t s = 0; s + 1 < t.size(); s++) {
-            vec2 p = mix(a, b, t[s]), q = mix(a, b, t[s + 1]), n = normalize(p);
-            float u = R * 2 * PI * (k + t[s]) / SEG, v = R * 2 * PI * (k + t[s + 1]) / SEG, hp = ter.at(p),
-                  hq = ter.at(q);
-            uint32_t f = m.vert(toWorld(p, base), {n.x, 0, -n.y}, M_ROCK, u, base - hp, Color(255, 255, 255));
-            m.vert(toWorld(q, base), {n.x, 0, -n.y}, M_ROCK, v, base - hq, Color(255, 255, 255));
-            m.vert(toWorld(q, hq), {n.x, 0, -n.y}, M_ROCK, v, 0, Color(255, 255, 255));
-            m.vert(toWorld(p, hp), {n.x, 0, -n.y}, M_ROCK, u, 0, Color(255, 255, 255));
-            m.tri(f, f + 1, f + 2);
-            m.tri(f, f + 2, f + 3);
-        }
-    }
     auto put = [](Mesh& dst, Mesh& src, Range& r) {
         r.first = uint32_t(dst.i.size());
         r.count = uint32_t(src.i.size());
@@ -1482,6 +1477,25 @@ void World::pack() {
         inst.insert(inst.end(), v.begin(), v.end());
         v = {};
     }
+    // from the end of the grid to the end of the satellite heights: the same bare relief, in a coarser mesh
+    horizon.first = uint32_t(ti.size());
+    const int RAYS = 360, RINGS = 16;
+    const uint32_t first = uint32_t(tv.size());
+    for (int j = 0; j <= RINGS; j++)
+        for (int k = 0; k < RAYS; k++) {
+            const float a = 2 * PI * float(k) / RAYS, r = (R - 8) * std::pow(2.52f, float(j) / RINGS), e = 12;
+            const vec2 p = vec2(std::cos(a), std::sin(a)) * r;
+            const float h = land(p) - (j ? 0.f : 1.5f);
+            const vec3 n = normalize(
+                vec3(land(p - vec2(e, 0)) - land(p + vec2(e, 0)), 2 * e, land(p + vec2(0, e)) - land(p - vec2(0, e))));
+            tv.push_back({toWorld(p, h), snorm(n.x), snorm(n.y), snorm(n.z), 0});
+            if (!j) continue;
+            const uint32_t A = first + uint32_t((j - 1) * RAYS + k),
+                           B = first + uint32_t((j - 1) * RAYS + (k + 1) % RAYS),
+                           C = first + uint32_t(j * RAYS + (k + 1) % RAYS), D = first + uint32_t(j * RAYS + k);
+            ti.insert(ti.end(), {A, D, C, A, C, B});
+        }
+    horizon.count = uint32_t(ti.size()) - horizon.first;
     heights.resize(size_t(N) * N * 2);
     for (size_t k = 0; k < ter.h.size(); k++) {
         int v = clampv(int(ter.h[k] * 200), 0, 65535);

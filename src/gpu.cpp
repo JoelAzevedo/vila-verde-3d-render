@@ -1,5 +1,6 @@
 #include "gpu.h"
 
+#include "terrain.h"
 #include "textures.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/html5.h>
@@ -24,7 +25,12 @@ static GLuint compile(GLenum t, const std::string& s) {
     return k;
 }
 void Program::start(const std::string& vs, const std::string& fs, const std::string& defs) {
-    const std::string head = HEAD + ("#define TEXN " + std::to_string(TEX_LAYERS)) + "\n" + defs;
+    const auto size = [](const char* name, double v) {
+        return "#define " + std::string(name) + " " + std::to_string(v) + "\n";
+    };
+    const std::string head = HEAD + ("#define TEXN " + std::to_string(TEX_LAYERS)) + "\n" + size("MAP_HALF", MAP_HALF) +
+                             size("MAP_CELL", MAP_CELL) + size("TER_HALF", Terrain::HALF) +
+                             size("TER_CELL", Terrain::CELL) + size("REACH_END", MODEL_RADIUS) + defs;
     part[0] = compile(GL_VERTEX_SHADER, head + vs);
     part[1] = compile(GL_FRAGMENT_SHADER, head + fs);
     id = glCreateProgram();

@@ -9,6 +9,7 @@
 //   t  tall old window    D  door                             G  garage                     M  balcony behind glass
 //   n  narrow window      E  glazed entrance                  J  metal louvres              V  bay window
 //   s  small window       K  patch of another colour          O  round tower of glass       ,  stone pilaster
+//   o  round window       C  glass behind level slats         I  glass behind upright slats  A  arched hood of concrete
 //   .  some more wall     _2 as much wall as two dots         |  next storey; the last one given repeats
 //   ( ) one balcony for all inside
 // clang-format on
@@ -30,13 +31,16 @@ struct Look {  // what all the fronts of a house share
     std::vector<Face> walls;  // from the ground up; the last goes on
     Face stone{M_GRANITE, {204, 197, 186}, 1, 1}, base{M_GRANITE, {196, 190, 180}, 1, 1}, para, patch, panel, column,
         inside;
+    Face band;                                   // the lowest and the highest strip of the upper storeys
+    float bandLow = 0, bandTop = 0, louvre = 0;  // ... and how far flat sunshades stand out over the windows
     float trim = 0, baseH = .4f, paraH = 0, depth = 1.2f, over = .35f, wear = .25f, down = .4f, awn = 0, awnD = 1.15f,
           arcade = 0;
     int trimTo = 99, courseTo = 99, frame = 0, pane = 0, rail = 0, eave = 0;
     bool quoins = false, course = false, leaves = false, sign = false, panels = false, old = false, raised = false,
          dim = false;
     Color blind{236, 235, 230}, leaf{47, 81, 64}, door{96, 62, 40}, railC{52, 55, 57}, slab{234, 232, 226},
-        signC{62, 64, 68}, awnC{230, 224, 208}, pipe{160, 164, 166}, eaveC{232, 230, 224}, attic{232, 230, 224};
+        signC{62, 64, 68}, awnC{230, 224, 208}, louvreC{74, 77, 80}, pipe{160, 164, 166}, eaveC{232, 230, 224},
+        attic{232, 230, 224};
     std::vector<Color> tints;  // colours of the balcony fronts, floor by floor
     float atticIn = 0, atticH = 0;
     const Face& wall(int lv) const { return walls[size_t(std::min(lv, int(walls.size()) - 1))]; }

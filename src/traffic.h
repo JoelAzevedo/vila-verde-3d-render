@@ -27,6 +27,7 @@ private:
     };
     std::vector<std::vector<Link>> out;
     std::vector<int> starts;
+    int pieces = 0;  // stretches of street of about 8 m
     std::vector<Car> all;
     Rng g{2025};
     vec2 corner(const World& w, const Car& c, size_t k) const;

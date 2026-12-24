@@ -16,7 +16,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 V=$(<VERSION)
-LINKS=https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads
+LINKS=https://github.com/JoelAzevedo/Vila-Verde-Centro/raw/downloads
 BROWSER=vila-verde-$V-browser.zip
 WINDOWS=vila-verde-$V-windows.exe
 TMP=$(mktemp -d)
@@ -39,7 +39,7 @@ if [[ ${1:-} != --build ]]; then
   fi
 fi
 
-echo "== Vila Verde 3D $V: scale check"
+echo "== Vila Verde Centro $V: scale check"
 cmake -S . -B build-check -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build-check
 ctest --test-dir build-check --output-on-failure
@@ -82,12 +82,12 @@ put "$W" latest/vila-verde-windows.exe
 put "$(git hash-object -w --stdin <<END
 # Descarregar / Download
 
-Versões prontas a usar do [Vila Verde 3D render](https://github.com/JoelAzevedo/vila-verde-3d-render), uma pasta por versão.
+Versões prontas a usar do [Vila Verde Centro](https://github.com/JoelAzevedo/Vila-Verde-Centro), uma pasta por versão.
 A pasta \`latest\` tem a mais recente, que é a $V.<br>
-Ready-to-use versions of [Vila Verde 3D render](https://github.com/JoelAzevedo/vila-verde-3d-render), one folder each.
+Ready-to-use versions of [Vila Verde Centro](https://github.com/JoelAzevedo/Vila-Verde-Centro), one folder each.
 The folder \`latest\` holds the newest, which is $V.
 
-[O que mudou em cada versão / What changed in each version](https://github.com/JoelAzevedo/vila-verde-3d-render/blob/main/CHANGELOG.md)
+[O que mudou em cada versão / What changed in each version](https://github.com/JoelAzevedo/Vila-Verde-Centro/blob/main/CHANGELOG.md)
 END
 )" README.md
 COMMIT=$(git commit-tree "$(git write-tree)" ${EARLIER:+-p "$EARLIER"} -m "Version $V, built from $(git rev-parse --short HEAD)")

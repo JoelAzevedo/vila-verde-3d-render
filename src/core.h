@@ -19,7 +19,13 @@
 namespace vv {
 
 constexpr float PI = 3.14159265358979f;
-constexpr double MODEL_RADIUS = 2000.0;  // metres, hard edge of the model
+
+// How much is built. 1: the centre of the town, inside the line of data/centre.geojson. 2: the whole circle of 2 km
+// round the library that the files in data/ describe; take data/centre.geojson away as well, or draw a wider line.
+constexpr int REACH = 1;
+constexpr double MODEL_RADIUS = 1000. * REACH;  // metres; from the line out to here there is only bare relief
+constexpr float MAP_HALF = 1024.f * REACH;      // the maps of the ground go this far from the library, in cells of
+constexpr float MAP_CELL = 1.f * REACH;         // this size: 2048 x 2048 of them
 
 template <class T>
 inline T clampv(T v, T a, T b) {

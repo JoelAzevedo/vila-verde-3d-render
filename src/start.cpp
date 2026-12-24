@@ -71,7 +71,7 @@ int StartScreen::under(vec2 m) const {
 }
 void StartScreen::choice(Ui& u, float w, float h, float scale) {
     place(w, h, scale);
-    u.text(x, top + 31 * S, 40 * S, "Vila Verde", INK);
+    u.text(x, top + 31 * S, 40 * S, "Vila Verde Centro", INK);
     u.text(x, top + 62 * S, 17 * S, "Choose a language  ·  Escolha o idioma", DIM, 0, 1);
     const char* name[] = {"English", "Português"};
     const float one = (width - GAP * S) / 2, size = 20 * S;
@@ -85,7 +85,7 @@ void StartScreen::choice(Ui& u, float w, float h, float scale) {
 void StartScreen::loading(Ui& u, float w, float h, float scale, const char* stage, float done, float left, double now) {
     place(w, h, scale);
     if (since < 0) since = before = now;
-    u.text(x, top + 31 * S, 40 * S, "Vila Verde", INK);
+    u.text(x, top + 31 * S, 40 * S, "Vila Verde Centro", INK);
     u.text(x, top + 62 * S, 17 * S, stage, DIM, 0, 1);
     bar = std::max(bar, lerp(bar, done, 1 - std::exp(-3.5f * float(now - before))));  // follows gently
     before = now;

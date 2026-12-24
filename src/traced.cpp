@@ -26,6 +26,7 @@ void World::drawnAreas() {
             makeCCW(d.r);
             d.c = centroid(d.r);
         } else d.c = d.r[d.r.size() / 2];
+        if (d.kind != "traced" && d.kind != "node" && d.kind != "street" && !meets(d.r)) continue;
         if (d.kind == "traced") tracedZone.push_back(toPath(d.r));
         if (d.kind == "node") {  // a map point hidden under trees, put where street pictures show it
             auto n = osm.nodes.find(std::atoll(f.get("id").c_str()));
@@ -186,7 +187,10 @@ void World::drawnBuildings() {
             b.trim = Color(198, 191, 180);
             b.accent = b.ground = b.wall;
             if (use != "house" && use != "row") b.flags |= BF_MODERN;
+            b.levels = std::max(1, int(f.num("floors", 2)));
         }
+        b.seen = b.frontSet ? !f.is("unseen", "1") : b.kind == BK::Canopy || b.kind == BK::Ruin || b.kind == BK::Frame;
+        if (b.kind == BK::Canopy && !f.get("posts").empty()) b.notes["posts"] = f.get("posts");
         const int units = use == "terrace" ? std::max(1, int(f.num("units", 1))) : 1;
         if (units > 1 && d.r.size() == 4) {  // a row of equal houses, each with a roof of its own shade
             Ring q = d.r;
@@ -241,7 +245,7 @@ void World::drawnBuildings() {
         b.c = centroid(b.fp);
         b.rad = 0;
         for (vec2 p : b.fp) b.rad = std::max(b.rad, length(p - b.c));
-        if (length(b.c) < 1990) buildings.push_back(b);
+        if (in(b.c)) buildings.push_back(b);
     }
 }
 

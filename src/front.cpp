@@ -148,6 +148,16 @@ static Look noted(const Building& b) {  // from the survey
         else if (isNumber(w, v)) k.over = v;
         else isColour(w, k.eaveC);
     }
+    {
+        int i = 0;
+        for (auto& w : words(get("bands"), ' ')) {
+            if (isNumber(w, v)) (i++ ? k.bandTop : k.bandLow) = v;
+            else if (isColour(w, c)) tint(k.band, c);
+            else faceNamed(w, k.band);
+        }
+        for (auto& w : words(get("louvres"), ' '))
+            if (!isColour(w, k.louvreC)) isNumber(w, k.louvre);
+    }
     isColour(get("doors"), k.door);
     isNumber(get("wear"), k.wear);
     k.sign = isColour(get("signs"), k.signC);
@@ -408,10 +418,15 @@ static void measure(Cell& c, const Look& k, float H) {
         case 'R': d = {3.4f, H, 0}; break;
         case 'O': d = {5, H, 0}; break;
         case 'B': d = {3, H, 0}; break;
+        case 'C': d = {5, H, 0}; break;
+        case 'I': d = {9, H, 0}; break;
+        case 'A': d = {4, 2.6f, H - 2.6f}; break;
+        case 'o': d = {1.2f, 0, 0}; break;
         case ',': d = {k.old ? .4f : .3f, H, 0}; break;
         default: break;
     }
     if (c.w <= 0) c.w = d.w;
+    if (c.k == 'o' && c.h <= 0) c.h = c.w, c.z = std::max(.3f, std::min(1.95f - c.w / 2, H - c.w - .4f));
     if (c.h <= 0) c.h = d.h, c.z = d.z;
     if (std::strchr("wWPtnsfFHDEGSZX", c.k)) {
         c.h = std::min(c.h, H - .28f - c.z);
@@ -520,7 +535,8 @@ struct Hole {
     bool arch = false, crown = false, apron = false;
     float shut = 0;
     uint32_t h = 0;
-    bool bare = false;  // inside a balcony: no stone round it
+    bool bare = false;   // inside a balcony: no stone round it
+    bool round = false;  // a full circle
 };
 // The wall of one storey round its openings. Under every sill the rain has left its mark.
 static void around(Mesh& m, const Wall& w, float z0, float z1, const std::vector<Hole>& o, const Face& f, float wear,
@@ -543,9 +559,20 @@ static void around(Mesh& m, const Wall& w, float z0, float z1, const std::vector
         piece(m, w, a, b, z, z1, 0, f, wear, std::min(1.f, wear * top));
     }
     for (auto& q : o)
-        if (q.arch) {
+        if ((q.arch || q.round) && q.z1 > z0 && q.z1 <= z1 + .01f) {
             const float r = (q.u1 - q.u0) / 2, uc = (q.u0 + q.u1) / 2, zs = q.z1 - r;
             const int N = 10;
+            for (int k = 0; k < N && q.round; k++) {  // below the middle of a round window
+                const float a0 = PI * float(k) / N, a1 = PI * float(k + 1) / N, x0 = uc - r * std::cos(a0),
+                            x1 = uc - r * std::cos(a1), y0 = zs - r * std::sin(a0), y1 = zs - r * std::sin(a1);
+                const Color c = f.c.withA(worn(wear));
+                const uint32_t v = m.vert(w.P(x0, q.z0), w.N(), f.mat, x0 * f.su, q.z0 * f.sv, c);
+                m.vert(w.P(x1, q.z0), w.N(), f.mat, x1 * f.su, q.z0 * f.sv, c);
+                m.vert(w.P(x1, y1), w.N(), f.mat, x1 * f.su, y1 * f.sv, c);
+                m.vert(w.P(x0, y0), w.N(), f.mat, x0 * f.su, y0 * f.sv, c);
+                m.tri(v, v + 1, v + 2);
+                m.tri(v, v + 2, v + 3);
+            }
             const Color c = f.c.withA(worn(wear));
             for (int k = 0; k < N; k++) {
                 const float a0 = PI * float(k) / N, a1 = PI * float(k + 1) / N, x0 = uc - r * std::cos(a0),
@@ -607,6 +634,27 @@ static void open(Mesh& m, const Wall& w, const Hole& o, const Look& k, const Fac
     m.quad(w.P(o.u0, o.z0, 0), w.P(o.u1, o.z0, 0), w.P(o.u1, o.z0, d), w.P(o.u0, o.z0, d), {0, 1, 0}, k.stone.mat,
            k.stone.c, {0, 0}, {W, -d});
     leafOf(m, w, o, k, d);
+    if (o.round) {  // a ring of stone and a grille
+        const float r = W / 2, uc = (o.u0 + o.u1) / 2, zc = (o.z0 + o.z1) / 2, q = std::max(k.trim * .45f, .14f),
+                    e = .05f;
+        const int K = 24;
+        auto P = [&](float an, float rr, float out) {
+            return w.P(uc - rr * std::cos(an), zc + rr * std::sin(an), out);
+        };
+        for (int i = 0; i < K; i++) {
+            const float a0 = 2 * PI * float(i) / K, a1 = 2 * PI * float(i + 1) / K;
+            m.quad(P(a0, r, e), P(a1, r, e), P(a1, r + q, e), P(a0, r + q, e), w.N(), k.stone.mat, k.stone.c, {0, 0},
+                   {r * .26f, q});
+            m.quad(P(a0, r + q, e), P(a1, r + q, e), P(a1, r + q, 0), P(a0, r + q, 0), k.stone.mat, k.stone.c);
+            m.quad(P(a0, r, d), P(a1, r, d), P(a1, r, e), P(a0, r, e), k.stone.mat, k.stone.c.scale(.9f));
+        }
+        for (int i = 1; i < 5; i++) {
+            const float x = r * (float(i) / 2.5f - 1), h = std::sqrt(std::max(0.f, r * r - x * x));
+            m.tube(w.P(uc + x, zc - h, -.03f), w.P(uc + x, zc + h, -.03f), .012f, .012f, 4, M_STEEL, k.railC);
+            m.tube(w.P(uc - h, zc + x, -.03f), w.P(uc + h, zc + x, -.03f), .012f, .012f, 4, M_STEEL, k.railC);
+        }
+        return;
+    }
     const bool window = std::strchr("wWPtns", o.k);
     if (framed) {
         const float q = k.trim, e = .035f;
@@ -809,6 +857,32 @@ static void glassBox(Mesh& m, const Wall& q, float u0, float u1, float z0, float
     }
 }
 
+// a plate of concrete before the wall, with half a circle cut out of its lower edge
+static void hood(Mesh& m, const Wall& w, float u0, float u1, float z0, float z1, float out, const Face& f, float wear,
+                 bool detail) {
+    const float r = std::min((u1 - u0) / 2 - .22f, z1 - z0 - .3f), uc = (u0 + u1) / 2;
+    const int N = detail ? 16 : 8;
+    const Scaled s(m, f, wear);
+    w.rect(m, u0, uc - r, z0, z1, out, f.mat, f.c);
+    w.rect(m, uc + r, u1, z0, z1, out, f.mat, f.c);
+    for (int k = 0; k < N; k++) {
+        const float a = PI * float(k) / float(N), b = PI * float(k + 1) / float(N), x0 = uc - r * std::cos(a),
+                    x1 = uc - r * std::cos(b), y0 = z0 + r * std::sin(a), y1 = z0 + r * std::sin(b);
+        const uint32_t v = m.vert(w.P(x0, y0, out), w.N(), f.mat, x0, y0, f.c);
+        m.vert(w.P(x1, y1, out), w.N(), f.mat, x1, y1, f.c);
+        m.vert(w.P(x1, z1, out), w.N(), f.mat, x1, z1, f.c);
+        m.vert(w.P(x0, z1, out), w.N(), f.mat, x0, z1, f.c);
+        m.tri(v, v + 1, v + 2);
+        m.tri(v, v + 2, v + 3);
+        m.quad(w.P(x0, y0, 0), w.P(x1, y1, 0), w.P(x1, y1, out), w.P(x0, y0, out), f.mat, f.c.scale(.92f));
+    }
+    const Wall l(w.at(u0), w.at(u0, out)), e(w.at(u1, out), w.at(u1));
+    l.rect(m, 0, out, z0, z1, 0, f.mat, f.c);
+    e.rect(m, 0, out, z0, z1, 0, f.mat, f.c);
+    m.quad(w.P(u0, z1, out), w.P(u1, z1, out), w.P(u1, z1, 0), w.P(u0, z1, 0), {0, 1, 0}, f.mat, f.c, {u0, 0},
+           {u1, out});
+}
+
 // ---- one storey of one wall
 struct Job {
     const World& w;
@@ -837,13 +911,37 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
                 {c.u0, c.u1, z + c.z, z + c.z + c.h, c.k, c.arch, c.crown, c.apron, shutOf(int(i)), h, false});
         else if (c.k == 'B' || c.k == 'R') behind(holes, c.u0, c.u1, z, H, h, k.down, false);
         else if (c.k == 'L') holes.push_back({c.u0, c.u1, z, z + c.h, 'L', false, false, false, 0, h, false});
+        else if (c.k == 'o')
+            holes.push_back({c.u0, c.u1, z + c.z, z + c.z + c.h, 'o', false, false, false, 0, h, true, true});
+        else if (c.k == 'C')
+            holes.push_back({c.u0 + .1f, c.u1 - .1f, z + .3f, z + H - .3f, 'C', false, false, false, 0, h, true});
+        else if (c.k == 'I') {
+            const int n = std::max(1, int((c.u1 - c.u0) / 2.6f + .4f));
+            const float one = (c.u1 - c.u0) / float(n), sill = z + c.z + (c.h > H - .1f ? .45f : .1f);
+            for (int q = 0; q < n; q++)
+                holes.push_back({c.u0 + one * (float(q) + .17f), c.u0 + one * (float(q) + .83f), sill,
+                                 z + c.z + c.h - (c.h > H - .1f ? .6f : .1f), 'C', false, false, false, 0,
+                                 h * 31 + uint32_t(q), true});
+        }
     }
+    // the wall itself; in some modern blocks the strips below and above the windows have another face
+    auto skin = [&](auto&& wall) {
+        if (!lv || k.bandLow + k.bandTop <= 0) {
+            wall(z, z + H, f);
+            return;
+        }
+        wall(z, z + k.bandLow, k.band);
+        wall(z + k.bandLow, z + H - k.bandTop, f);
+        wall(z + H - k.bandTop, z + H, k.band);
+    };
     if (j.detail) {
         if (from > 0 || to < wl.L) {  // open at an end: an arcade runs on there
             piece(m, wl, from, to, z, z + H, 0, f, k.wear, k.wear);
             return;
         }
-        around(m, wl, z, z + H, holes, f, k.wear, last ? 1.5f : 1.f);
+        skin([&](float a, float e, const Face& face) {
+            around(m, wl, a, e, holes, face, k.wear, last && e > z + H - .01f ? 1.5f : 1.f);
+        });
         for (auto& o : holes) {
             if (o.k != 'L') {
                 open(m, wl, o, k, f, framed && !(o.k == 'S' && k.trim < .2f));
@@ -869,7 +967,7 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
         }
     } else {
         const float a = std::max(0.f, from), e = to;
-        piece(m, wl, a, e, z, z + H, 0, f, k.wear, k.wear);
+        skin([&](float low, float high, const Face& face) { piece(m, wl, a, e, low, high, 0, face, k.wear, k.wear); });
         if (from > 0 || to < wl.L) return;
         for (auto& o : holes) {
             const float W = o.u1 - o.u0, S = o.z1 - o.z0;
@@ -971,6 +1069,28 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
                 break;
             }
             case 'K': piece(m, wl, c.u0, c.u1, z, z + H, .014f, k.patch, k.wear, k.wear); break;
+            case 'C': {  // concrete frame, glass, and dark slats standing .4 m before it
+                const Color dark(58, 61, 65);
+                for (float u : {c.u0, c.u1}) wl.slab(m, u - .1f, u + .1f, z, z + H, 0, .55f, f.mat, f.c);
+                wl.slab(m, c.u0, c.u1, z - .16f, z + .16f, 0, .55f, f.mat, f.c);
+                if (last) wl.slab(m, c.u0, c.u1, z + H - .16f, z + H + .02f, 0, .55f, f.mat, f.c);
+                for (float y = z + .5f; y < z + H - .3f; y += j.detail ? .45f : .9f)
+                    if (j.detail) wl.slab(m, c.u0 + .1f, c.u1 - .1f, y - .03f, y + .03f, .34f, .5f, M_METAL, dark);
+                    else wl.rect(m, c.u0 + .1f, c.u1 - .1f, y - .07f, y + .07f, .42f, M_METAL, dark);
+                break;
+            }
+            case 'I': {
+                const float a = z + c.z, e = a + c.h;
+                const Color white(240, 240, 236);
+                const int n = std::max(2, int((c.u1 - c.u0) / (j.detail ? .55f : 1.1f)));
+                for (int q = 0; q <= n; q++) {
+                    const float u = lerp(c.u0 + .06f, c.u1 - .06f, float(q) / float(n));
+                    if (j.detail) wl.slab(m, u - .06f, u + .06f, a, e, .03f, .38f, M_PLASTER, white);
+                    else wl.rect(m, u - .11f, u + .11f, a, e, .2f, M_PLASTER, white);
+                }
+                break;
+            }
+            case 'A': hood(m, wl, c.u0, c.u1, z + c.z, z + c.z + c.h, .9f, k.stone, k.wear, j.detail); break;
             case ',': wl.slab(m, c.u0, c.u1, z, z + H, 0, .05f, k.stone.mat, k.stone.c); break;
             default: break;
         }
@@ -979,6 +1099,9 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
             piece(m, wl, c.u0, c.u1, z, z + c.z - .05f, .012f, p, k.wear, k.wear);
             piece(m, wl, c.u0, c.u1, z + c.z + c.h, z + H, .012f, p, k.wear, k.wear);
         }
+        if (k.louvre > 0 && lv > 0 && std::strchr("wWP", c.k))
+            wl.slab(m, c.u0 - .15f, c.u1 + .15f, z + c.z + c.h + .06f, z + c.z + c.h + .12f, 0, k.louvre, M_METAL,
+                    k.louvreC);
     }
     for (auto& g : row.together) {
         const float e = k.old ? .38f : .3f;

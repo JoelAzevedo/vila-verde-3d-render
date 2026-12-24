@@ -82,7 +82,7 @@ void World::parseRoads() {
                 ids.push_back(ref);
             }
         }
-        if (p.size() < 2 || std::none_of(p.begin(), p.end(), [](vec2 q) { return length(q) < 2060; })) continue;
+        if (p.size() < 2 || std::none_of(p.begin(), p.end(), [&](vec2 q) { return in(q, -25); })) continue;
         r.oneway = t.is("oneway", "yes") || t.is("junction", "roundabout");
         r.bridge = t.is("bridge", "yes");
         r.roundabout = t.is("junction", "roundabout");
@@ -180,8 +180,7 @@ void World::parseRoads() {
         }
         double L = 0;
         for (size_t i = 0; i + 1 < r.v.size(); i++)
-            if (length(rv[size_t(r.v[i])].p) < 2000)
-                L += length(rv[size_t(r.v[i])].p - rv[size_t(r.v[i + 1])].p) / 1000;
+            if (in(rv[size_t(r.v[i])].p)) L += length(rv[size_t(r.v[i])].p - rv[size_t(r.v[i + 1])].p) / 1000;
         (r.cls <= RC::Track ? stats.roadKm : stats.pathKm) += L;
     }
 }
@@ -206,7 +205,7 @@ void World::parseStreams() {
             if (n == osm.nodes.end()) continue;
             r.s.p.push_back(n->second.p);
             r.id.push_back(ref);
-            near |= length(n->second.p) < 2060;
+            near |= in(n->second.p, -40);
         }
         if (near && r.s.p.size() > 1) raw.push_back(std::move(r));
     }
@@ -229,7 +228,8 @@ void World::parseStreams() {
             for (size_t i = 1; i + 1 < s.h.size(); i++) s.h[i] = (s.h[i - 1] + 2 * s.h[i] + s.h[i + 1]) / 4;
         auto up = level.find(r.id.front());
         if (up != level.end()) s.h[0] = std::min(s.h[0], up->second);
-        for (size_t i = 1; i < s.h.size(); i++) s.h[i] = std::min(s.h[i], s.h[i - 1]);  // water never climbs
+        for (size_t i = 1; i < s.h.size(); i++)  // water never climbs
+            if (in(s.p[i - 1], -12)) s.h[i] = std::min(s.h[i], s.h[i - 1]);
         auto dn = level.find(r.id.back());
         if (dn == level.end()) level[r.id.back()] = s.h.back();
         else dn->second = std::min(dn->second, s.h.back());
@@ -239,25 +239,12 @@ void World::parseStreams() {
 
 void World::shapeTerrain() {
     const size_t NN = ter.h.size();
-    // 0. Radar heights fall 2 m from the avenue to the street behind the town hall; street pictures show about 1 m.
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j) - vec2(-50, -50);
-            const float q = p.x * p.x / (38 * 38) + p.y * p.y / (62 * 62);
-            if (q < 9) ter.H(i, j) += 1.15f * std::exp(-q);
-            // and the car park below the parish church lies less than a metre under the avenue
-            const vec2 c = ter.pos(i, j) - vec2(40, -122);
-            const float e = c.x * c.x / (45 * 45) + c.y * c.y / (22 * 22);
-            if (e < 9) ter.H(i, j) += .8f * std::exp(-e);
-            const vec2 s =
-                ter.pos(i, j) - vec2(-3, -181);  // the plot south of the church, level with the foot of its ramp
-            const float r = s.x * s.x / (13 * 13) + s.y * s.y / (10 * 10);
-            if (r < 9) ter.H(i, j) += .9f * std::exp(-r);
-        }
     // 1. level sports pitches, car parks and large roofs
     for (auto& a : areas)
         if (a.kind == AK::Pitch || a.kind == AK::Parking || a.kind == AK::Pool || a.kind == AK::Platform ||
             a.kind == AK::Tank) {
+            if (!meets(a.p.outer)) continue;
+            if (!measured.empty() && (a.kind == AK::Parking || a.kind == AK::Platform)) continue;  // slopes are known
             float s = 0;
             int n = 0;
             for (vec2 p : a.p.outer) {
@@ -293,7 +280,7 @@ void World::shapeTerrain() {
             if (nb[i].empty()) continue;
             float s = 0;
             for (int k : nb[i]) s += rv[size_t(k)].h;
-            rv[i].h = lerp(lerp(rv[i].h, s / float(nb[i].size()), .55f), rv[i].h0, .03f);
+            rv[i].h = lerp(lerp(rv[i].h, s / float(nb[i].size()), .55f), rv[i].h0, measured.empty() ? .03f : .12f);
         }
     for (auto& r : roads)
         if (r.bridge) {  // decks run straight and clear the water
@@ -310,9 +297,12 @@ void World::shapeTerrain() {
     for (auto& r : roads) {
         if (r.bridge) continue;
         bool minor = r.cls >= RC::Track;
-        float in = r.hw + r.walk + (minor ? 1.6f : 2.9f), out = in + (minor ? 4.f : r.cls <= RC::Tertiary ? 12.f : 9.f);
+        float half = r.hw + r.walk + (minor ? 1.6f : 2.9f), out = half + (minor                   ? 4.f
+                                                                          : r.cls <= RC::Tertiary ? 12.f
+                                                                                                  : 9.f);
         for (size_t i = 0; i + 1 < r.v.size(); i++) {
             const RoadVert &a = rv[size_t(r.v[i])], &b = rv[size_t(r.v[i + 1])];
+            if (!in(a.p, -15) && !in(b.p, -15)) continue;
             float R = out;
             int i0 = std::max(0, int((std::min(a.p.x, b.p.x) - R + Terrain::HALF) / Terrain::CELL)),
                 i1 = std::min(Terrain::N - 1, int((std::max(a.p.x, b.p.x) + R + Terrain::HALF) / Terrain::CELL) + 1);
@@ -323,11 +313,11 @@ void World::shapeTerrain() {
                     float t, d = distToSegment(ter.pos(k, j), a.p, b.p, &t);
                     if (d > R) continue;
                     size_t q = size_t(j) * Terrain::N + size_t(k);
-                    float w = 1 - smoothst(in, out, d), g = w / (1 + d * d * .35f) * (minor ? .25f : 1.f);
+                    float w = 1 - smoothst(half, out, d), g = w / (1 + d * d * .35f) * (minor ? .25f : 1.f);
                     ws[q] += g;
                     hs[q] += g * lerp(a.h, b.h, t);
                     wm[q] = std::max(wm[q], w);
-                    if (!minor && d < in + 1.5f) keep[q] = 1;
+                    if (!minor && d < half + 1.5f) keep[q] = 1;
                 }
         }
     }
@@ -341,6 +331,7 @@ void World::shapeTerrain() {
         float in = s.river ? s.width / 2 : 3.7f, out = in + (s.river ? 13.f : 6.f), depth = s.river ? 1.8f : .55f;
         for (size_t i = 0; i + 1 < s.p.size(); i++) {
             vec2 a = s.p[i], b = s.p[i + 1];
+            if (!this->in(a, -5) && !this->in(b, -5)) continue;
             int i0 = std::max(0, int((std::min(a.x, b.x) - out + Terrain::HALF) / Terrain::CELL)),
                 i1 = std::min(Terrain::N - 1, int((std::max(a.x, b.x) + out + Terrain::HALF) / Terrain::CELL) + 1);
             int j0 = std::max(0, int((std::min(a.y, b.y) - out + Terrain::HALF) / Terrain::CELL)),
@@ -571,7 +562,7 @@ void World::surfaces() {
             }
         if (g < 2)
             for (auto& [id, n] : osm.nodes)
-                if (n.tags.is("highway", "turning_circle") && length(n.p) < 2010)
+                if (n.tags.is("highway", "turning_circle") && in(n.p, -9))
                     for (auto& r : roads)
                         if (groupOf(r) == g && (length(rv[size_t(r.v.front())].p - n.p) < .1f ||
                                                 length(rv[size_t(r.v.back())].p - n.p) < .1f)) {
@@ -583,7 +574,7 @@ void World::surfaces() {
                         }
         return unite(o);
     };
-    circle = circlePath(MODEL_RADIUS);
+    circle = {toPath(edge)};
     Paths asphalt = collect(0), sett = collect(1), dirt = collect(3), foot = collect(11), trail = collect(12),
           cycle = collect(10);
     asphalt = inflate(inflate(asphalt, 2.4f), -2.4f);  // rounds the kerbs at junctions
@@ -719,7 +710,7 @@ void World::surfaces() {
                 for (size_t i = 0; i < r.size(); i++) {
                     Ring e = {r[i], r[(i + 1) % r.size()]};
                     vec2 m = mix(e[0], e[1], .5f);
-                    if (length(m) > 1999.5f) continue;
+                    if (!in(m, 1) && distToRing(edge, m) < .03f) continue;  // where the model is cut off
                     std::vector<float> t;
                     ter.splitLine(e[0], e[1], t);
                     vec2 n = perpR(normalize(e[1] - e[0]));
@@ -755,12 +746,9 @@ void World::surfaces() {
     edges(rim, KERB, kerb);
     edges(pIsland, .22f, kerb);
     edges(ring, .05f, kerb);
-    drapeAll(subtract(pBed, inflate(subtract(circlePath(MODEL_RADIUS), pBed), .09f)), cSurf, M_GRASS,
-             Color(150, 166, 108), .12f);
-    drapeAll(subtract(soilBed, inflate(subtract(circlePath(MODEL_RADIUS), soilBed), .09f)), cSurf, M_SOIL,
-             Color(196, 172, 142), .12f);
-    drapeAll(intersect(inflate(subtract(circlePath(MODEL_RADIUS), beds), .09f), beds), cSurf, M_CONCRETE,
-             Color(196, 193, 186), .15f);
+    drapeAll(subtract(pBed, inflate(subtract(circle, pBed), .09f)), cSurf, M_GRASS, Color(150, 166, 108), .12f);
+    drapeAll(subtract(soilBed, inflate(subtract(circle, soilBed), .09f)), cSurf, M_SOIL, Color(196, 172, 142), .12f);
+    drapeAll(intersect(inflate(subtract(circle, beds), .09f), beds), cSurf, M_CONCRETE, Color(196, 193, 186), .15f);
     edges(beds, .15f, Color(190, 187, 180));
     pBed = beds;
     pCarriage = asphalt;
@@ -775,7 +763,7 @@ void World::surfaces() {
     Nearby bedAt(bed), baysAt(bays), stonyAt(stony), walkAt(walk);
     auto put = [&](const Ring& q, std::vector<Mesh>& out, Mat m, Color c, float lift, vec2 dir, float scale) {
         const vec2 mid = centroid(q);
-        if (length(mid) > 1990) return;
+        if (!in(mid, 2)) return;
         for (auto& w : toPolys(intersect({toPath(q)}, bedAt.at(mid)))) {
             Mesh& o = out[size_t(chunkOf(mid))];
             const size_t from = o.v.size();
@@ -853,7 +841,7 @@ void World::markings() {
     std::unordered_map<int64_t, vec2> xing;
     for (auto& [id, n] : osm.nodes)
         if (n.tags.is("highway", "crossing") && !n.tags.is("crossing", "unmarked") &&
-            !n.tags.is("crossing:markings", "no") && length(n.p) < 1995)
+            !n.tags.is("crossing:markings", "no") && in(n.p, 3))
             xing[id] = n.p;
     for (auto& w : osm.ways) {
         if (!w.tags.has("highway")) continue;
@@ -890,7 +878,7 @@ void World::markings() {
     auto paint = [&](Ring r) {
         makeCCW(r);
         vec2 c = centroid(r);
-        if (length(c) > 1996) return;
+        if (!in(c, 1)) return;
         Poly p;
         p.outer = std::move(r);
         ter.drape(p, cOver[size_t(chunkOf(c))], M_PAINT, white);
@@ -964,7 +952,7 @@ void World::markings() {
                 float wa, wb;
                 const vec2 a = roadPoint(r, s, &d0, nullptr, &wa),
                            b = roadPoint(r, std::min(r.len, s + 2.03f), &d1, nullptr, &wb);
-                if (length(a) > 1990) continue;
+                if (!in(a, 3)) continue;
                 for (float side : {-1.f, 0.f, 1.f}) {
                     if (side == 0 && (r.hw < 1 || int(s / 2) % 3)) continue;
                     const vec2 na = perpL(d0), nb = perpL(d1);
@@ -993,7 +981,7 @@ void World::markings() {
         for (float s = g.range(9, 22); s < r.len - 6; s += g.range(24, 42)) {
             vec2 d;
             const vec2 c = roadPoint(r, s, &d) + perpL(d) * g.range(-.25f, .25f) * r.hw;
-            if (length(c) > 1980 || !(occ.get(c) & OC_ROAD)) continue;
+            if (!in(c, 4) || !(occ.get(c) & OC_ROAD)) continue;
             for (int k = 0; k < 3; k++) {
                 const float R = k == 0 ? .36f : k == 1 ? .31f : .1f;
                 Ring q;
@@ -1008,7 +996,7 @@ void World::markings() {
                 float half;
                 const vec2 m = roadPoint(r, s, &d, nullptr, &half), n = perpL(d) * float(side),
                            c = m + n * (half - .2f);
-                if (length(c) > 1980 || !(occ.get(m + n * (half + .6f)) & OC_WALK)) continue;
+                if (!in(c, 4) || !(occ.get(m + n * (half + .6f)) & OC_WALK)) continue;
                 put(rectRing(c, d, .3f, .16f), rim, .006f);
                 for (int k = -3; k <= 3; k++)
                     put(rectRing(c + d * (.075f * k), d, .018f, .14f), Color(112, 112, 114), .009f);
@@ -1046,7 +1034,7 @@ void World::bridges() {
                 p.push_back(rv[size_t(k)].p);
                 h.push_back(rv[size_t(k)].h);
             }
-            if (length(p[0]) > 1985 || length(p.back()) > 1985) continue;
+            if (!in(p[0], 4) || !in(p.back(), 4)) continue;
             vec2 d0 = normalize(p[0] - p[1]), d1 = normalize(p.back() - p[p.size() - 2]);
             p.insert(p.begin(), p[0] + d0 * 3);
             h.insert(h.begin(), ter.at(p[0]));
@@ -1103,8 +1091,7 @@ void World::waterMesh() {
                 for (int k = 0; k < K; k++) {
                     float o0 = lerp(-w, w, float(k) / K), o1 = lerp(-w, w, float(k + 1) / K);
                     vec2 q[4] = {a + n[i] * o0, b + n[i + 1] * o0, b + n[i + 1] * o1, a + n[i] * o1};
-                    if (length(q[0]) > 2000 || length(q[1]) > 2000 || length(q[2]) > 2000 || length(q[3]) > 2000)
-                        continue;
+                    if (!in(q[0], 1) || !in(q[1], 1) || !in(q[2], 1) || !in(q[3], 1)) continue;
                     m.quad(toWorld(q[0], s.h[i]), toWorld(q[1], s.h[i + 1]), toWorld(q[2], s.h[i + 1]),
                            toWorld(q[3], s.h[i]), {0, 1, 0}, M_WATER, Color(70, 96, 84, 255), {run, o0}, {run + L, o1});
                 }

@@ -11,17 +11,18 @@ void Surround::start() {
 
 void Surround::build(const World& w, const float* tall, const float* wide, int size) {
     n = size;
-    constexpr int T = 2048, G = 1024;
+    constexpr int T = 2048, G = 1024;  // cells of the fine and of the coarse map
+    constexpr float C = MAP_CELL, D = 2 * MAP_CELL;
     std::vector<float> h(size_t(T) * T * 2), g(size_t(G) * G);
-    auto at = [](int i, float cell) { return (i + .5f) * cell - 2048; };
+    auto at = [](int i, float cell) { return (float(i) + .5f) * cell - MAP_HALF; };
     for (int j = 0; j < G; j++)
-        for (int i = 0; i < G; i++) g[size_t(j) * G + size_t(i)] = w.ter.at({at(i, 4), at(j, 4)});
+        for (int i = 0; i < G; i++) g[size_t(j) * G + size_t(i)] = w.ter.at({at(i, D), at(j, D)});
     for (int j = 0; j < T; j++)
         for (int i = 0; i < T; i++) {
             float* p = &h[(size_t(j) * T + size_t(i)) * 2];
-            p[0] = p[1] = w.ter.at({at(i, 2), at(j, 2)});
+            p[0] = p[1] = w.ter.at({at(i, C), at(j, C)});
         }
-    Raster<float> roof(T, 2.f, 0);
+    Raster<float> roof(T, C, 0);
     for (auto& b : w.buildings) {
         const float z = b.eave() + (b.roof == RK::Flat ? .6f : std::min(2.f, b.rad * .22f));
         if (b.kind == BK::Canopy || b.kind == BK::Ruin) continue;
@@ -38,11 +39,11 @@ void Surround::build(const World& w, const float* tall, const float* wide, int s
                 const Inst& q = w.inst[k];
                 const float R = wide[t] * q.s * .85f, z = q.p.y + tall[t] * q.s * .92f;
                 const vec2 m = toMap(q.p);
-                const int i0 = int((m.x - R + 2048) / 2), i1 = int((m.x + R + 2048) / 2),
-                          j0 = int((m.y - R + 2048) / 2), j1 = int((m.y + R + 2048) / 2);
+                const auto cell = [](float v) { return int((v + MAP_HALF) / C); };
+                const int i0 = cell(m.x - R), i1 = cell(m.x + R), j0 = cell(m.y - R), j1 = cell(m.y + R);
                 for (int j = std::max(0, j0); j <= std::min(T - 1, j1); j++)
                     for (int i = std::max(0, i0); i <= std::min(T - 1, i1); i++) {
-                        const vec2 d = vec2(at(i, 2), at(j, 2)) - m;
+                        const vec2 d = vec2(at(i, C), at(j, C)) - m;
                         const float e = dot(d, d) / (R * R + 1);
                         if (e < 1) {
                             float& o = h[(size_t(j) * T + size_t(i)) * 2 + 1];
@@ -60,7 +61,7 @@ void Surround::build(const World& w, const float* tall, const float* wide, int s
             float open = 0;
             for (int b = 0; b < 2; b++)
                 for (int a = 0; a < 2; a++) {
-                    const vec2 m(at(i * 2 + a, 2), at(j * 2 + b, 2));
+                    const vec2 m(at(i * 2 + a, C), at(j * 2 + b, C));
                     const uint8_t o = w.occ.get(m);
                     if (o & OC_BUILD) continue;
                     vec3 k;
@@ -94,7 +95,7 @@ void Surround::build(const World& w, const float* tall, const float* wide, int s
         for (int j = 0; j < F; j++)
             for (int i = 0; i < F; i++) {  // between the points of the ground map
                 const vec2 m = f.centre(i, j);
-                const float x = (m.x + 2048) / 4 - .5f, y = (m.y + 2048) / 4 - .5f, u = x - std::floor(x),
+                const float x = (m.x + MAP_HALF) / D - .5f, y = (m.y + MAP_HALF) / D - .5f, u = x - std::floor(x),
                             v = y - std::floor(y);
                 const size_t a = size_t(std::floor(y)) * G + size_t(std::floor(x));
                 f.at(i, j) = lerp(lerp(g[a], g[a + 1], u), lerp(g[a + G], g[a + G + 1], u), v);

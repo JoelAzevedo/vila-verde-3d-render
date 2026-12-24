@@ -11,9 +11,9 @@ target_link_options(vila_verde PRIVATE -O3 -fno-exceptions
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s INITIAL_MEMORY=402653184" "SHELL:-s ${STACK_OPTION}=5242880"
   --no-entry "SHELL:-s ENVIRONMENT=web" "SHELL:-s ASSERTIONS=0"
   "SHELL:--embed-file ${DATA}/vila_verde.osm@/data/vila_verde.osm" "SHELL:--embed-file ${DATA}/terrain_srtm1.asc@/data/terrain_srtm1.asc" "SHELL:--embed-file ${DATA}/fonts@/data/fonts" "SHELL:--embed-file ${DATA}/textures@/data/textures")
-foreach(NAME buildings landuse traced)
-  if(EXISTS ${DATA}/${NAME}.geojson)
-    target_link_options(vila_verde PRIVATE "SHELL:--embed-file ${DATA}/${NAME}.geojson@/data/${NAME}.geojson")
+foreach(NAME buildings.geojson landuse.geojson traced.geojson centre.geojson heights.csv)
+  if(EXISTS ${DATA}/${NAME})
+    target_link_options(vila_verde PRIVATE "SHELL:--embed-file ${DATA}/${NAME}@/data/${NAME}")
   endif()
 endforeach()
 set_target_properties(vila_verde PROPERTIES SUFFIX ".js" OUTPUT_NAME "vila_verde")
