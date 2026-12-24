@@ -124,7 +124,8 @@ bool Renderer::startPrograms() {
             pGlow.start(GLOW_VS, GLOW_FS);
             pGtxt.start(GTXT_VS, GTXT_FS);
             pSign.start(GTXT_VS, SIGN_FS);
-            for (Program* p : {&pSha, &pShaI, &pShaImp, &pWire, &pGlow, &pGtxt, &pSign}) go(*p);
+            pPane.start(OBJ_VS, C + PANE_FS, M + "#define INST\n#define ONE\n");
+            for (Program* p : {&pSha, &pShaI, &pShaImp, &pWire, &pGlow, &pGtxt, &pSign, &pPane}) go(*p);
             break;
         case 6:
             post.start();
@@ -182,7 +183,8 @@ bool Renderer::textureStep() {
         }
         for (int t = 0; t < I_COUNT; t++) {
             IT it = IT(t);
-            for (int l = 0; l < (t < I_TREES ? 3 : isCar(it) ? 2 : 1); l++) {
+            if (isCar(it)) continue;
+            for (int l = 0; l < (t < I_TREES ? 3 : 1); l++) {
                 if (l == 0 && t < I_TREES && q.treeClose <= 0) continue;
                 Mesh m = propMesh(it, l);
                 if (l == (t < I_TREES ? 1 : 0)) {
@@ -200,7 +202,19 @@ bool Renderer::textureStep() {
         }
         return true;
     }
-    if (k == TEX_LAYERS + LEAF_LAYERS + 1) {
+    if (const int t = k - TEX_LAYERS - LEAF_LAYERS - 1; t < CAR_TYPES) {
+        Prop& o = props[I_CARS + t];
+        for (int l = 0; l < 3; l++) {
+            const CarMesh m = carMesh(CarType(t), l);
+            o.lod[l] = makeMesh(m.body);
+            if (l == 0) o.glass = makeMesh(m.glass);
+        }
+        const CarFacts& f = carFacts(CarType(t));
+        o.wide = f.length / 2;
+        o.tall = 1.5f;
+        return true;
+    }
+    if (k == TEX_LAYERS + LEAF_LAYERS + 1 + CAR_TYPES) {
         bakeImpostors();
         return true;
     }
@@ -554,17 +568,26 @@ static void instPointers(GLuint buf, uint32_t first) {
     }
 }
 
+static void turn(const Program& p, CarType t) {  // the axles, for the wheels
+    const CarFacts& f = carFacts(t);
+    p.set("uAxle", vec3(f.front, f.rear, f.radius));
+}
 void Renderer::instances(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, bool shadow,
                          float maxDist) {
     for (int t = 0; t < I_COUNT; t++)
         for (int l = 0; l < 3; l++) {
             const GpuMesh& g = props[t].lod[l];
             if (!g.vao) continue;
-            const bool tree = t < I_TREES;
+            const bool tree = t < I_TREES, car = isCar(IT(t));
             const float cut[4] = {0, q.treeClose, q.treeNear, q.treeMid};
             float a = tree ? cut[l] : 0, b = tree ? cut[l + 1] : propRange(IT(t));
             if (t == I_SHRUB && l == 2) b = propRange(I_SHRUB);
-            if (isCar(IT(t))) (l ? a : b) = 55;
+            if (car) {
+                if (shadow && l == 0) continue;
+                a = l == 0 || (shadow && l == 1) ? 0 : l == 1 ? q.carClose : q.carNear;
+                if (l < 2) b = l == 0 ? q.carClose : q.carNear;
+                turn(p, CarType(t - I_CARS));
+            }
             if (shadow && (t == I_BENCH || t == I_TOMB)) continue;
             if (!tree) b = std::min(b, shadow ? 420.f : maxDist);
             if (b <= a) continue;
@@ -800,17 +823,49 @@ void Renderer::drivers(const World& w, const Camera& c, const Env& e, float grou
 void Renderer::movers(const Program& p, bool shadow) {
     p.set("uKind", 1);
     p.set("uSway", 0.f);
-    for (int t = 0; t < 5; t++)
-        for (int l = shadow ? 1 : 0; l < 2; l++) {
-            const GpuMesh& g = props[I_CAR + t].lod[l];
-            if (!moved[t].count || !g.vao) continue;
-            p.set("uLod", shadow ? vec2(0, 400) : l ? vec2(55, 2600) : vec2(0, 55));
+    for (int t = 0; t < CAR_TYPES; t++) {
+        if (!moved[t].count) continue;
+        turn(p, CarType(t));
+        for (int l = shadow ? 1 : 0; l < 3; l++) {
+            const GpuMesh& g = props[I_CARS + t].lod[l];
+            if (!g.vao || (shadow && l == 2)) continue;
+            p.set("uLod", shadow   ? vec2(0, 400)
+                          : l == 0 ? vec2(0, q.carClose)
+                          : l == 1 ? vec2(q.carClose, q.carNear)
+                                   : vec2(q.carNear, 2600));
             glBindVertexArray(g.vao);
             instPointers(bMove, moved[t].first);
             glDrawElementsInstanced(GL_TRIANGLES, g.count, GL_UNSIGNED_INT, nullptr, GLsizei(moved[t].count));
             drawn++;
             trisDrawn += size_t(g.count) / 3 * moved[t].count;
         }
+    }
+}
+// The windows of the cars close by: what lies behind them has been drawn, they darken it and mirror the street.
+void Renderer::panes(const World& w, const Camera& c, const Env& e, const View& v, float time) {
+    glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE);
+    common(pPane, v.moved, c.eye, e, time, 0);
+    pPane.set("uKind", 1);
+    pPane.set("uSway", 0.f);
+    pPane.set("uLod", vec2(0, q.carClose));
+    for (int t = 0; t < CAR_TYPES; t++) {
+        const GpuMesh& g = props[I_CARS + t].glass;
+        if (!g.vao) continue;
+        Runs r;
+        for (auto& k : w.chunks)
+            if (k.used && k.inst[size_t(I_CARS + t)].count && distBox(c.eye, k) < q.carClose * 1.1f)
+                r.add(k.inst[size_t(I_CARS + t)]);
+        if (r.r.empty() && !moved[t].count) continue;
+        glBindVertexArray(g.vao);
+        auto draw = [&](GLuint from, const Range& x) {
+            instPointers(from, x.first);
+            glDrawElementsInstanced(GL_TRIANGLES, g.count, GL_UNSIGNED_INT, nullptr, GLsizei(x.count));
+            drawn++;
+        };
+        for (auto& x : r.r) draw(bInst, x);
+        if (moved[t].count) draw(bMove, moved[t]);
+    }
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
 }
 
 void Renderer::mirror(const World& w, const Camera& c, const Env& e, float time, bool all) {
@@ -977,6 +1032,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
 void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& v, int H, float time, float height) {
     glEnable(GL_BLEND);
     glDepthMask(GL_FALSE);
+    if (q.carClose > 0) panes(w, c, e, v, time);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     common(pWire, v.moved, c.eye, e, time, 0);
     pWire.set("uPix", 2 * v.tanY / H);
@@ -1021,10 +1077,12 @@ void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& 
                 glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(x.count));
             }
         }
-        for (int t = 0; t < 5; t++)  // head and tail lamps of the cars on the road
+        for (int t = 0; t < CAR_TYPES; t++)  // head and tail lamps of the cars on the road
             for (int k = 0; moved[t].count && k < 4; k++) {
-                const float side = k & 1 ? .68f : -.68f, bus = I_CAR + t == I_COACH ? 3.9f : 0.f;
-                pGlow.set("uHead", k < 2 ? vec3(2.12f + bus, .72f, side) : vec3(-2.14f - bus, .84f, side));
+                const CarFacts& f = carFacts(CarType(t));
+                const float side = k & 1 ? 1.f : -1.f;
+                pGlow.set("uHead", k < 2 ? vec3(f.head.x + .04f, f.head.y, side * f.head.z)
+                                         : vec3(f.tail.x - .04f, f.tail.y, side * f.tail.z));
                 pGlow.set("uSize", k < 2 ? .85f : .42f);
                 pGlow.set("uBeam", k < 2 ? 1.f : -1.f);
                 pGlow.set("uGlow", k < 2 ? vec3(1.5f, 1.4f, 1.15f) : vec3(1.1f, .05f, .03f));

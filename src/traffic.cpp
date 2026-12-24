@@ -83,10 +83,13 @@ bool Traffic::place(const World& w, Car& c, vec2 eye, float nearest, float farth
         if (!free) continue;
         c.v = first.limit * .8f;
         c.wait = 0;
-        const float kind = g.f();
-        c.type = kind < .02f ? I_COACH : kind < .16f ? I_VAN : kind < .36f ? I_SALOON : kind < .6f ? I_SUV : I_CAR;
-        static const float tone[] = {.02f, .02f, .12f, .12f, .22f, .32f, .32f, .42f, .52f, .62f, .72f, .82f, .92f};
-        c.tint = c.type == I_COACH ? .02f : tone[g.irange(0, 12)];
+        const CarChoice pick = anyCar(g, false);
+        c.type = pick.type;
+        c.tint = pick.tint;
+        if (g.chance(.02f)) {
+            c.type = CAR_COACH;
+            c.tint = .03f;
+        }
         return c.on = true;
     }
     return c.on = false;
@@ -120,17 +123,19 @@ void Traffic::drive(const World& w, Car& c, float dt) {
     for (auto& o : all) {  // keep a distance
         if (&o == &c || !o.on) continue;
         const vec2 r = o.p - c.p;
-        const float a = dot(r, c.d), gap = a - (o.type == I_COACH || c.type == I_COACH ? 10.f : 5.6f);
+        const float a = dot(r, c.d), gap = a - (carFacts(o.type).length + carFacts(c.type).length) / 2 - 1.3f;
         if (a <= 0 || a > 8 + 2 * c.v || std::fabs(cross(c.d, r)) > 1.7f || dot(o.d, c.d) < .1f) continue;
         want = std::min(want, std::max(0.f, o.v * .9f + gap * .55f));
     }
     c.v += clampv(want - c.v, -5.f * dt, 1.9f * dt);
     c.wait = c.v < .3f ? c.wait + dt : 0;
     // steer: a car cannot turn on the spot
-    const float turn = std::atan2(cross(c.d, to), dot(c.d, to)), most = std::max(c.v, .5f) / 4.6f * dt,
+    const float turn = std::atan2(cross(c.d, to), dot(c.d, to)),
+                most = std::max(c.v, .5f) / std::min(carFacts(c.type).length, 7.f) * 1.05f * dt,
                 y = clampv(turn, -most, most);
     c.d = normalize(vec2(c.d.x * std::cos(y) - c.d.y * std::sin(y), c.d.x * std::sin(y) + c.d.y * std::cos(y)));
     c.p += c.d * (c.v * dt);
+    c.roll = std::fmod(c.roll + c.v * dt / carFacts(c.type).radius, 2 * PI);
     if (!w.in(c.p, 3) || c.wait > 12) c.on = false;
 }
 
@@ -167,7 +172,7 @@ void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt
             z = std::max(z, lerp(a.h, b.h, l > 0 ? clampv(length(c.p - a.p) / l, 0.f, 1.f) : 0.f));
         }
         const vec3 m = w.ter.normal(c.p);
-        cars[c.type - I_CAR].push_back({toWorld(c.p, z + .012f), 1, std::atan2(c.d.y, c.d.x), c.tint, m.x, m.z});
+        cars[c.type].push_back({toWorld(c.p, z + .012f), 1 + c.roll, std::atan2(c.d.y, c.d.x), c.tint, m.x, m.z});
     }
 }
 

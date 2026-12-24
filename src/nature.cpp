@@ -631,16 +631,11 @@ void World::props() {
     }
     for (size_t i = 0; i < lit.size(); i++) lampMap[i] = uint8_t(clampv(lit[i], 0.f, 1.f) * 255);
     // cars: mapped car parks half full, some along residential kerbs
-    static const float tone[] = {.02f, .02f, .12f, .12f, .22f, .32f, .32f, .42f, .52f, .62f, .72f, .82f, .92f};
     auto car = [&](vec2 p, float yaw) {
         if (!in(p, 2)) return;
-        vec3 n = ter.normal(p);
-        const float kind = g.f();
-        add(kind < .13f   ? I_VAN
-            : kind < .33f ? I_SALOON
-            : kind < .56f ? I_SUV
-                          : I_CAR,
-            p, 1, yaw, tone[g.irange(0, 12)], n.x, n.z, .01f);
+        const CarChoice c = anyCar(g, true);
+        const vec3 n = ter.normal(p);
+        add(IT(I_CARS + c.type), p, 1 + g.range(0, 6.28f), yaw, c.tint, n.x, n.z, .01f);  // the wheels stand anyhow
     };
     for (auto& a : areas)
         if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0")) {
@@ -710,7 +705,7 @@ void World::props() {
                 for (float s = tail ? 6.2f : 1.7f; s < length(b - a); s += tail ? 14.f : 4.4f) {
                     const vec2 p = a + e * s, h = tail ? e : perpL(e);
                     const vec3 n = ter.normal(p);
-                    add(I_COACH, p, 1, std::atan2(h.y, h.x), tone[g.irange(0, 3)], n.x, n.z, .01f);
+                    add(I_COACH, p, 1 + g.range(0, 6.28f), std::atan2(h.y, h.x), .03f, n.x, n.z, .01f);
                 }
             }
     for (auto& y : yards)

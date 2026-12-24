@@ -26,6 +26,7 @@ struct Quality {
     int shadow = 2048, tex = 1024, impostor = 256;
     float detail = 230;                                  // metres within which buildings are drawn with real windows
     float treeClose = 20, treeNear = 62, treeMid = 200;  // where simpler models of a tree take over
+    float carClose = 18, carNear = 62;                   // and of a car
     bool grass = true, soft = true, relief = true, probe = true;
     int skyW = 3072, skyH = 640, skySteps = 64, seen = 1024;
     PostSettings post;
@@ -39,6 +40,8 @@ struct Quality {
         q.treeClose = 48;
         q.treeNear = 150;
         q.treeMid = 380;
+        q.carClose = 32;
+        q.carNear = 120;
         q.skyW = 4096;
         q.skyH = 832;
         q.skySteps = 80;
@@ -60,6 +63,8 @@ struct Quality {
         q.treeClose = 0;
         q.treeNear = 28;
         q.treeMid = 110;
+        q.carClose = 7;
+        q.carNear = 34;
         q.grass = q.soft = q.relief = q.probe = false;
         q.skyW = 1280;
         q.skyH = 256;
@@ -104,7 +109,7 @@ public:
 private:
     bool anew = false;  // the whole sky is due in one frame, instead of row by row
     Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
-        pImpP;
+        pImpP, pPane;
     std::vector<Program*> waiting;
     size_t started = 0;              // programs in all
     const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
@@ -117,7 +122,7 @@ private:
     GLsizei boards = 0;  // corners of gSign that belong to names on boards, which come first
     GLuint bInst = 0;
     struct Prop {
-        GpuMesh lod[3];
+        GpuMesh lod[3], glass;  // glass: windows of the closest model of a car
         vec2 box;
         float tall = 0, wide = 0;
     };
@@ -125,7 +130,7 @@ private:
     std::unordered_map<int, GpuMesh> detail;
     Traffic traffic;
     GLuint bMove = 0;
-    Range moved[5];
+    Range moved[CAR_TYPES];
     uint64_t frame = 0, detailStamp = 1;
 
     Post post;
@@ -161,6 +166,7 @@ private:
     void shadows(const World& w, const Camera& c, float ground, bool all);
     void drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float dt, bool still);
     void movers(const Program& p, bool shadow);
+    void panes(const World& w, const Camera& c, const Env& e, const View& v, float time);
     void mirror(const World& w, const Camera& c, const Env& e, float time, bool all);
     void updateDetail(const World& w, vec3 eye, float ground, bool all);
     void solid(const World& w, const Camera& c, const Env& e, const View& v, float time, float height, float number);

@@ -2,6 +2,7 @@
 #pragma once
 #include <map>
 
+#include "cars.h"
 #include "footprints.h"
 #include "geojson.h"
 #include "terrain.h"
@@ -224,11 +225,9 @@ enum IT : int {
     I_LAMP2,
     I_POLE,
     I_TOWER,
-    I_CAR,
-    I_SALOON,
-    I_SUV,
-    I_VAN,
-    I_COACH,
+    I_CARS,  // eleven models in the order of cars.h
+    I_VAN = I_CARS + CAR_VAN,
+    I_COACH = I_CARS + CAR_COACH,
     I_BENCH,
     I_BINS,
     I_BUSSTOP,
@@ -241,7 +240,7 @@ enum IT : int {
     I_LITTER,   // small bin
     I_COUNT
 };
-inline bool isCar(IT t) { return t >= I_CAR && t <= I_COACH; }
+inline bool isCar(IT t) { return t >= I_CARS && t < I_CARS + CAR_TYPES; }
 struct Inst {
     vec3 p;
     float s = 1;

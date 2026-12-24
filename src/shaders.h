@@ -302,7 +302,7 @@ inline const char* const OBJ_VS = R"GLSL(
     uniform vec2 uLod;
     uniform int uKind;
     uniform float uSway;
-    uniform vec3 uEyeV;
+    uniform vec3 uEyeV, uAxle;  // where the axles of a car are, front and rear, and the radius of its wheels
     uniform float uTimeV;
     flat out vec4 vI;
 #endif
@@ -317,15 +317,29 @@ inline const char* const OBJ_VS = R"GLSL(
         vC = aC;
         vMat = int(aM);
 #ifdef INST
-        float c = cos(iB.x), s = sin(iB.x);
+        float c = cos(iB.x), s = sin(iB.x), size = iA.w;
         vec3 X = vec3(c, 0, -s), Z = vec3(s, 0, c);
-        vec3 l = p * iA.w;
+        if (aM == 40u || aM >= 53u) {  // these carry their exact direction in the texture coordinates
+            n = vec3(aUV.x, 1. - abs(aUV.x) - abs(aUV.y), aUV.y);
+            if (n.y < 0.) n.xz = (1. - abs(n.zx)) * vec2(n.x < 0. ? -1. : 1., n.z < 0. ? -1. : 1.);
+            n = normalize(n);
+        }
+        if (uKind == 1) {  // a car; what would be its size tells how far the wheels have turned
+            size = 1.;
+            if (aM == 56u || aM == 57u) {
+                float t = iA.w - 1., ct = cos(t), st = sin(t);
+                vec2 m = vec2(p.x > 0. ? uAxle.x : uAxle.y, uAxle.z), q = p.xy - m;
+                p.xy = m + vec2(ct * q.x + st * q.y, ct * q.y - st * q.x);
+                n.xy = vec2(ct * n.x + st * n.y, ct * n.y - st * n.x);
+            }
+        }
+        vec3 l = p * size;
         vec3 w = X * l.x + vec3(0, l.y, 0) + Z * l.z;
         vec3 N = X * n.x + vec3(0, n.y, 0) + Z * n.z;
         if (uKind == 1) {
             w.y -= (iB.z * w.x + iB.w * w.z) / max(.3, 1. - .5 * (iB.z * iB.z + iB.w * iB.w));
         }  // cars lean with the road
-        if (uKind == 2) w.y += iB.z * l.x / (4.6 * iA.w);  // rows follow the slope
+        if (uKind == 2) w.y += iB.z * l.x / (4.6 * size);  // rows follow the slope
         if (uSway > 0.) {
             float q = l.y * l.y * .00045 * uSway;
             w.xz += vec2(sin(uTimeV * 1.3 + iA.x * .2 + l.y * .3), cos(uTimeV * 1.1 + iA.z * .23 + l.x * .4)) * q * 4. +
@@ -364,17 +378,24 @@ inline const char* const OBJ_FS = R"GLSL(
     layout(location = 1) out vec4 oN;
     uniform mat3 uBake;
 #endif
-    vec3 carPaint(float t) {
-        return t < .05   ? vec3(.78, .79, .8)
-               : t < .15 ? vec3(.42, .44, .46)
-               : t < .25 ? vec3(.025, .027, .03)
-               : t < .36 ? vec3(.16, .17, .19)
-               : t < .46 ? vec3(.3, .02, .02)
-               : t < .56 ? vec3(.03, .07, .2)
-               : t < .66 ? vec3(.1, .16, .3)
-               : t < .76 ? vec3(.55, .53, .48)
-               : t < .86 ? vec3(.05, .14, .1)
-                         : vec3(.62, .63, .64);
+    vec4 carPaint(float t) {  // sixteen colours; the last number is the share of metal flakes
+        int k = int(t * 16.);
+        return k == 0    ? vec4(.76, .765, .755, 0.)
+               : k == 1  ? vec4(.5, .51, .52, .55)
+               : k == 2  ? vec4(.34, .35, .355, .5)
+               : k == 3  ? vec4(.165, .17, .176, .5)
+               : k == 4  ? vec4(.052, .055, .06, .4)
+               : k == 5  ? vec4(.011, .0115, .013, .1)
+               : k == 6  ? vec4(.016, .032, .09, .35)
+               : k == 7  ? vec4(.025, .09, .3, .3)
+               : k == 8  ? vec4(.42, .017, .014, 0.)
+               : k == 9  ? vec4(.13, .011, .016, .35)
+               : k == 10 ? vec4(.4, .35, .27, .5)
+               : k == 11 ? vec4(.018, .05, .034, .3)
+               : k == 12 ? vec4(.68, .68, .655, .15)
+               : k == 13 ? vec4(.025, .11, .14, .35)
+               : k == 14 ? vec4(.38, .12, .03, .45)
+                         : vec4(.6, .38, .03, 0.);
     }
     bool is(int a, int b) { return vM == a || vM == b; }
     void main() {
@@ -908,12 +929,34 @@ inline const char* const OBJ_FS = R"GLSL(
         emi = vec3(1., .66, .33) * uNight * 1.6;
     }
     else if (vM == 40) {
+        if (!gl_FrontFacing && a8 > 128.) {  // the back of the sheet, seen through the windows
+            alb = vec3(.045, .046, .05);
+            ao = .7;
+        } else {
 #ifdef INST
-        alb = carPaint(vI.x) * col;
+            vec4 k = carPaint(vI.x);
+            alb = k.rgb * col;
+            gMetal = k.a;
 #endif
-        gloss = .46;  // flakes of metal under clear varnish
-        gMetal = lum(alb) > .3 ? .35 : .15;
-        gCoat = 1.;
+            gloss = .47;  // flakes of metal under clear varnish
+            gCoat = ss(.55, .8, col.b);  // dull where the dust of the road lies
+        }
+    }
+    else if (vM == 53) {
+        gloss = vC.a * .95;
+    }
+    else if (vM == 54) {
+        gloss = vC.a * .95;
+        gMetal = 1.;
+    }
+    else if (vM == 57) {  // rims: silver paint, with the dust of the brakes in the corners
+        gloss = vC.a * .8;
+        gMetal = .55;
+        alb *= .8 + .3 * textureLod(uNoise, P.xz * .9 + P.y * .6, 0.).g;
+    }
+    else if (vM == 56) {
+        gloss = .16;
+        alb *= .85 + .5 * textureLod(uNoise, P.xz * .7 + P.y * .4, 0.).r;
     }
     else if (vM == 41) {
         vec2 g = abs(fract(vUV / vec2(1., 1.65)) - .5);
@@ -1007,6 +1050,28 @@ inline const char* const OBJ_FS = R"GLSL(
     }
     put(outc, N);
 #endif
+    })GLSL";
+
+// ---------------------------------------------------------------- windows of cars: light through them, and mirrored
+inline const char* const PANE_FS = R"GLSL(
+    in vec3 vP;
+    in vec3 vN;
+    in vec2 vUV;
+    in vec4 vC;
+    flat in int vMat;
+    flat in vec4 vI;
+    void main() {
+        vec3 V = normalize(uEye - vP), N = normalize(vN);
+        bool inside = dot(N, V) < 0.;
+        if (inside) N = -N;
+        gFace = N;
+        float nv = max(dot(N, V), 1e-3), fr = (.04 + .96 * pow(1. - nv, 5.)) * (inside ? .35 : 1.);
+        vec3 m = mirrored(vP, reflect(-V, N), .02) * fr;
+        if (uSunCol.g > .0004 && !inside) {
+            float nh = max(dot(N, normalize(V + uSun)), 0.), b = nh * nh * (.0004 - 1.) + 1.;
+            m += uSunCol * min(.0004 / max(b * b, 1e-8) * .06, 60.) * max(dot(N, uSun), 0.) * sunlit(vP) * cloudShade(vP);
+        }
+        oC = vec4(min(m, vec3(4000.)), (1. - fr) * (1. - vC.a));
     })GLSL";
 
 // ---------------------------------------------------------------- ground
@@ -1314,7 +1379,7 @@ inline const char* const SHA_VS = R"GLSL(
         vA = aC.a * 255.;
 #ifdef INST
         float c = cos(iB.x), s = sin(iB.x);
-        vec3 l = p * iA.w;
+        vec3 l = p * (uKind == 1 ? 1. : iA.w);
         vec3 w = vec3(c, 0, -s) * l.x + vec3(0, l.y, 0) + vec3(s, 0, c) * l.z;
         if (uKind == 1) w.y -= (iB.z * w.x + iB.w * w.z);
         if (uKind == 2) w.y += iB.z * l.x / (4.6 * iA.w);

@@ -54,7 +54,13 @@ enum Mat : uint8_t {
     M_CLOTH,    // awnings
     M_PAINT,    // road markings
     M_SQUARES,  // white square tiles with dark joints
-    M_SLABS     // facing of smooth stone slabs, 1 x .5 m
+    M_SLABS,    // facing of smooth stone slabs, 1 x .5 m
+    // of cars and people; these keep the direction they face in the texture coordinates, alpha is the gloss
+    M_TRIM,      // plastic, rubber, cloth, lamps
+    M_ALLOY,     // bright metal
+    M_CARGLASS,  // see-through, drawn last; alpha: how much light it swallows
+    M_TYRE,      // these two turn with the wheel
+    M_RIM
 };
 
 struct Vertex {  // 28 bytes
