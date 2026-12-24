@@ -84,6 +84,7 @@ struct App {
     int labelMode = 0, measure = 0;
     vec3 mA, mB;
     int samples = 24;  // frames averaged into a saved picture
+    float live = 0;    // seconds for which the town moves before it is saved, as it does in the window
     float speed = 1, timeS = 0, last = 0, toast = 0, vy = 0, fps = 0, still = 0;
     std::string toastText, street;
     float streetT = 0;
@@ -968,16 +969,20 @@ struct App {
         if (std::min(jump, 24 - jump) > .9f) r.restart();  // nothing of the old light may linger in the new picture
         drawnHours = env.hours;
         env.onFoot = walk;
+        const double begun = glfwGetTime();
+        r.watch(true);
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
 #ifdef __EMSCRIPTEN__
         if (stories.news()) pageSay(stories.spoken().c_str());  // for those who have the screen read to them
 #endif
         if (stats) {
-            const std::string now = fmt(tr("%.0f pictures a second, %d x %d, %.1f million triangles",
-                                           "%.0f imagens por segundo, %d x %d, %.1f milhões de triângulos"),
-                                        double(fps), int(std::lround(float(fbW) * r.sharp)),
-                                        int(std::lround(float(fbH) * r.sharp)), double(r.trisDrawn) * 1e-6);
+            std::string now = fmt(tr("%.0f pictures a second, %d x %d, %.1f million triangles, quality %d",
+                                     "%.0f imagens por segundo, %d x %d, %.1f milhões de triângulos, qualidade %d"),
+                                  double(fps), int(std::lround(float(fbW) * r.sharp)),
+                                  int(std::lround(float(fbH) * r.sharp)), double(r.trisDrawn) * 1e-6, r.q.level);
+            now += fmt(tr(", processor %.1f ms", ", processador %.1f ms"), workMs);
+            if (r.cardMs > 0) now += fmt(tr(", graphics card %.1f ms", ", placa gráfica %.1f ms"), double(r.cardMs));
             r.ui.text((float(fbW) - r.text.width(now, 13 * ui)) / 2, 26 * ui, 13 * ui, now, Color(255, 255, 255), .35f);
             const std::string head = tr("Start:", "Arranque:");
             std::string l = head;
@@ -998,6 +1003,50 @@ struct App {
             r.ui.box(0, 0, float(fbW), float(fbH), 0, Color(19, 26, 27, int(255 * (1 - since / .7))));
 #endif
         r.flushUi(fbW, fbH);
+        r.watch(false);
+        workMs = lerp(workMs, (glfwGetTime() - begun) * 1000, .05);
+    }
+    double workMs = 0;  // of this program in a frame, without the graphics card
+    // Draws fewer pixels when the graphics card cannot keep up, and more again when it can. Where the card tells how
+    // long a picture takes, that decides: a window in the background is slow as well, but not for that reason.
+    double paceFrom = 0, paceLast = 0;
+    int paceFrames = 0, slow = 0, quick = 0;
+    float most = 1, share = 1, base = 1;  // the most that worked, what is drawn now; `base` is what the page allows
+    double rate = 60;                     // pictures a second that the screen can show
+    void keepPace(double now) {
+        const bool gap = now - paceLast > .4;  // the window was hidden: this stretch does not count
+        paceLast = now;
+        if (now - readyAt < 4 || gap) {
+            paceFrom = now;
+            paceFrames = 0;
+            r.sharp = base * share;
+            return;
+        }
+        paceFrames++;
+        if (now - paceFrom < 2.5) return;
+        const double v = paceFrames / (now - paceFrom);
+        paceFrom = now;
+        paceFrames = 0;
+        const bool modest = r.q.level < 1;
+        if (r.cardMs > 0) {
+            const float room = modest ? 24.f : 13.5f, need = r.cardMs;  // milliseconds for a picture
+            if (need > room * 1.18f && v < (modest ? 34 : 52))
+                share = std::max(.45f, share * clampv(std::sqrt(room / need), .72f, .94f));
+            else if (need < room * .72f) share = std::min(1.f, share * std::min(1.25f, std::sqrt(room * .9f / need)));
+        } else {
+            rate = std::max(rate, v);
+            slow = v < std::min(modest ? 24. : 36., rate * .7) ? slow + 1 : 0;
+            quick = v > std::min(modest ? 40. : 54., rate * .9) && share < most ? quick + 1 : 0;
+            if (slow > 1 && share > .5f) {
+                if (share < 1) most = share * .82f;
+                share = std::max(.45f, share * .82f);
+                slow = 0;
+            } else if (quick > 3) {
+                share = std::min(most, share / .82f);
+                quick = 0;
+            }
+        }
+        r.sharp = base * share;
     }
 #ifndef __EMSCRIPTEN__
     int winX = 80, winY = 80, winW = 1440, winH = 860;  // the window before it filled the screen
@@ -1022,35 +1071,6 @@ struct App {
             glfwSetWindowMonitor(win, on, 0, 0, m->width, m->height, m->refreshRate);
         glfwSwapInterval(1);
     }
-    // Draws fewer pixels when the graphics card cannot keep up, and more again when it can. The web page has a watch of
-    // its own.
-    double paceFrom = 0;
-    int paceFrames = 0, slow = 0, quick = 0;
-    float most = 1;
-    void keepPace(double now) {
-        if (now - readyAt < 4 || glfwGetWindowAttrib(win, GLFW_ICONIFIED)) {
-            paceFrom = now;
-            paceFrames = 0;
-            return;
-        }
-        paceFrames++;
-        if (now - paceFrom < 2.5) return;
-        const double v = paceFrames / (now - paceFrom);
-        paceFrom = now;
-        paceFrames = 0;
-        const GLFWvidmode* m = glfwGetPrimaryMonitor() ? glfwGetVideoMode(glfwGetPrimaryMonitor()) : nullptr;
-        const double rate = m && m->refreshRate > 0 ? m->refreshRate : 60;  // the screen may show no more than this
-        slow = v < std::min(36., rate * .7) ? slow + 1 : 0;
-        quick = v > std::min(56., rate * .9) && r.sharp < most ? quick + 1 : 0;
-        if (slow > 1 && r.sharp > .5f) {
-            if (r.sharp < 1) most = r.sharp * .82f;
-            r.sharp = std::max(.45f, r.sharp * .82f);
-            slow = 0;
-        } else if (quick > 3) {
-            r.sharp = std::min(most, r.sharp / .82f);
-            quick = 0;
-        }
-    }
     // Renders one picture of any size, averaged over several frames.
     bool save(const std::string& file, int W, int H, bool withUi) {
         GLuint fb[2], rb[2], tx;
@@ -1070,7 +1090,8 @@ struct App {
         fbH = H;
         ui = std::max(1.f, H / 900.f);
         r.restart();
-        for (int k = 0; k < samples; k++) r.draw(world, cam, env, W, H, timeS, .016f, true);
+        for (int k = 0; k < (live > 0 ? 1 : samples); k++) r.draw(world, cam, env, W, H, timeS, .016f, true);
+        for (int k = 0; k < int(live * 60); k++) r.draw(world, cam, env, W, H, timeS += 1 / 60.f, 1 / 60.f, false);
         if (withUi) hud(0);
         r.flushUi(W, H);
         fbW = ow;
@@ -1306,7 +1327,9 @@ EMSCRIPTEN_KEEPALIVE void vv_dolly(float s) { onWheel(nullptr, 0, s); }
 EMSCRIPTEN_KEEPALIVE void vv_tap(float x, float y) {
     if (app.ready) app.click({x, y});
 }
-EMSCRIPTEN_KEEPALIVE void vv_sharp(float share) { app.r.sharp = clampv(share, .3f, 1.f); }
+EMSCRIPTEN_KEEPALIVE void vv_sharp(float share) {
+    app.base = clampv(share, .3f, 1.f);
+}  // on small screens with many dots
 EMSCRIPTEN_KEEPALIVE void vv_touch(int on) { app.touch = on; }
 EMSCRIPTEN_KEEPALIVE void vv_language(int portuguese) { app.choose(portuguese); }
 EMSCRIPTEN_KEEPALIVE int vv_state() {
@@ -1316,7 +1339,10 @@ EMSCRIPTEN_KEEPALIVE int vv_state() {
                         : 0;
 }
 }
-static void tick() { app.frame(); }
+static void tick() {
+    app.frame();
+    if (app.ready) app.keepPace(glfwGetTime());
+}
 #endif
 
 #ifdef __EMSCRIPTEN__
@@ -1370,12 +1396,13 @@ int main(int argc, char** argv) {
         else if (a == "--lang") spoken = readLang(next(), lang);
         else if (a == "--batch") batch.push_back(next());
         else if (a == "--samples") app.samples = clampv(std::atoi(next().c_str()), 1, 1024);
+        else if (a == "--live") app.live = float(std::atof(next().c_str()));
         else if (a == "--version") {
             logf("%s\n", VERSION);
             return 0;
         } else {
             logf(
-                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --fullscreen          fill the screen, like F11\n  --version\n");
+                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --live SECONDS        let the town move for so long before the picture is taken, instead of averaging\n  --fullscreen          fill the screen, like F11\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }

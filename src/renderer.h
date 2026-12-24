@@ -27,7 +27,7 @@ struct Quality {
     int shadow = 2048, tex = 1024, impostor = 256;
     float detail = 230;                                  // metres within which buildings are drawn with real windows
     float treeClose = 20, treeNear = 62, treeMid = 200;  // where simpler models of a tree take over
-    float carClose = 18, carNear = 62;                   // and of a car
+    float carClose = 18, carNear = 62, carMid = 130;     // and of a car
     float folkClose = 10, folkNear = 38, crowd = 1;      // and of a person; how many people there are
     bool grass = true, soft = true, relief = true, probe = true;
     int skyW = 3072, skyH = 640, skySteps = 64, seen = 1024;
@@ -44,6 +44,7 @@ struct Quality {
         q.treeMid = 380;
         q.carClose = 32;
         q.carNear = 120;
+        q.carMid = 220;
         q.folkClose = 18;
         q.folkNear = 70;
         q.crowd = 1.25f;
@@ -70,6 +71,7 @@ struct Quality {
         q.treeMid = 110;
         q.carClose = 7;
         q.carNear = 34;
+        q.carMid = 75;
         q.folkClose = 5;
         q.folkNear = 18;
         q.crowd = .6f;
@@ -101,9 +103,11 @@ public:
     float programsDone() const {
         return progStart > 7 ? 1 - float(waiting.size()) / float(std::max<size_t>(started, 1)) : 0;
     }
-    bool textureStep();     // makes one texture per call, true while there is more to do
-    void upload(World& w);  // moves the generated town to the GPU and frees the CPU copies
-    float sharp = 1;        // share of the resolution of the window that is drawn, less on slow machines
+    bool textureStep();      // makes one texture per call, true while there is more to do
+    void upload(World& w);   // moves the generated town to the GPU and frees the CPU copies
+    float sharp = 1;         // share of the resolution of the window that is drawn, less on slow machines
+    float cardMs = 0;        // how long the graphics card works on a picture, 0 where it does not tell
+    void watch(bool begin);  // stands round everything that is drawn for a picture
     // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
     void draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt, bool offline);
     void flushUi(int W, int H);
@@ -124,15 +128,18 @@ private:
     size_t started = 0;              // programs in all
     const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
     std::chrono::steady_clock::time_point askedFrom;
-    GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tNoise = 0, tAux = 0, tGround = 0, tClass = 0, tMini = 0, tImpA = 0,
-           tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0, dCube = 0, vEmpty = 0, plainRead = 0;
+    GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tLeafN = 0, tLamps = 0, tNoise = 0, tAux = 0, tGround = 0, tClass = 0,
+           tMini = 0, tImpA = 0, tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0, dCube = 0,
+           vEmpty = 0, plainRead = 0;
     int texStep = 0, progStart = 0;
     vec3 texAvg[TEX_LAYERS];
     GpuMesh gTer, gSurf, gStat, gWater, gWire, gText, gSign, gUi;
     GLsizei boards = 0;  // corners of gSign that belong to names on boards, which come first
-    GLuint bInst = 0;
+    GLuint bInst = 0, bPick = 0, bTile = 0;
+    std::vector<Inst> standing;              // everything in bInst
+    std::vector<std::vector<uint8_t>> turf;  // where grass grows, in squares of 1, 2, 4 and 8 metres
     struct Prop {
-        GpuMesh lod[3], glass;  // glass: windows of the closest model of a car
+        GpuMesh lod[4], glass;  // glass: windows of the closest model of a car
         vec2 box;
         float tall = 0, wide = 0;
     };
@@ -140,18 +147,25 @@ private:
     std::unordered_map<int, GpuMesh> detail;
     Traffic traffic;
     GLuint bMove = 0;
-    Range moved[CAR_TYPES];
+    Range moved[CAR_TYPES][4],
+        shade[CAR_TYPES];  // of bMove: cars in the picture at each level, and those that throw shadows
     Walkers walkers;
     GLuint bFolk = 0, tMoves = 0;
     GpuMesh folk[FIGURES][3];
     Range shown[2][FIGURES][3];  // of bFolk: for the picture, and for the shadows
     uint64_t frame = 0, detailStamp = 1;
+    GLuint clocks[4] = {0, 0, 0, 0};
+    bool asked4[4] = {false, false, false, false}, running = false;
+    int clock = 0, canTell = -1;
 
     Post post;
     Sky sky;
     Surround surround;
     Sunlight light;
     float night = 0;
+    std::vector<vec4> beamAt, beamTo;  // head lamps of the cars nearby: place and strength, direction
+    mat4 was;                          // the view of the picture before, and its time
+    float timeWas = 0;
     // Shadows in four squares around the camera, each about four times as wide as the one before. They are kept and
     // only drawn again when the camera has moved a part of their width, or the sun has moved.
     struct Square {
@@ -170,20 +184,31 @@ private:
     void common(const Program& p, const mat4& vp, vec3 eye, const Env& e, float time, float number) const;
     void bindTextures() const;
     void bakeImpostors();
+    void placeLamps(const World& w);
     struct Planes {
         vec4 p[6];
+        float len[6];
         bool sees(vec3 lo, vec3 hi, bool skipNear = false) const;
+        bool holds(vec3 c, float r, bool skipNear = false) const;  // a ball that reaches into the picture
     };
     static Planes planesOf(const mat4& m);
-    void instances(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, bool shadow, float maxDist);
-    void impostors(const World& w, const Program& p, const std::vector<int>& vis, vec3 eye, float from);
+    // The standing things that a picture needs, sorted one by one by how closely they are looked at. What is out of
+    // sight is left out, so that the graphics card does not work through leaves that nobody sees.
+    struct Picked {
+        Range lod[I_COUNT][4];  // the last one: pictures of trees, and the simplest cars
+    } picked;
+    enum class For { Picture, Shadow, Mirror };
+    void pick(const World& w, const std::vector<int>& vis, const Planes& pl, vec3 eye, For use, float far);
+    void instances(const Program& p, bool shadow);
+    void impostors(const Program& p);
+    void lawn(const World& w, const Camera& c, const Planes& pl, const View& v, float height);
     void shadows(const World& w, const Camera& c, float ground, bool all);
     void drivers(const World& w, const Camera& c, const Env& e, float ground, float height, float time, float dt,
                  bool still);
     void crowd(const Camera& c, vec3 shadowAt, float shadowReach);
     void person(const Program& p, bool shadow);
     void movers(const Program& p, bool shadow);
-    void panes(const World& w, const Camera& c, const Env& e, const View& v, float time);
+    void panes(const Camera& c, const Env& e, const View& v, float time);
     void mirror(const World& w, const Camera& c, const Env& e, float time, bool all);
     void updateDetail(const World& w, vec3 eye, float ground, bool all);
     void solid(const World& w, const Camera& c, const Env& e, const View& v, float time, float height, float number);

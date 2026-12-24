@@ -115,9 +115,8 @@ const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'
 const level=(()=>{const q=/[?&]quality=([012])/.exec(location.search);if(q)return+q[1];if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
   return/RTX|RX\s?[5-9]\d{3}|GTX 1[06][6-9]0|Arc.*[AB]\d{3}|Apple M\d+ (Pro|Max|Ultra)/i.test(n)?2:/SwiftShader|llvmpipe|Basic Render/i.test(n)?0:1})(),low=level<1;
 const size=()=>{const d=Math.min(devicePixelRatio||1,2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
-// The town is drawn with fewer pixels when the device cannot keep up, and with more again when it can. Text stays sharp.
-let sharp=1,most=1,fine=0;
-const focus=()=>Module._vv_sharp(sharp*(low?Math.min(1,1.5/size()[2]):1));
+// Small machines with a fine screen draw the town with fewer dots than it has. Text stays sharp.
+const focus=()=>Module._vv_sharp(low?Math.min(1,1.5/size()[2]):1);
 var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
   onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.','O modelo parou. Este dispositivo pode não ter memória livre suficiente. Recarregue a página para tentar de novo.'),
   stage(name,from,to,s){$('note').textContent=name;slide(OPEN+(1-OPEN)*from,OPEN+(1-OPEN)*to,s);turn()},   // the program says what comes next
@@ -157,12 +156,6 @@ else{
   }
 }
 addEventListener('resize',()=>{if(up){Module._vv_resize(...size());focus()}});
-let frames=0,since=0,slow=0,shown=0;
-document.addEventListener('visibilitychange',()=>{frames=since=0});
-requestAnimationFrame(function watch(t){
-  if(up&&root.classList.contains('on')&&t-(shown=shown||t)>5000){since=since||t;frames++;if(t-since>3000){const v=frames/(t-since)*1000;slow=v<(low?22:36)?slow+1:0;fine=v>(low?40:80)&&sharp<most?fine+1:0;
-    if(slow>1&&sharp>.45){slow=0;if(sharp<1)most=sharp*.82;sharp=Math.max(.45,sharp*.82);focus()}else if(fine>2){fine=0;sharp=Math.min(most,sharp/.82);focus()}frames=0;since=t}}
-  requestAnimationFrame(watch)});
 cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.','A placa gráfica deixou de desenhar. Recarregue a página para começar de novo.'));
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
 const press=(b,on)=>b.setAttribute('aria-pressed',on);

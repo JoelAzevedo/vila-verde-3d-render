@@ -10,7 +10,8 @@ the bark and twig pictures. The program itself does not need this script: its ou
 Every material becomes two pictures, 1024 x 1024, that repeat without a seam:
   NAME_c.jpg  colour, scaled to the average that the tints in the C++ code expect
   NAME_h.jpg  height, from which the program derives the bumps and the shadows in the joints
-Leaves become a colour picture and a mask.
+Leaves become a colour picture, a mask, and a picture of which way each leaf of the twig faces (red: to the right,
+green: up) and how much light comes through it (blue).
 """
 import os
 import sys
@@ -571,9 +572,13 @@ class Sheet:
         self.c = np.zeros((n, n, 3), np.float32)
         self.a = np.zeros((n, n), np.float32)
         self.h = np.zeros((n, n), np.float32)
+        self.f = np.zeros((n, n, 2), np.float32)  # how far a surface leans to the right and up
+        self.layers = np.zeros((n, n), np.float32)  # leaves lying over each other
+        self.wood = np.zeros((n, n), np.float32)
         self.n = n
 
-    def put(self, c, a, centre, size, angle, shade=1.0, stretch=1.0, wrap=False, z=0.0, anchor=(0.5, 0.5)):
+    def put(self, c, a, centre, size, angle, shade=1.0, stretch=1.0, wrap=False, z=0.0, anchor=(0.5, 0.5), face=None,
+            tilt=(0.0, 0.0)):
         """Lays a cut-out down: size is its height on the sheet, in pixels; angle 0 points up."""
         h, w = a.shape
         s = size / h
@@ -585,11 +590,18 @@ class Sheet:
         x1, y1 = np.ceil(cor.max(0)).astype(int) + 1
         if s < 0.5:  # shrink properly first
             k = max(s * 1.3, 0.02)
-            c, a = [cv2.resize(q, (max(2, int(w * k)), max(2, int(h * k))), interpolation=cv2.INTER_AREA) for q in (c, a)]
+            to = (max(2, int(w * k)), max(2, int(h * k)))
+            c, a = [cv2.resize(q, to, interpolation=cv2.INTER_AREA) for q in (c, a)]
+            if face is not None:
+                face = cv2.resize(face, to, interpolation=cv2.INTER_AREA)
             r = r @ np.float32([[w / a.shape[1], 0], [0, h / a.shape[0]]])
         M = np.concatenate([r, (o - np.float32([x0, y0]))[:, None]], 1)
         pc = cv2.warpAffine(c * a[..., None], M, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR)
         pa = cv2.warpAffine(a, M, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR)
+        if face is not None:
+            f = cv2.warpAffine(face * a[..., None], M, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR)
+            cs, sn = np.cos(angle), np.sin(angle)
+            pf = np.stack([cs * f[..., 0] + sn * f[..., 1] + tilt[0] * pa, cs * f[..., 1] - sn * f[..., 0] + tilt[1] * pa], -1)
         for ox in ((-self.n, 0, self.n) if wrap else (0,)):
             for oy in ((-self.n, 0, self.n) if wrap else (0,)):
                 X0, Y0, X1, Y1 = max(x0 + ox, 0), max(y0 + oy, 0), min(x1 + ox, self.n), min(y1 + oy, self.n)
@@ -603,6 +615,10 @@ class Sheet:
                 self.c[t] = self.c[t] * (1 - sh) * (1 - al) + pc[q] * shade
                 self.a[t] = np.maximum(self.a[t], pa[q])
                 self.h[t] = self.h[t] * (1 - al[..., 0]) + al[..., 0] * z
+                if face is not None:
+                    self.f[t] = self.f[t] * (1 - al) + pf[q]
+                    self.layers[t] += pa[q]
+                    self.wood[t] *= 1 - pa[q]
 
 
 def leaves_of(name, rgb, keep=0.35):
@@ -620,8 +636,17 @@ def leaves_of(name, rgb, keep=0.35):
     return out
 
 
+def faces(h, bend=0.3):
+    """Which way a leaf faces whose surface stands this high, in half widths. Its tip hangs down a little."""
+    n = h.shape[0]
+    dy, dx = np.gradient(cv2.GaussianBlur(h.astype(np.float32), (0, 0), n / 90))
+    v = np.linspace(1, 0, n)[:, None]
+    f = np.stack([-dx * n / 2, dy * n / 2 + bend * (v - 0.35)], -1)
+    return np.clip(f, -0.8, 0.8).astype(np.float32)
+
+
 def one_leaf(kind, n=256):
-    """A drawn leaf outline filled with the surface of a photographed leaf."""
+    """A drawn leaf outline, how light it is, and which way its surface faces."""
     v, u = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, n), indexing="ij")
     if kind == "sickle":
         bend = 0.55 * (v - 0.5) ** 2 * 4 - 0.28
@@ -641,8 +666,9 @@ def one_leaf(kind, n=256):
         d = lobe - r
         mid = np.min([np.where(np.cos(t - k) > 0, np.abs(np.sin(t - k)) * r, 1) for k in (0, 0.95, -0.95, 1.95, -1.95)], 0)
     a = step(-0.02, 0.04, d).astype(np.float32)
-    g = 0.86 + 0.2 * step(0, 0.35, d) - 0.12 * step(0.06, 0.0, mid) + 0.22 * u * (1 if kind != "lobed" else 0.5)
-    return g.astype(np.float32), a
+    g = 0.86 + 0.2 * step(0, 0.35, d) - 0.12 * step(0.06, 0.0, mid)
+    h = 0.42 * mid if kind != "lobed" else 0.34 * np.minimum(mid, 0.3) + 0.1 * np.abs(u)
+    return g.astype(np.float32), a, faces(h)
 
 
 def leaf_heart(n=256):
@@ -654,7 +680,8 @@ def leaf_heart(n=256):
     d = w - np.abs(u)
     a = step(-0.02, 0.05, d).astype(np.float32)
     rib = np.minimum(np.abs(u), np.abs(np.sin((y - np.abs(u) * 0.55) * 14)) * 0.5)
-    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib) + 0.12 * u).astype(np.float32), a
+    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib)).astype(np.float32), a, faces(
+        0.3 * np.abs(u) + 0.07 * np.minimum(rib, 0.3))
 
 
 def leaf_fan(n=256):
@@ -665,7 +692,8 @@ def leaf_fan(n=256):
     rim = 0.92 + 0.05 * np.sin(t * 17) - 0.3 * step(0.09, 0.0, t)
     d = np.minimum(rim - r, (1.02 - t) * r)
     a = step(-0.01, 0.03, d).astype(np.float32)
-    return (0.94 + 0.12 * np.sin(np.arctan2(u, y + 1e-6) * 46) * 0.4 + 0.1 * u).astype(np.float32), a
+    turn = np.arctan2(u, y + 1e-6)
+    return (0.94 + 0.12 * np.sin(turn * 46) * 0.4).astype(np.float32), a, faces(0.12 * np.abs(u) + 0.03 * np.cos(turn * 9) * r)
 
 
 def spray(kind):
@@ -678,7 +706,7 @@ def spray(kind):
              "ginkgo": (0.17, 0.235, 0.05)}
 
     if kind == "palm":
-        g, a = one_leaf("lance")
+        g, a, face = one_leaf("lance")
         mid = n / 2
         for sd in (-1, 1):
             for k in range(70):
@@ -687,7 +715,8 @@ def spray(kind):
                 o = ((0.03 + t * 0.92) * n, mid)
                 ang = np.pi / 2 - sd * (1.12 - 0.55 * t)
                 s.put(g[..., None] * np.array([0.075, 0.115, 0.03], np.float32) * rng.uniform(0.7, 1.25), a, o,
-                      max(l, 0.05) * n, ang, 1.0, 0.017 / max(l, 0.08), anchor=(0.5, 0.99))
+                      max(l, 0.05) * n, ang, 1.0, 0.017 / max(l, 0.08), anchor=(0.5, 0.99), face=face * 1.4,
+                      tilt=(0.15 * (k % 3 - 1), 0.35 * sd))
         cv2.line(s.c, (0, int(mid)), (int(0.97 * n), int(mid)), (0.22, 0.25, 0.08), 9)
         cv2.line(s.a, (0, int(mid)), (int(0.97 * n), int(mid)), 1.0, 9)
         return solid_edges(s)
@@ -703,12 +732,15 @@ def spray(kind):
     if kind in ("oak", "pine", "cypress", "shrub"):
         name = {"cypress": "pine", "shrub": "ash"}.get(kind, kind)
         c, a = cutouts(name)
-        cut = [(recolour(c, a, green[kind], 0.4), a, {"oak": (0.3, 0.97), "ash": (0.42, 0.98)}.get(name, (0.5, 0.98)))]
-        cut.append((cut[0][0][:, ::-1], a[:, ::-1], (1 - cut[0][2][0], cut[0][2][1])))
+        # the light on the photo tells how the leaves lie
+        dy, dx = np.gradient(cv2.GaussianBlur(grey(c) / max(float(grey(c)[a > 0.5].mean()), 1e-3) * a, (0, 0), a.shape[0] / 180))
+        face = np.clip(np.stack([-dx, dy], -1) * a.shape[0] / 45, -0.6, 0.6).astype(np.float32)
+        cut = [(recolour(c, a, green[kind], 0.4), a, {"oak": (0.3, 0.97), "ash": (0.42, 0.98)}.get(name, (0.5, 0.98)), face)]
+        cut.append((cut[0][0][:, ::-1], a[:, ::-1], (1 - cut[0][2][0], cut[0][2][1]), face[:, ::-1] * np.float32([-1, 1])))
     else:
-        g, a = {"plane": lambda: one_leaf("lobed"), "vine": lambda: one_leaf("lobed"), "lime": leaf_heart,
+        g, a, face = {"plane": lambda: one_leaf("lobed"), "vine": lambda: one_leaf("lobed"), "lime": leaf_heart,
                 "ginkgo": leaf_fan, "eucalypt": lambda: one_leaf("sickle"), "olive": lambda: one_leaf("lance")}[kind]()
-        cut = [(g[..., None] * np.array(green[kind], np.float32), a, (0.5, 0.98))]
+        cut = [(g[..., None] * np.array(green[kind], np.float32), a, (0.5, 0.98), face)]
     wood = np.array((0.11, 0.085, 0.05) if kind != "ginkgo" else (0.16, 0.14, 0.1), np.float32)
     down = np.pi  # angle 0 points up
 
@@ -716,15 +748,19 @@ def spray(kind):
         a0, b0 = (int(p[0] * n), int(p[1] * n)), (int(q[0] * n), int(q[1] * n))
         cv2.line(s.c, a0, b0, [float(x) for x in wood * rng.uniform(0.7, 1.1)], max(1, int(w * n)), cv2.LINE_AA)
         cv2.line(s.a, a0, b0, 1.0, max(1, int(w * n)), cv2.LINE_AA)
+        cv2.line(s.wood, a0, b0, 1.0, max(1, int(w * n)), cv2.LINE_AA)
+        cv2.line(s.f, a0, b0, (0.0, 0.0), max(1, int(w * n)), cv2.LINE_AA)
+
+    lean = np.random.default_rng(7)  # numbers of its own, so that the twigs keep their shape
 
     def leaf(p, ang, k, shade):
-        c, a, foot = cut[rng.integers(len(cut))]
+        c, a, foot, face = cut[rng.integers(len(cut))]
         turn = (down - ang + np.pi) % (2 * np.pi) - np.pi  # hanging leaves turn towards the ground
         ang = ang + turn * droop * rng.uniform(0.6, 1.0)
-        tone = shade * rng.choice([0.62, 0.8, 1.0, 1.0, 1.22, 1.42]) * rng.uniform(0.92, 1.08)  # leaves face every way
+        tone = shade * rng.choice([0.62, 0.8, 1.0, 1.0, 1.22, 1.42]) ** 0.55 * rng.uniform(0.92, 1.08)  # old and young ones
         hue = np.array([1.35, 1.1, 0.75], np.float32) if rng.random() < 0.08 else np.array([rng.uniform(0.92, 1.1), 1, 1], np.float32)
         s.put(c * hue, a, (p[0] * n, p[1] * n), size * n * k * rng.uniform(0.75, 1.15), ang, tone,
-              wide * rng.uniform(0.6, 1.0), anchor=foot)
+              wide * rng.uniform(0.6, 1.0), anchor=foot, face=face, tilt=np.clip(lean.normal(0, 0.36, 2), -0.8, 0.8))
 
     stem_at = lambda t: (0.5 + 0.05 * np.sin(t * 3.1), 0.99 - 0.76 * t)
     for depth in (0, 1):  # shoots pointing away from the viewer first, darker
@@ -769,7 +805,9 @@ def solid_edges(s):
         fill[m] = (b / np.maximum(bw, 1e-4)[..., None])[m]
         fw[m] = 1
     solid = a >= 0.5
-    return np.where(solid[..., None], s.c, fill), a
+    f = s.f / np.maximum(1, np.hypot(s.f[..., 0], s.f[..., 1]) / 0.93)[..., None]
+    through = 0.4 ** np.maximum(s.layers - 1, 0) * (1 - np.clip(s.wood, 0, 1))
+    return np.where(solid[..., None], s.c, fill), a, np.dstack([f * 0.5 + 0.5, through])
 
 
 def foliage(times, seeds, rgb):
@@ -877,12 +915,14 @@ def main():
         if only and "leaf_" + name not in only:
             continue
         rng = np.random.default_rng(200 + k)
-        c, a = spray(name)
+        c, a, f = spray(name)
         save(f"{DST}/leaf_{name}_c.jpg", (srgb(c) * 255 + 0.5).astype(np.uint8)[:, :, ::-1], 84)
         save(f"{DST}/leaf_{name}_a.jpg", (a * 255 + 0.5).astype(np.uint8), 82)
-        size = [os.path.getsize(f"{DST}/leaf_{name}_{q}.jpg") for q in "ca"]
+        f = cv2.resize(f.astype(np.float32), (OUT // 2, OUT // 2), interpolation=cv2.INTER_AREA)
+        save(f"{DST}/leaf_{name}_n.jpg", (np.clip(f, 0, 1) * 255 + 0.5).astype(np.uint8)[:, :, ::-1], 86, half=False)
+        size = [os.path.getsize(f"{DST}/leaf_{name}_{q}.jpg") for q in "can"]
         total += sum(size)
-        print(f"leaf {name:9s} {size[0] // 1024:4d} + {size[1] // 1024:4d} KB   covered {a.mean():.2f}")
+        print(f"leaf {name:9s} {size[0] // 1024:4d} + {size[1] // 1024:4d} + {size[2] // 1024:4d} KB   covered {a.mean():.2f}")
     print("total", total // 1024, "KB")
 
 

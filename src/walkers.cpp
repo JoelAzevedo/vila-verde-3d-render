@@ -474,6 +474,7 @@ void Walkers::step(const World& w, const Scene& s, const std::vector<Traffic::Bo
         q.b = MOVE_STAND + (idle - std::floor(idle)) * IDLE_N;
         q.mix = smoothst(0, 1, o.stand);
         q.seed = o.seed;
+        q.was.next({q.p, q.yaw}, o.was);
         shown[size_t(o.figure)].push_back(q);
     }
     if (s.still) g = keep;

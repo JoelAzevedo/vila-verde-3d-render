@@ -31,7 +31,26 @@ static float outline(const Plan& p, float t) {  // width of the crown at a heigh
                 point = std::pow(1 - t, .8f) * std::min(1.f, t * 7);
     return lerp(round, point, p.cone);
 }
-static void branchlet(Mesh& m, Rng& g, const Plan& p, vec3 foot, vec3 axis, float size, vec3 middle, bool bent) {
+// The closest models hang a twig as four pieces of its picture that each turn their own way, not as one flat card.
+static void pieces(Mesh& m, Rng& g, vec3 foot, vec3 axis, vec3 side, vec3 face, float w, float h, vec3 n, Color c) {
+    static const vec4 PART[4] = {
+        {.1f, .1f, .56f, .54f}, {.44f, .12f, .92f, .56f}, {.14f, .46f, .58f, .92f}, {.42f, .5f, .86f, .97f}};
+    for (const vec4& q : PART) {
+        const float u = (q.x + q.z) / 2, v = (q.y + q.w) / 2;
+        const vec3 at = foot + side * ((2 * u - 1) * w) + axis * (v * h) + face * (h * g.range(-.12f, .12f));
+        const vec3 lean = onSphere(g) * .62f, y = normalize(axis + lean),
+                   x = normalize(side + onSphere(g) * .4f - y * dot(side, y));
+        const vec3 X = normalize(x - y * dot(x, y)) * ((q.z - q.x) * w), Y = y * ((q.w - q.y) * h / 2);
+        const uint32_t k = m.vert(at - X - Y, n, M_LEAF, q.x, q.y, c);
+        m.vert(at + X - Y, n, M_LEAF, q.z, q.y, c);
+        m.vert(at + X + Y, n, M_LEAF, q.z, q.w, c);
+        m.vert(at - X + Y, n, M_LEAF, q.x, q.w, c);
+        m.tri(k, k + 1, k + 2);
+        m.tri(k, k + 2, k + 3);
+    }
+}
+static void branchlet(Mesh& m, Rng& g, const Plan& p, vec3 foot, vec3 axis, float size, vec3 middle, bool bent,
+                      bool close = false) {
     axis = normalize(axis);
     vec3 side = normalize(cross(axis, onSphere(g))), face = normalize(cross(side, axis));
     const vec3 tip = foot + axis * size * .6f, d = tip - middle;
@@ -57,6 +76,7 @@ static void branchlet(Mesh& m, Rng& g, const Plan& p, vec3 foot, vec3 axis, floa
         m.tri(k, k + 2, k + 3);
         return;
     }
+    if (close) return pieces(m, g, foot, axis, side, face, w, size, n, c);
     const vec3 half1 = foot + axis * size * .52f + face * size * .05f,
                end = foot + axis * size * .96f + vec3(0, p.hang * size * .22f, 0) - face * size * .06f;
     const vec3 up = normalize(n + axis * .35f), dn = normalize(n - axis * .3f);
@@ -70,13 +90,15 @@ static void branchlet(Mesh& m, Rng& g, const Plan& p, vec3 foot, vec3 axis, floa
 }
 static Mesh grow(Plan p, int lod) {  // 0 for a walker next to it, 1 across the street, 2 farther away
     Mesh m;
+    const bool close = lod == 0;
     if (lod == 0) {
         p.leaf *= .7f;
         p.twigs = p.twigs * 9 / 5;
         p.shell = p.shell * 9 / 5;
     }
     lod = std::max(0, lod - 1);
-    Rng g(p.seed);
+    Rng twigs(p.seed * 977 +
+              5);  // leaves have numbers of their own, so that all models of a tree have the same branches
     const float H = p.high - p.low;
     const vec3 middle(0, (p.low + p.high) / 2 - H * .08f, 0);
     auto at = [&](float az, float t, float k) {
@@ -104,6 +126,7 @@ static Mesh grow(Plan p, int lod) {  // 0 for a walker next to it, 1 across the 
     };
     const float size = p.leaf * (lod ? 1.6f : 1);
     for (int k = 0; k < p.mains; k++) {
+        Rng g(p.seed * 131 + uint64_t(k));
         const float t = (k + .5f) / p.mains, az = k * 2.39996f + g.range(-.35f, .35f),
                     y0 = lerp(p.trunk, top * .97f, std::pow(t, .85f)),
                     te = clampv(lerp(.2f, .97f, t) + g.range(-.08f, .08f), .06f, .98f);
@@ -130,18 +153,18 @@ static Mesh grow(Plan p, int lod) {  // 0 for a walker next to it, 1 across the 
             const int T = lod ? 3 : p.twigs;
             for (int i = 0; i < T; i++) {
                 const vec3 z = mix(q, f, lerp(.3f, 1.f, (i + .6f) / T));
-                branchlet(m, g, p, z, dir * .8f + onSphere(g) * .75f + vec3(0, p.hang * .5f, 0),
-                          size * g.range(.78f, 1.12f), middle, !lod);
+                branchlet(m, twigs, p, z, dir * .8f + onSphere(twigs) * .75f + vec3(0, p.hang * .5f, 0),
+                          size * twigs.range(.78f, 1.12f), middle, !lod, close);
             }
         }
     }
     const int N = lod ? p.shell / 3 : p.shell;
     for (int k = 0; k < N; k++) {  // closes the outline
         const float t = (k + .5f) / N, tt = lerp(.02f, .985f, .5f - .5f * std::cos(t * PI) * .6f + (t - .5f) * .4f),
-                    az = k * 2.39996f + g.range(-.3f, .3f);
-        const vec3 z = at(az, clampv(tt, .02f, .985f), g.range(.66f, .93f)), out = normalize(z - middle);
-        branchlet(m, g, p, z, out * .55f + onSphere(g) * .85f + vec3(0, p.hang * .5f + .1f, 0),
-                  size * g.range(.8f, 1.15f), middle, !lod);
+                    az = k * 2.39996f + twigs.range(-.3f, .3f);
+        const vec3 z = at(az, clampv(tt, .02f, .985f), twigs.range(.66f, .93f)), out = normalize(z - middle);
+        branchlet(m, twigs, p, z, out * .55f + onSphere(twigs) * .85f + vec3(0, p.hang * .5f + .1f, 0),
+                  size * twigs.range(.8f, 1.15f), middle, !lod, close);
     }
     return m;
 }
@@ -211,6 +234,7 @@ static Mesh avenueTree(int lod) {
     const int per = lod == 0 ? 44 : lod == 1 ? 24 : 7;
     std::vector<vec3> crowns;  // the middle of every clump
     auto clump = [&](vec3 c, float R) {
+        Rng g(9000 + crowns.size());  // numbers of its own, so that all models have the same branches
         crowns.push_back(c);
         for (int k = 0; k < per; k++) {
             const float y = 1 - 2 * (float(k) + .5f) / float(per), a = float(k) * 2.39996f + g.range(-.3f, .3f),
@@ -233,6 +257,10 @@ static Mesh avenueTree(int lod) {
                 m.tri(i, i + 2, i + 3);
                 continue;
             }
+            if (lod == 0) {
+                pieces(m, g, o, axis, side, face, w, h, n, col);
+                continue;
+            }
             const vec3 mid = o + axis * h * .52f + face * h * .06f, end = o + axis * h * .95f - vec3(0, h * .1f, 0);
             const uint32_t i = m.vert(o - side * w, n, M_LEAF, 0, 0, col);
             m.vert(o + side * w, n, M_LEAF, 1, 0, col);
@@ -244,7 +272,7 @@ static Mesh avenueTree(int lod) {
         }
     };
     std::function<void(vec3, vec3, float, float, int)> limb = [&](vec3 s, vec3 d, float r, float len, int depth) {
-        const int n = depth == 0 ? (lod > 1 ? 4 : 8) : (lod > 1 ? 2 : 5), sides = std::max(3, S - 2 * depth);
+        const int n = depth == 0 ? 8 : 5, sides = std::max(3, S - 2 * depth), skip = lod > 1 ? 2 : 1;
         std::vector<vec3> line{s - d * (r * .6f)};
         std::vector<float> girth{r * 1.12f};
         for (int i = 0; i < n; i++) {
@@ -252,9 +280,11 @@ static Mesh avenueTree(int lod) {
             d = normalize(d + onSphere(g) * (depth ? .3f : .27f) + vec3(0, depth ? .1f : t > .6f ? .22f : -.02f, 0));
             const vec3 e = s + d * (len / float(n));
             const float r1 = r * (depth ? .78f : .875f);
-            line.push_back(e);
-            girth.push_back(r1);
-            if (depth < 2 && i + 1 < n && (depth ? i == n / 2 : (i >= 3 || lod > 1))) {
+            if ((n - 1 - i) % skip == 0) {
+                line.push_back(e);
+                girth.push_back(r1);
+            }
+            if (depth < 2 && i + 1 < n && (depth ? i == n / 2 : i >= 3)) {
                 const vec3 side = normalize(cross(d, onSphere(g)));
                 limb(e, normalize(d * .5f + side * .85f + vec3(0, .35f, 0)), r1 * (depth ? .6f : .56f),
                      len * g.range(.36f, .5f), depth + 1);
@@ -263,8 +293,8 @@ static Mesh avenueTree(int lod) {
             s = e;
             r = r1;
         }
-        sweep(m, line, girth, sides, p.bark);
-        clump(s, depth ? 1.1f : 1.35f);
+        if (lod < 2 || depth < 2) sweep(m, line, girth, sides, p.bark);
+        if (lod < 2 || depth < 2) clump(s, depth ? 1.1f : 1.35f);
     };
     // trunk, wide at the foot and swollen where it forks
     sweep(m,

@@ -151,7 +151,7 @@ void Air::update(vec3 sd, float clouds, float night) {
             s[3] = 1;
         }
     }
-    sun = transmittance(.12f, sd.y) * (SOLAR / PI);
+    sun = transmittance(.12f, sd.y) * (SOLAR / PI) * vec3(1.04f, 1, .93f);
     // the sky as a light: sum over directions, clouds as a brighter, greyer part of it
     for (vec3& c : sh) c = {0, 0, 0};
     mean = {0, 0, 0};
@@ -183,7 +183,11 @@ void Air::update(vec3 sd, float clouds, float night) {
     // folded with the cosine law and with the constants of the basis, ready for the shader
     const float A[3] = {1, 2.f / 3, .25f};
     const float Y[9] = {.282095f, .488603f, .488603f, .488603f, 1.092548f, 1.092548f, .315392f, 1.092548f, .546274f};
-    for (int i = 0; i < 9; i++) sh[i] = sh[i] * (Y[i] * A[i == 0 ? 0 : i < 4 ? 1 : 2]);
+    for (int i = 0; i < 9; i++) {
+        const vec3 c = sh[i] * (Y[i] * A[i == 0 ? 0 : i < 4 ? 1 : 2]);
+        // a camera that is set for the sun and the shade alike shows the shade less blue than it is
+        sh[i] = mix(c, vec3(1.03f, 1, .95f) * dot(c, {.2126f, .7152f, .0722f}), .36f);
+    }
     auto E = [&](vec3 n) {
         vec3 e = sh[0] + sh[1] * n.y + sh[2] * n.z + sh[3] * n.x + sh[4] * (n.x * n.y) + sh[5] * (n.y * n.z) +
                  sh[6] * (3 * n.z * n.z - 1) + sh[7] * (n.x * n.z) + sh[8] * (n.x * n.x - n.y * n.y);

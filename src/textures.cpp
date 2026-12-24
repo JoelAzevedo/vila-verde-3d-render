@@ -174,6 +174,15 @@ void makeLeaf(int layer, int n, std::vector<uint8_t>& out) {
     }
 }
 
+void makeLeafFaces(int layer, int n, std::vector<uint8_t>& out) {
+    const std::vector<uint8_t> f = picture(std::string("leaf_") + LEAVES[layer] + "_n", n, 3);
+    out.resize(f.size() / 3 * 4);
+    for (size_t q = 0; q < f.size() / 3; q++) {
+        for (size_t k = 0; k < 3; k++) out[q * 4 + k] = f[q * 3 + k];
+        out[q * 4 + 3] = 255;
+    }
+}
+
 void makeNoise(int n, std::vector<uint8_t>& o) {
     o.resize(size_t(n) * n * 4);
     for (int j = 0; j < n; j++)

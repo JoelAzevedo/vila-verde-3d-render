@@ -1,7 +1,7 @@
 // What stands in the long park between the library and the hospital, Praca da Republica and Praca 5 de Outubro: the
 // monument to the dead of the Great War, the tall cross, two fountains, standing stones, the playground, racks, cables
-// and beds. Places come from data/traced.geojson (kinds "monument", "cable", "hedge", "shrubs", "lilies"); sizes were worked
-// out from street-level pictures of 2024 and 2026 by the angle under which each part is seen, see docs/DATA.md.
+// and beds. Places come from data/traced.geojson (kinds "monument", "cable", "hedge", "shrubs", "lilies"); sizes were
+// worked out from street-level pictures of 2024 and 2026 by the angle under which each part is seen, see docs/DATA.md.
 #include "carve.h"
 #include "facade.h"
 #include "models.h"
@@ -908,7 +908,7 @@ void shrubs(const World& w, const Drawn& d, Mesh& m, bool detail) {  // loose bu
         const float q = g.range(.8f, 1.2f);
         const int c = tint >= 0 ? tint : int(std::array<int, 4>{0, 15, 1, 15}[size_t(g.f() * 3.99f)]);
         bush(m, g, toWorld(p, w.floorAt(p) - .05f), r * q, h * g.range(.85f, 1.15f), c,
-             int((detail ? 210.f : 34.f) * r * h / .63f), detail ? .2f : .42f);
+             int((detail ? 360.f : 40.f) * r * h / .63f), detail ? .21f : .42f);
     };
     if (d.f->shape != GeoFeature::Area) {
         for (size_t i = 0; i + 1 < d.r.size(); i++) {

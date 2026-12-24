@@ -22,7 +22,8 @@ enum CarType {
 struct CarMesh {
     Mesh body, glass;  // glass is see-through and is drawn last; only the closest model has any
 };
-// lod 0 for close by, 1 from some 30 m, 2 far away. x points forward, y up, z to the right, the ground is at y = 0.
+// lod 0 for close by, 1 from some 30 m, 2 far away, 3 when it is only a few dots high. x points forward, y up, z to the
+// right, the ground is at y = 0.
 CarMesh carMesh(CarType type, int lod);
 
 struct CarFacts {

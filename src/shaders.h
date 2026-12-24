@@ -23,12 +23,16 @@ inline const char* const COMMON = R"GLSL(
     uniform sampler3D uSeen;
     uniform samplerCube uProbe;  // surroundings of the eye; alpha: how far away, 1 for the sky
     uniform sampler2D uTown;     // height of houses and ground in the middle of the model, 0.5 m a cell
+    uniform sampler2D uLamps;    // first the heads of the street lamps, then for every 4 m of map the four nearest
+    uniform int uBeams;          // cars with their head lamps on: place and strength, direction
+    uniform vec4 uBeamP[6], uBeamD[6];
     uniform int uMode;
     vec3 gFace;                                // the plain surface normal, without texture relief
     float gSky, gDirect;                       // shares of sky light and of sunlight in the result
     float gSunlit;                             // how much of the sun reaches the point
     vec3 gLight;                               // sky light arriving there
     float gMetal = 0., gCoat = 0., gFar = 0.;  // share of bare metal, clear varnish on top, distance to the eye
+    float gThrough = 1.;                       // of a leaf: the share of the light that others over it let through
     float sat(float x) { return clamp(x, 0., 1.); }
     float ss(float a, float b, float x) {
         float t = clamp((x - a) / (b - a), 0., 1.);
@@ -43,6 +47,9 @@ inline const char* const COMMON = R"GLSL(
     float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
     float grain() {  // even noise over the screen, another pattern in every frame
         return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * uFrame, vec2(.06711056, .00583715))));
+    }
+    bool blended(float part) {  // two models of a tree share the dots while one gives way to the other
+        return part != 0. && (fract(grain() + .37) < abs(part)) == (part > 0.);
     }
     vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
     vec2 mapUV(vec3 P) { return (vec2(P.x, -P.z) + MAP_HALF) / (2. * MAP_HALF); }
@@ -121,6 +128,29 @@ inline const char* const COMMON = R"GLSL(
 #endif
         return v;
     }
+    // Inside a crown: sunlight that has come through the leaves above, less of it the deeper the spot lies.
+    float filtered(vec3 P) {
+        vec3 s = vec3(0);
+        int c = 4;
+        for (int i = 0; i < 4; i++) {
+            s = (uShM[i] * vec4(P, 1.)).xyz;
+            if (max(abs(s.x), abs(s.y)) < .95) {
+                c = i;
+                break;
+            }
+        }
+        if (c > 3) return .4;
+        float a = grain() * 2. * PI, sum = 0., deep = 2. / length(vec3(uShM[c][0][2], uShM[c][1][2], uShM[c][2][2])),
+              wide = .35 * length(vec3(uShM[c][0][0], uShM[c][1][0], uShM[c][2][0]));
+        s = s * .5 + .5;
+        for (int i = 0; i < 3; i++) {
+            float t = a + float(i) * 2.0944;
+            float z =
+                textureLod(uShadowZ, vec3(s.xy + vec2(cos(t), sin(t)) * wide * (.35 + .32 * float(i)), float(c)), 0.).r;
+            sum += exp(-max(s.z - z, 0.) * deep * .6);
+        }
+        return sum / 3.;
+    }
     float cloudShade(vec3 P) {
         vec3 q = P - uSun * ((P.y - 60.) / max(uSun.y, .09));
         return textureLod(uCloudSh, q.xz / 6400. + .5, 0.).r;
@@ -160,10 +190,59 @@ inline const char* const COMMON = R"GLSL(
     vec3 ambient(vec3 P, vec3 N, float open) {
         return skyE(N) * open + uWallE * (1. - open) * (.65 + .35 * sat(N.y)) + bounced(P, N);
     }
-    vec3 lampLight(vec3 P, vec3 N) {
-        if (uNight < .01) return vec3(0);
-        float a = textureLod(uAux, mapUV(P), 0.).r;
-        return vec3(1., .62, .31) * a * uNight * .15 * ss(12., 3.5, overGround(P)) * (.45 + .55 * sat(N.y * .7 + .3));
+    // Street lamps and the head lamps of cars. `thin`: leaves let some of the light through. The gloss they leave on a
+    // surface of roughness a comes back in `shine`.
+    vec3 lampLight(vec3 P, vec3 N, vec3 V, float a, float thin, out vec3 shine) {
+        vec3 sum = vec3(0);
+        shine = vec3(0);
+        if (uNight < .01) return sum;
+        vec4 who = texelFetch(uLamps, ivec2(clamp((vec2(P.x, -P.z) + MAP_HALF) / 4., 0., 511.)) + ivec2(0, 16), 0);
+        for (int k = 0; k < 4 + uBeams; k++) {
+            vec4 L = vec4(0);
+            vec3 tone = vec3(1., .72, .43);
+            if (k < 4) {
+                int i = int(who[k]);
+                if (i < 0) continue;
+                L = texelFetch(uLamps, ivec2(i & 511, i >> 9), 0);
+            } else {
+                L = uBeamP[k - 4];
+                tone = vec3(1., .9, .78);
+            }
+            vec3 d = L.xyz - P;
+            float r2 = dot(d, d), r = sqrt(r2), nl, e;
+            d /= r;
+            nl = dot(N, d);
+            if (k < 4) {  // what the lit ground throws back up, into the crowns of the trees
+                float near = sat(1. - (d.x * d.x + d.z * d.z) * r2 / 420.);
+                sum += tone * vec3(1., .97, .9) * L.w * near * near * .0011 * (.6 - .4 * N.y);
+            }
+            nl = max(nl, 0.) + thin * .5 * max(-nl, 0.);
+            if (k < 4) e = ss(.06, .5, d.y) * sat(1. - r2 / 900.);  // they shine downwards only
+            else {
+                vec3 D = uBeamD[k - 4].xyz;  // dipped: hardly anything goes above the lamps
+                e = ss(.78, .985, -dot(d, D)) * mix(.06, 1., ss(.03, -.01, -d.y - .01)) * sat(1. - r2 / 3000.);
+            }
+            e *= e * L.w / (r2 + 2.);
+            if (e < 2e-5) continue;
+#ifdef PROBE
+            if (k < 4) {  // not through houses
+                float t = (.3 + .7 * grain()) / 7.;
+                for (int s = 0; s < 6; s++) {
+                    vec3 q = P + d * r * (t + float(s) / 7.);
+                    if (textureLod(uTown, vec2(q.x, -q.z) / 1024. + .5, 0.).r > q.y + .35) {
+                        e = 0.;
+                        break;
+                    }
+                }
+            }
+#endif
+            sum += tone * e * nl;
+            float h = sat(dot(N, normalize(V + d))), g = a * a + .002, b = h * h * (g - 1.) + 1.;
+            shine += tone * e * min(g / (b * b), 60.) * .25 * step(0., dot(N, d));
+        }
+        sum *= uNight;
+        shine *= uNight;
+        return sum;
     }
 
     // ---- mirrored surroundings
@@ -234,9 +313,11 @@ inline const char* const COMMON = R"GLSL(
             S = dif * L * max(nl, 0.) * under;
             if (trans > 0.) {  // leaves and grass glow when the sun is behind them
                 float back = pow(sat(dot(-V, uSun)), 3.);
-                S += alb * vec3(1.25, 1.3, .5) * L * trans * (max(-nl, 0.) * .6 + .3 * max(nl, 0.) + back * .9);
-                // and some of it wanders on from leaf to leaf into the shade of the crown
-                S += alb * vec3(1.1, 1.25, .4) * uSunCol * cloudShade(P) * step(1.05, trans) * ao * .085;
+                if (trans > 1.05) {
+                    S += alb * vec3(1.35, 1.5, .4) * L * gThrough * (max(-nl, 0.) * .95 + back * .35);
+                    // and some of it wanders on from leaf to leaf into the shade of the crown
+                    S += alb * vec3(1.15, 1.35, .35) * uSunCol * cloudShade(P) * ao * (.03 + .3 * filtered(P));
+                } else S += alb * vec3(1.25, 1.3, .5) * L * trans * (max(-nl, 0.) * .6 + .3 * max(nl, 0.) + back * .9);
             }
             if (nl > 0.) {
                 vec3 H = normalize(V + uSun);
@@ -259,11 +340,13 @@ inline const char* const COMMON = R"GLSL(
         // mirror image of the surroundings, weaker where they are hidden
         vec3 R = reflect(-V, N);
         float so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao) * mix(1., open, ss(.15, .5, rough));
-        vec3 M = mirrored(P, R, rough) * E * more * so * under;
+        vec3 M = mirrored(P, R, rough) * E * more * so * under * (trans > 1.05 ? .45 : 1.);
         if (gCoat > 0.)
             M += mirrored(P, reflect(-V, gCoat > .99 ? N : gFace), .03) * (.04 + .96 * pow(1. - nv, 5.)) * gCoat *
                  mix(1., ao, .6);
-        vec3 X = dif * lampLight(P, N), c = S + A + M + X;
+        vec3 shine, X = dif * lampLight(P, N, V, a, step(.01, trans), shine) * (.4 + .6 * ao);
+        X += shine * (E + gCoat * .06) * ao;
+        vec3 c = S + A + M + X;
         float t = max(lum(c), 1e-5);
         gSky = lum(A + M) / t;
         gDirect = lum(S) / t;
@@ -277,6 +360,10 @@ inline const char* const COMMON = R"GLSL(
     layout(location = 0) out vec4 oC;
 #ifndef ONE
     layout(location = 1) out vec4 oG;
+    layout(location = 2) out vec2 oV;  // where the spot was in the picture before, seen from where it would have been
+#ifdef MOVES
+    in vec3 vHere, vThere;
+#endif
 #endif
     void put(vec3 c, vec3 N) {
         oC = vec4(min(c, vec3(4000.)), 1);
@@ -284,6 +371,10 @@ inline const char* const COMMON = R"GLSL(
         oC.a = max(gFar, 1.6);
 #else
         oG = vec4(octa(N), gSky, gDirect);
+        oV = vec2(0);
+#ifdef MOVES
+        if (min(vHere.z, vThere.z) > .01) oV = (vThere.xy / vThere.z - vHere.xy / vHere.z) * .5;
+#endif
 #endif
     }
 )GLSL";
@@ -305,6 +396,18 @@ inline const char* const OBJ_VS = R"GLSL(
     uniform vec3 uEyeV, uAxle;  // where the axles of a car are, front and rear, and the radius of its wheels
     uniform float uTimeV;
     flat out vec4 vI;
+    vec2 sway(vec3 l, float t) {  // of a tree in the wind: the crown leans, the leaves tremble
+        float q = l.y * l.y * .00045;
+        return (vec2(sin(t * 1.3 + iA.x * .2 + l.y * .3), cos(t * 1.1 + iA.z * .23 + l.x * .4)) * q * 4. +
+                vec2(sin(t * 5. + aP.x * 3. + aP.z * 2.)) * .012) *
+               uSway;
+    }
+#ifdef MOVES
+    layout(location = 7) in vec4 iC;  // place and direction in the picture before
+    uniform mat4 uWas;
+    uniform float uTimeWas;
+    out vec3 vHere, vThere;
+#endif
 #endif
     out vec3 vP;
     out vec3 vN;
@@ -340,15 +443,25 @@ inline const char* const OBJ_VS = R"GLSL(
             w.y -= (iB.z * w.x + iB.w * w.z) / max(.3, 1. - .5 * (iB.z * iB.z + iB.w * iB.w));
         }  // cars lean with the road
         if (uKind == 2) w.y += iB.z * l.x / (4.6 * size);  // rows follow the slope
+#ifdef MOVES
+        vec3 o = iA.xyz + w;
+        if (iC.w < 1e8)
+            o = iC.xyz + vec3(cos(iC.w), 0, -sin(iC.w)) * l.x + vec3(0, w.y, 0) + vec3(sin(iC.w), 0, cos(iC.w)) * l.z;
+#endif
         if (uSway > 0.) {
-            float q = l.y * l.y * .00045 * uSway;
-            w.xz += vec2(sin(uTimeV * 1.3 + iA.x * .2 + l.y * .3), cos(uTimeV * 1.1 + iA.z * .23 + l.x * .4)) * q * 4. +
-                    vec2(sin(uTimeV * 5. + p.x * 3. + p.z * 2.)) * .012 * uSway;
+            w.xz += sway(l, uTimeV);
+#ifdef MOVES
+            o.xz += sway(l, uTimeWas);
+#endif
         }
         vI = vec4(iB.y, iB.z, iB.w, iA.w);
         float d = distance(iA.xyz, uEyeV) * (.92 + .16 * fract(iA.x * .37 + iA.z * .71));
         p = iA.xyz + w;
         n = N;
+#ifdef MOVES
+        vHere = (uWas * vec4(p, 1)).xyw;
+        vThere = (uWas * vec4(o, 1)).xyw;
+#endif
         if (d < uLod.x || d >= uLod.y) {
             gl_Position = vec4(2, 2, 2, 1);
             vP = p;
@@ -372,7 +485,7 @@ inline const char* const OBJ_FS = R"GLSL(
     flat in vec4 vI;
     uniform int uKind;
 #endif
-    uniform sampler2DArray uAlb, uNrm, uLeaf;
+    uniform sampler2DArray uAlb, uNrm, uLeaf, uLeafN;
     uniform float uTexM[TEXN], uRelief[TEXN];
 #ifdef BAKE
     layout(location = 1) out vec4 oN;
@@ -410,6 +523,9 @@ inline const char* const OBJ_FS = R"GLSL(
             st = vec2(ca * st.x + sa * st.y, ca * st.y - sa * st.x);
         }
         vec2 d1 = dFdx(st), d2 = dFdy(st);
+#ifdef INST
+        if (uKind == 3 && blended(vI.y)) discard;
+#endif
         vec2 fw = abs(d1) + abs(d2);
         float eye = distance(P, uEye);
         vec3 flat_ = cross(dp1, dp2);  // sheets seen from behind face the viewer
@@ -491,6 +607,11 @@ inline const char* const OBJ_FS = R"GLSL(
                 gloss *= mix(1., .42, ss(2., 4., (length(d1) + length(d2)) / max(length(dp1) + length(dp2), 1e-6)));
             ao = b.b;
             float hollow = 1. - t.a;
+            if (vM == 19) {  // the inside of a hedge: light finds its way between the leaves
+                trans = 1.1;
+                gThrough = .3;
+                ao = ao * .3 + .3;
+            }
             if (vM >= 4 && vM <= 7 || is(14, 21) || vM == 17)
                 alb *= mix(1., .7 + .6 * (n1 * .6 + n2 * .4), vM == 4 ? .45 : 1.);
             if (vM == 5 || vM == 25) {
@@ -671,8 +792,26 @@ inline const char* const OBJ_FS = R"GLSL(
         blur = .02 + .1 * film * film;
         inSky = room * .6 + vec3(.05, .048, .042) * film;
         inSun = room * .1 + vec3(.03, .028, .024) * film;
-        inLamp = vec3(1., .6, .28) * step(fract(rnd * 7.31), .4 * uNight) * (.55 + .9 * cur) *
-                 (.75 + .5 * fract(rnd * 3.7)) * .13;
+        if (fract(rnd * 7.31) < .4 * uNight) {  // somebody is at home: a room with a lamp under the ceiling
+            vec3 Tx = normalize((dp1 * d2.y - dp2 * d1.y) * (d1.x * d2.y - d1.y * d2.x < 0. ? -1. : 1.)),
+                 O = vec3(p.x - sz.x * (.2 + .6 * fract(rnd * 5.3)), p.y + (sz.y > 1.7 ? .05 : .95), 0.),
+                 D = vec3(-dot(V, Tx), -V.y, max(dot(V, N), .05));
+            D.xy += vec2(lessThan(abs(D.xy), vec2(1e-3))) * 2e-3;
+            vec3 hit = (vec3(D.x > 0. ? 2.1 : -2.1, D.y > 0. ? 2.65 : 0., 3.6) - O) / D;
+            float t = min(hit.x, min(hit.y, hit.z)), r1 = fract(rnd * 11.7), r2 = fract(rnd * 23.9);
+            vec3 q = O + D * t, lamp = vec3(.2 - .4 * r1, 2.2, 1.9), l = lamp - q,
+                 wall = t == hit.y ? (D.y > 0. ? vec3(.8, .78, .74) : vec3(.34, .22, .13))
+                                   : mix(vec3(.76, .7, .58), vec3(.62, .68, .66), r1);
+            if (t < hit.y) {  // a cupboard or a sofa against the wall, a picture above it
+                float u = t == hit.z ? q.x : q.z - 1.8;
+                wall = mix(wall, r2 < .5 ? vec3(.2, .12, .07) : vec3(.25, .28, .33),
+                           step(abs(u + .5 - r1), .5 + .4 * r2) * step(q.y, r2 < .35 ? 1.95 : .85));
+                wall = mix(wall, vec3(.3, .33, .36), step(abs(u - .3), .32) * step(abs(q.y - 1.6), .24) * step(.35, r2));
+            }
+            vec3 tone = r2 > .86 ? vec3(.8, .92, 1.) : mix(vec3(1., .6, .28), vec3(1., .74, .46), r2);
+            float shine = .32 / (.35 + dot(l, l)), globe = ss(.16, .1, length(cross(D, lamp - O)) / length(D));
+            inLamp = tone * (.55 + .6 * r1) * mix(wall * shine * 1.5 + globe * 1.6, vec3(.16), cur * .8);
+        }
     }
     else if (vM == 46) {  // tinted band windows
         float s = a8 * .02, w = max(fw.x, .004), fr = ss(s * .5 - .035 - w, s * .5 - .035 + w, abs(mod(vUV.x, s) - s * .5));
@@ -1007,14 +1146,20 @@ inline const char* const OBJ_FS = R"GLSL(
                                                                                       : vec3(.86, .3, .36));
         alb = t.rgb * mix(vec3(1.16, 1.03, .8), vec3(.88, .98, .95), vC.g) * (.72 + .28 * vC.r);
         trans = 1.15;
-        // the leaves of a twig do not lie flat: each patch the size of a leaf faces its own way
-        vec2 lq = vUV * 11. + vC.g * 31.;
-        float seen = ss(1.1, .35, max(fwidth(lq.x), fwidth(lq.y)));
-        lq += textureLod(uNoise, vUV * .9 + vC.g * 5., 0.).rg * 2.6;
-        vec3 q = vec3(h21(floor(lq)), h21(floor(lq) + 17.3), h21(floor(lq) + 41.9)) - .5;
-        N = normalize(N + q * vec3(1.5, 1.1, 1.5) * mix(.25, 1., seen) * ss(140., 20., eye));
-        gloss = .3;
-        f0 = .035;
+        // the leaves of a twig do not lie flat: each one faces its own way, and we see one side or the other of it
+        vec3 w = textureGrad(uLeafN, vec3(vUV, leaf), d1, d2).xyz, px = dFdx(P), py = dFdy(P),
+             T = (px * d2.y - py * d1.y), B = (py * d1.x - px * d2.x);
+        float turn = d1.x * d2.y - d2.x * d1.y < 0. ? -1. : 1.;
+        T *= turn / max(length(T), 1e-9);
+        B *= turn / max(length(B), 1e-9);
+        vec3 G = normalize(cross(T, B) + N * 1e-4);
+        vec2 l = w.xy * 2. - 1.;
+        if (dot(G, V) < 0.) G = -G, l = -l;
+        vec3 own = T * l.x + B * l.y + G * sqrt(max(1. - dot(l, l), .04));
+        N = normalize(mix(N, normalize(own), .72 * ss(170., 40., eye)));
+        gThrough = w.z;
+        gloss = .36;
+        f0 = .03;
 #ifdef INST
         alb *= mix(vec3(1.16, 1.02, .78), vec3(.86, .98, .92), vI.x) * (.86 + .28 * fract(vI.x * 13.7));
 #endif
@@ -1095,6 +1240,9 @@ inline const char* const FOLK_VS = R"GLSL(
     uniform sampler2D uMoves;
     uniform int uBody;
 #ifndef DARK
+    layout(location = 7) in vec4 iC;  // feet and direction in the picture before
+    uniform mat4 uWas;
+    out vec3 vHere, vThere;
     out vec3 vP;
     out vec3 vN;
     out vec3 vR;
@@ -1137,6 +1285,11 @@ inline const char* const FOLK_VS = R"GLSL(
         vShade = aR.y / 255.;
         vPart = int(aR.x + .5);
         vSeed = iB.w;
+        vec3 o = P;
+        if (iC.w < 1e8)
+            o = iC.xyz + vec3(cos(iC.w), 0, -sin(iC.w)) * q.x + vec3(0, q.y, 0) + vec3(sin(iC.w), 0, cos(iC.w)) * q.z;
+        vHere = (uWas * vec4(P, 1)).xyw;
+        vThere = (uWas * vec4(o, 1)).xyw;
 #endif
         gl_Position = uVP * vec4(P, 1);
     })GLSL";
@@ -1319,6 +1472,17 @@ inline const char* const FOLK_FS = R"GLSL(
 inline const char* const DARK_FS = R"GLSL(
     void main() {})GLSL";
 
+// Colour of meadows and lawns from spot to spot: the ground and the blades that stand on it have to agree.
+inline const char* const MEADOW = R"GLSL(
+    vec3 meadow(sampler2D noise, vec2 g) {
+        float a = textureLod(noise, g * .019, 0.).r, b = textureLod(noise, g * .083 + .3, 0.).g,
+              c = textureLod(noise, g * .31 + .6, 0.).r;
+        vec3 t = vec3(.8, .93, .56) * (.78 + .36 * a) * (.76 + .5 * c);
+        t *= mix(vec3(1), vec3(1.34, 1.1, .82), smoothstep(.5, .74, b));                             // drier
+        return t * mix(vec3(1), vec3(.68, .86, .8), smoothstep(.56, .68, c * .55 + (1. - b) * .5));  // clover
+    }
+)GLSL";
+
 // ---------------------------------------------------------------- ground
 inline const char* const TER_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
@@ -1415,6 +1579,7 @@ inline const char* const TER_FS = R"GLSL(
                 alb = mix(alb, alb * vec3(.5, .72, .42), row * ss(260., 420., dist));
             }
         }
+        if (kind == 0 || kind == 1 || kind == 2) alb *= meadow(uNoise, g);
         if (kind == 0 || kind == 8 || kind == 9 || kind == 13)  // drier patches
             alb = mix(alb, alb * vec3(1.2, 1.02, .68), ss(.5, .72, textureLod(uNoise, g * .011 + .4, 0.).r) * .7);
 #ifdef RELIEF
@@ -1448,9 +1613,13 @@ inline const char* const GRA_VS = R"GLSL(
     uniform vec3 uEyeV;
     uniform float uTimeV;
     uniform sampler2D uHgt, uClassV, uGroundV, uNoiseV;
-    uniform int uSide, uBlades;  // plants along one edge of the field, blades per plant
-    uniform vec4 uField;         // distance between plants, where the field begins and ends, width of a blade
+    layout(location = 5) in vec2 aTile;  // the first of eight by eight plants
+    uniform int uBlades;                 // of one plant
+    uniform vec4 uField;                 // distance between plants, where the field begins and ends, width of a blade
     uniform vec4 uLook;  // where the camera looks on the map, how far behind it plants can be seen, size of a pixel
+    uniform mat4 uWas;
+    uniform float uTimeWas;
+    out vec3 vHere, vThere;
     out vec3 vP;
     out vec3 vN;
     out vec4 vCol;
@@ -1463,11 +1632,13 @@ inline const char* const GRA_VS = R"GLSL(
         vec2 b = texelFetch(uHgt, i, 0).rg;
         return (b.r * 255. + b.g * 65280.) / 200.;
     }
+    vec2 windy(vec2 g, float e, float t) {
+        float gust = textureLod(uNoiseV, g * .021 - vec2(t * .06, t * .023), 0.).r - .4;
+        return vec2(.8, .5) * (gust * .5 + .06 * sin(t * 2.3 + g.x * 1.7 + g.y * 1.3 + e * 6.));
+    }
     void main() {
-        vec2 here = vec2(uEyeV.x, -uEyeV.z), cell = floor(here / uField.x) +
-                                                    vec2(float(gl_InstanceID % uSide), float(gl_InstanceID / uSide)) -
-                                                    float(uSide / 2);
-        int blade = gl_VertexID / 15, v = gl_VertexID % 15;
+        int plant = gl_VertexID / (15 * uBlades), blade = (gl_VertexID / 15) % uBlades, v = gl_VertexID % 15;
+        vec2 here = vec2(uEyeV.x, -uEyeV.z), cell = aTile + vec2(float(plant & 7), float(plant >> 3));
         float a = r1(cell), b = r1(cell + 17.3), f = float(blade);
         float c = r1(cell + 41.7 + f * 3.1), e = r1(cell + 71.9 + f * 5.3), k0 = r1(cell + 7.7 + f * 1.7);
         vec2 g = (cell + vec2(a, b)) * uField.x;
@@ -1475,6 +1646,7 @@ inline const char* const GRA_VS = R"GLSL(
         vP = vec3(0);
         vN = vec3(0, 1, 0);
         vCol = vec4(0);
+        vHere = vThere = vec3(0, 0, 1);
         float d = distance(g, here);
         if (d > uField.z || d < uField.y || dot(g - here, uLook.xy) < -uLook.z || length(g) > REACH_END - 2.) return;
         vec2 o0 = (g + MAP_HALF) / MAP_CELL - .5, o1 = floor(o0),
@@ -1506,6 +1678,7 @@ inline const char* const GRA_VS = R"GLSL(
             wide = cl == 11 ? 7. : 3.;
         }
         h *= .55 + .75 * c;
+        if (cl == 1) h *= .6 + 1.1 * textureLod(uNoiseV, g * .31 + .6, 0.).r;
         h *= clamp((uField.z - d) / (uField.z * .25), 0., 1.) *
              clamp((d - uField.y) / 2. + 1. - step(.01, uField.y), 0., 1.);
         if (h < .015) return;
@@ -1522,8 +1695,7 @@ inline const char* const GRA_VS = R"GLSL(
         float t = v < 12 ? (float(s) + ((w == 2 || w == 4 || w == 5) ? 1. : 0.)) * .38 : (v == 14 ? 1. : .76);
         float an = k0 * 6.2832, bend = (.25 + .75 * e) * h * .8;
         vec2 dr = vec2(cos(an), sin(an)), across = vec2(-dr.y, dr.x);
-        float gust = textureLod(uNoiseV, g * .021 - vec2(uTimeV * .06, uTimeV * .023), 0.).r - .4;
-        vec2 wind = vec2(.8, .5) * (gust * .5 + .06 * sin(uTimeV * 2.3 + g.x * 1.7 + g.y * 1.3 + e * 6.)) * h;
+        vec2 wind = windy(g, e, uTimeV) * h, before = windy(g, e, uTimeWas) * h;
         float reach = max(uField.w * wide * (.7 + .6 * e), d * uLook.w * .75) * (1. - .62 * t) * (v == 14 ? 0. : 1.);
         vec2 off = (dr * bend + wind) * t * t + across * side * reach;
         vP = vec3(g.x + off.x, y + h * t * (1. - .18 * t * bend / h) - .01, -(g.y + off.y));
@@ -1531,10 +1703,16 @@ inline const char* const GRA_VS = R"GLSL(
         vN = normalize(up + vec3(across.x, 0, -across.y) * side * .55 + vec3(0, .5, 0));
         vec3 gc = texture(uGroundV, (g + MAP_HALF) / (2. * MAP_HALF)).rgb;
         vec3 tint = mix(vec3(1), vec3(1.26, 1.1, .7), smoothstep(.5, .75, dry + (e - .5) * .3));
-        vCol = vec4(gc * hue * tint * mix(.62, cl == 1 ? 1.25 : 1.45, t) * (.8 + .4 * c), t);
+        if (cl < 3) tint *= meadow(uNoiseV, g);
+        vCol = vec4(gc * hue * tint * mix(.55, cl == 1 ? 1.25 : 1.45, t) * (.72 + .56 * c), t);
         if (cl != 1 && wide < 2. && r1(cell + 99.1) > .982 && blade == 0 && v > 11)
             vCol.rgb = a > .5 ? vec3(.75, .74, .7) : vec3(.72, .52, .04);
+        if (cl == 1 && blade == 0 && v > 11 && r1(cell + 77.7) > .988 && textureLod(uNoiseV, g * .083 + .3, 0.).g < .5)
+            vCol.rgb = vec3(.62, .6, .54);  // heads of white clover
         gl_Position = uVP * vec4(vP, 1);
+        before = (before - wind) * t * t;
+        vHere = (uWas * vec4(vP, 1)).xyw;
+        vThere = (uWas * vec4(vP + vec3(before.x, 0, -before.y), 1)).xyw;
     })GLSL";
 inline const char* const GRA_FS = R"GLSL(
     in vec3 vP;
@@ -1561,7 +1739,7 @@ inline const char* const IMP_VS = R"GLSL(
     flat out vec3 vR;
     flat out vec3 vU;
     flat out vec3 vF;
-    flat out float vI;
+    flat out vec2 vI;
     void main() {
         vec2 q = vec2(float(gl_VertexID & 1) * 2. - 1., float(gl_VertexID >> 1) * 2. - 1.);
         vec3 c = iA.xyz + vec3(0, uBox.y * iA.w, 0);
@@ -1576,7 +1754,7 @@ inline const char* const IMP_VS = R"GLSL(
         vR = fract(iB.x * 3.) > .5 ? -R : R;
         vU = U;
         vF = F;
-        vI = iB.y;
+        vI = iB.yz;
         gl_Position = uVP * vec4(vP, 1);
         if (d < uLod.x || d >= uLod.y) gl_Position = vec4(2, 2, 2, 1);
     })GLSL";
@@ -1586,15 +1764,16 @@ inline const char* const IMP_FS = R"GLSL(
     flat in vec3 vR;
     flat in vec3 vU;
     flat in vec3 vF;
-    flat in float vI;
+    flat in vec2 vI;
     uniform sampler2DArray uImpA, uImpN;
     void main() {
         vec4 t = texture(uImpA, vT);
+        if (blended(vI.y)) discard;
         if (t.a < .3 || (t.a < .7 && t.a - .3 < grain() * .4)) discard;
         vec3 n = texture(uImpN, vT).xyz * 2. - 1.;
         vec3 N = normalize(vR * n.x + vU * n.y + vF * max(n.z, .05));
         vec3 V = normalize(uEye - vP);
-        vec3 alb = t.rgb * t.rgb * mix(vec3(1.12, 1., .8), vec3(.86, .98, .92), vI) * (.84 + .32 * fract(vI * 13.7));
+        vec3 alb = t.rgb * t.rgb * mix(vec3(1.12, 1., .8), vec3(.86, .98, .92), vI.x) * (.84 + .32 * fract(vI.x * 13.7));
         gFace = normalize(mix(vF, vec3(0, 1, 0), .4));
         vec3 o = shade(vP, N, V, alb, .2, .03, .95, .6);
         if (uMode == 1) o = mix(o, vec3(lum(o)), .75);
@@ -1653,7 +1832,7 @@ inline const char* const SHI_FS = R"GLSL(
     flat in vec3 vR;
     flat in vec3 vU;
     flat in vec3 vF;
-    flat in float vI;
+    flat in vec2 vI;
     uniform sampler2DArray uImpA;
     void main() {
         if (texture(uImpA, vT).a < .4) discard;

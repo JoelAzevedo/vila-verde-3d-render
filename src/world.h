@@ -247,6 +247,9 @@ struct Inst {
     float s = 1;
     float yaw = 0, tint = 0, a = 0, b = 0;
 };  // 32 bytes, fed to the GPU as is
+struct Mover : Inst {
+    Was was;
+};
 struct Range {
     uint32_t first = 0, count = 0;
 };
@@ -422,7 +425,7 @@ public:
     std::vector<Inst> inst;
     std::vector<WireVertex> wires;
     Raster<uint8_t> occ{4096, MAP_CELL / 2, 0};
-    std::vector<uint8_t> groundRGBA, groundClass, lampMap, miniRGBA, heights;
+    std::vector<uint8_t> groundRGBA, groundClass, miniRGBA, heights;
     std::vector<uint8_t> ownGround;              // 1 where the ground was traced from the photo
     std::vector<uint8_t> groundKind;             // for the graphics card: class, direction of the rows, share of paving
     Raster<uint8_t> use{GROUND_N, MAP_CELL, 0};  // LandUse

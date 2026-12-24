@@ -171,7 +171,7 @@ void Target::free() {
     depth = fb = 0;
     w = h = 0;
 }
-bool Target::size(int W, int H, const TexSpec& a, const TexSpec* b, GLuint depthTex, bool ownDepth) {
+bool Target::size(int W, int H, const TexSpec& a, const TexSpec* b, GLuint depthTex, bool ownDepth, const TexSpec* c) {
     W = std::max(1, W);
     H = std::max(1, H);
     if (fb && W == w && H == h) return false;
@@ -187,10 +187,14 @@ bool Target::size(int W, int H, const TexSpec& a, const TexSpec* b, GLuint depth
         tex[1] = tex2D(*b, W, H);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex[1], 0);
     }
+    if (c) {
+        tex[2] = tex2D(*c, W, H);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, tex[2], 0);
+    }
     if (ownDepth) depthTex = depth = tex2D(DEPTH, W, H);
     if (depthTex) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTex, 0);
-    const GLenum bufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-    glDrawBuffers(b ? 2 : 1, bufs);
+    const GLenum bufs[3] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2};
+    glDrawBuffers(c ? 3 : b ? 2 : 1, bufs);
     return true;
 }
 GLuint frameFor(GLuint tex, int level) {

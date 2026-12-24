@@ -2,6 +2,7 @@
 #include "cars.h"
 
 #include <memory>
+#include <unordered_map>
 
 #include "bodywork.h"
 
@@ -1510,6 +1511,54 @@ Design design(CarType t) {
 
 }  // namespace
 
+// A model for far away: corners that lie in the same small cube become one, but keep their colours apart.
+static Mesh coarse(const Mesh& m, float cell) {
+    struct Spot {
+        vec3 p;
+        float n = 0;
+    };
+    std::unordered_map<uint64_t, Spot> spots;
+    std::unordered_map<uint64_t, uint32_t> made;
+    std::vector<uint64_t> in(m.v.size());
+    for (size_t k = 0; k < m.v.size(); k++) {
+        const vec3 p = m.v[k].p;
+        auto part = [&](float x) { return uint64_t(int(std::floor(x / cell)) + 512) & 1023; };
+        in[k] = part(p.x) << 20 | part(p.y) << 10 | part(p.z + cell / 2);
+        Spot& s = spots[in[k]];
+        s.p += p;
+        s.n++;
+    }
+    Mesh o;
+    std::vector<vec3> facing;
+    auto corner = [&](uint32_t k) {
+        const Vertex& v = m.v[k];
+        // walls that face different ways stay apart as well, or the edges would be shaded like a ball
+        const uint64_t way = uint64_t(v.ny > 80 ? 1 : std::abs(int(v.nx)) > std::abs(int(v.nz)) ? 2 : 3);
+        const uint64_t key = in[k] << 32 | uint64_t(v.mat) << 24 | uint64_t(v.c.r >> 5) << 20 |
+                             uint64_t(v.c.g >> 5) << 16 | uint64_t(v.c.b >> 5) << 12 | way;
+        auto [it, fresh] = made.try_emplace(key, uint32_t(o.v.size()));
+        if (fresh) {
+            const Spot& s = spots[in[k]];
+            o.v.push_back(v);
+            o.v.back().p = s.p / s.n;
+            facing.push_back({0, 0, 0});
+        }
+        facing[it->second] += vec3(v.nx, v.ny, v.nz);
+        return it->second;
+    };
+    for (size_t k = 0; k + 2 < m.i.size(); k += 3) {
+        const uint32_t a = m.i[k], b = m.i[k + 1], c = m.i[k + 2];
+        if (in[a] == in[b] || in[b] == in[c] || in[a] == in[c]) continue;
+        const uint32_t x = corner(a), y = corner(b), z = corner(c);
+        o.tri(x, y, z);
+    }
+    for (size_t k = 0; k < o.v.size(); k++) {
+        const vec3 n = normalize(facing[k] + vec3(0, 1e-4f, 0));
+        o.v[k].nx = snorm(n.x), o.v[k].ny = snorm(n.y), o.v[k].nz = snorm(n.z);
+    }
+    return o;
+}
+
 CarMesh carMesh(CarType type, int lod) {
     struct Kept {
         Design d;
@@ -1523,8 +1572,11 @@ CarMesh carMesh(CarType type, int lod) {
         k->d.s.trace();
         k->known = Builder(k->d.s, 0).known();
     }
-    CarMesh m = build(k->d, lod, &k->known);
-    if (lod == 2) k.reset();  // the models are made from the closest to the farthest
+    CarMesh m = build(k->d, std::min(lod, 2), &k->known);
+    if (lod == 3) {
+        m.body = coarse(m.body, .3f);
+        k.reset();  // the models are made from the closest to the farthest
+    }
     return m;
 }
 

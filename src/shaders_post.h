@@ -188,7 +188,7 @@ inline const char* const AIR_FS = R"GLSL(
 // Blends the frame with the ones before it, moved to where the camera has gone since.
 inline const char* const BLEND_FS = R"GLSL(
     in vec2 vQ;
-    uniform sampler2D uNow, uWas, uDepth;
+    uniform sampler2D uNow, uWas, uDepth, uMoves;  // the last: what leaves, cars and people have moved by themselves
     uniform mat4 uBack;
     uniform vec4 uMix;  // weight of the new frame, tolerance, 1 = keep everything, light that is mid-bright
     layout(location = 0) out vec4 oC;
@@ -238,11 +238,12 @@ inline const char* const BLEND_FS = R"GLSL(
             }
         vec2 at = uv + vec2(o) / vec2(n + 1);
         vec4 q = uBack * vec4(at * 2. - 1., z * 2. - 1., 1.);
-        vec2 was = q.xy / q.w * .5 + .5 + uv - at;
-        float w = uMix.x;
+        vec2 own = texelFetch(uMoves, clamp(p + o, ivec2(0), n), 0).rg, was = q.xy / q.w * .5 + .5 + uv - at + own;
+        float quick = min(length(own * vec2(n + 1)) * 4., 1.), w = mix(uMix.x, max(uMix.x, .1), quick);
         if (was.x < 0. || was.y < 0. || was.x > 1. || was.y > 1. || q.w <= 0.) w = 1.;
         m1 /= 9.;
-        vec3 dev = sqrt(max(m2 / 9. - m1 * m1, 0.)) * uMix.y + 1e-4, h = pack(history(was)), r = h - m1, k = abs(r / dev);
+        vec3 dev = sqrt(max(m2 / 9. - m1 * m1, 0.)) * mix(uMix.y, min(uMix.y, 1.05), quick) + 1e-4,
+             h = pack(history(was)), r = h - m1, k = abs(r / dev);
         float over = max(k.x, max(k.y, k.z));
         if (over > 1.) h = m1 + r / over;
         oC = vec4(unpack(mix(h, c, w)), 1.);
@@ -326,16 +327,18 @@ inline const char* const FINAL_FS = R"GLSL(
         c = clamp(c + (c * 4. - a - b - d - e) * uLook.z, lo, hi);
         c = mix(c, textureLod(uGlow, uv, 0.).rgb / 7., uLook.y);  // seven sizes of blur, added up
         float ev = clamp((log2(.2 / uLook.x) - texelFetch(uAdapt, ivec2(0), 0).r) * uLook.w, -.9, .9);
-        c *= uLook.x * exp2(ev) * mix(1.4, 1.1, uNight) *
-             mix(vec3(1), vec3(.84, 1.06, 1.02), uNight);  // dusk is blue, not mauve
+        c *= uLook.x * exp2(ev) * mix(1.52, 1.1, uNight) *
+             mix(vec3(1), vec3(.93, 1.02, 1.03), uNight);  // dusk is blue, not mauve
         vec2 r = vQ * vec2(.82, .74);
         c *= 1. - .26 * smoothstep(.25, 1.25, dot(r, r));
         c = agx(c);
         c = max(c, vec3(0));
         float l = max(lum(c), 1e-4), k = pow(l, .3);  // a little more contrast than the neutral curve
         c = mix(c * k, pow(c, vec3(1.34)), .42);
+        c = clamp(c, 0., 1.);
+        c = mix(c, c * c * (3. - 2. * c), .24);
         l = lum(c);
-        c = l + (c - l) * mix(1.25, 1.06, uNight);
+        c = l + (c - l) * mix(1.22, 1.06, uNight);
         c += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .010) * smoothstep(.4, .05, l)) *
              (1. - .5 * uNight);
         c = clamp(unagx(c), 0., 1.);

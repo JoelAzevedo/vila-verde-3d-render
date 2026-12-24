@@ -96,6 +96,15 @@ struct vec4 {
     float x = 0, y = 0, z = 0, w = 0;
 };
 
+struct Was {  // where something that moves was in the picture before
+    vec3 p;
+    float yaw = 1e9f;                // this much: it stood where it stands now
+    void next(Was now, Was& last) {  // `now` becomes the past of the next picture
+        *this = length(last.p - now.p) < 3 ? last : Was();
+        last = now;
+    }
+};
+
 struct mat4 {  // column-major, like OpenGL
     float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     float& at(int r, int c) { return m[c * 4 + r]; }

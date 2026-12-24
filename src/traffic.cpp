@@ -191,7 +191,10 @@ void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt
         const vec3 m = w.ter.normal(c.p);
         bodies.push_back({c.p, c.d, c.v, carFacts(c.type).length / 2, carFacts(c.type).width / 2, c.type,
                           int(cars[c.type].size()), c.who});
-        cars[c.type].push_back({toWorld(c.p, z + .012f), 1 + c.roll, std::atan2(c.d.y, c.d.x), c.tint, m.x, m.z});
+        Mover o;
+        static_cast<Inst&>(o) = {toWorld(c.p, z + .012f), 1 + c.roll, std::atan2(c.d.y, c.d.x), c.tint, m.x, m.z};
+        o.was.next({o.p, o.yaw}, c.was);
+        cars[c.type].push_back(o);
     }
 }
 

@@ -39,17 +39,19 @@ struct TexSpec {
     bool linear = true, mips = false, repeat = false;
 };
 constexpr TexSpec HDR{GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT}, RGBA8{GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE},
-    GREY8{GL_R8, GL_RED, GL_UNSIGNED_BYTE}, DEPTH{GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, false};
+    MOVED{GL_RG16F, GL_RG, GL_HALF_FLOAT, false}, GREY8{GL_R8, GL_RED, GL_UNSIGNED_BYTE},
+    DEPTH{GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, false};
 void texParams(GLenum target, bool linear, bool mips, bool repeat, bool aniso = false);
 GLuint tex2D(const TexSpec& s, int w, int h, const void* data = nullptr, bool aniso = false);
 GLuint texLayers(GLenum target, const TexSpec& s, int w, int h, int layers);  // 2D array or 3D
 void bindTex(int unit, GLenum target, GLuint id);
 
-// A picture to draw into: up to two colour textures and a depth texture. Allocated again when the size changes.
+// A picture to draw into: up to three colour textures and a depth texture. Allocated again when the size changes.
 struct Target {
-    GLuint fb = 0, tex[2] = {0, 0}, depth = 0;
+    GLuint fb = 0, tex[3] = {0, 0, 0}, depth = 0;
     int w = 0, h = 0;
-    bool size(int W, int H, const TexSpec& a, const TexSpec* b = nullptr, GLuint depthTex = 0, bool ownDepth = false);
+    bool size(int W, int H, const TexSpec& a, const TexSpec* b = nullptr, GLuint depthTex = 0, bool ownDepth = false,
+              const TexSpec* c = nullptr);
     void bind() const {
         glBindFramebuffer(GL_FRAMEBUFFER, fb);
         glViewport(0, 0, w, h);

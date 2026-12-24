@@ -25,7 +25,7 @@ public:
     // `still`: places the cars for a picture without moving time on.
     void step(const World& w, vec3 eye, float height, float hours, float dt, bool still,
               const std::vector<OnFoot>& people);
-    std::array<std::vector<Inst>, CAR_TYPES> cars;
+    std::array<std::vector<Mover>, CAR_TYPES> cars;
     std::vector<Body> bodies;
 
 private:
@@ -41,6 +41,7 @@ private:
         float roll = 0;                                      // of the wheels
         CarType type = CAR_SMALL;
         bool on = false;
+        Was was;
     };
     std::vector<std::vector<Link>> out;
     std::vector<int> starts;

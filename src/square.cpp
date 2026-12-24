@@ -120,10 +120,10 @@ static const Plant& plantOf(const std::string& n) {
     auto i = P.find(n);
     return i == P.end() ? P.at("green") : i->second;
 }
-static void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint) {
+static void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint, float open = 1) {
     const vec3 a = normalize(out * .8f + onUnit(g) * .75f), x = normalize(cross(a, onUnit(g))) * (size * .5f);
     const vec3 n = normalize(out + vec3(0, .5f, 0));
-    const Color c(int(g.range(170, 255)), int(g.range(90, 165)), tint * 16, LF_SHRUB);
+    const Color c(int(g.range(170, 255) * open), int(g.range(90, 165)), tint * 16, LF_SHRUB);
     const uint32_t k = m.vert(p - x, n, M_LEAF, 0, 0, c);
     m.vert(p + x, n, M_LEAF, 1, 0, c);
     m.vert(p + x + a * size, n, M_LEAF, 1, 1, c);
@@ -181,7 +181,7 @@ static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Pl
         }
         const bool bloom = t.bloom >= 0 && out.y > .5f && g.f() < .4f;
         twig(m, g, toWorld(p, z(p) + up), normalize(out), (g.range(.12f, .17f) + t.loose) * fine,
-             bloom ? t.bloom : t.leaf);
+             bloom ? t.bloom : t.leaf, .6f + .4f * clampv(up / h, 0.f, 1.f));
     }
 }
 void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const std::string& plant,
@@ -204,8 +204,9 @@ void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count,
         const float y = 1 - (float(k) + .5f) / float(count) * 1.8f, a = float(k) * 2.39996f,
                     q = std::sqrt(std::max(0.f, 1 - y * y));
         const vec3 d(q * std::cos(a), y, q * std::sin(a));
-        const vec3 p = foot + vec3(d.x * r, h * (.5f + .5f * y), d.z * r) * g.range(.8f, .97f);
-        twig(m, g, p, d, size * g.range(.8f, 1.2f), tint);
+        const float in = g.range(.78f, .97f);
+        const vec3 p = foot + vec3(d.x * r, h * (.5f + .5f * y), d.z * r) * in;
+        twig(m, g, p, d, size * g.range(.8f, 1.2f), tint, clampv(.66f + .2f * y + (in - .87f) * 1.6f, .4f, 1.f));
     }
 }
 

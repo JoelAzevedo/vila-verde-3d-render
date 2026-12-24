@@ -176,6 +176,7 @@ inline const char* const SKY_FS = R"GLSL(
     uniform mat4 uInv;
     layout(location = 0) out vec4 oC;
     layout(location = 1) out vec4 oG;
+    layout(location = 2) out vec2 oV;
     void main() {
         vec4 a = uInv * vec4(vQ, 1, 1), e = uInv * vec4(vQ, -1, 1);
         vec3 d = normalize(a.xyz / a.w - e.xyz / e.w);
@@ -197,6 +198,7 @@ inline const char* const SKY_FS = R"GLSL(
         } else c = below(d, c * k.a + k.rgb);
         oC = vec4(c, 1);
         oG = vec4(.5, .5, 0, 0);
+        oV = vec2(0);
     })GLSL";
 
 // ---------------------------------------------------------------- light among the houses

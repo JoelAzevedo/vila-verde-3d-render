@@ -48,6 +48,7 @@ private:
         std::vector<vec2> way;
         size_t next = 0;
         bool on = false;
+        Was was;
     };
     const People* figures = nullptr;
     Ways ways;

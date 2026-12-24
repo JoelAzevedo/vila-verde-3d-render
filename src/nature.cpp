@@ -578,24 +578,8 @@ void World::vegetation() {
 
 void World::props() {
     Rng g(99);
-    const int N = GROUND_N;
-    lampMap.assign(size_t(N) * N, 0);
-    std::vector<float> lit(size_t(N) * N, 0);
     auto lamp = [&](vec2 p, vec2 d, IT t) {
-        if (!in(p, 1)) return;
-        add(t, p, 1, std::atan2(d.y, d.x));
-        vec2 c = p + d * (t == I_LAMP ? 1.8f : 0.f);
-        float R = t == I_LAMP ? 17.f : 14.f;
-        Raster<uint8_t> k(1, 1);
-        const auto cell = [](float v) { return int((v + MAP_HALF) / MAP_CELL); };
-        const int i0 = cell(c.x - R), i1 = cell(c.x + R), j0 = cell(c.y - R), j1 = cell(c.y + R);
-        for (int j = std::max(0, j0); j <= std::min(N - 1, j1); j++)
-            for (int i = std::max(0, i0); i <= std::min(N - 1, i1); i++) {
-                float q =
-                    length(vec2((float(i) + .5f) * MAP_CELL - MAP_HALF, (float(j) + .5f) * MAP_CELL - MAP_HALF) - c) /
-                    R;
-                if (q < 1) lit[size_t(j) * N + size_t(i)] += (1 - q) * (1 - q) * .95f;
-            }
+        if (in(p, 1)) add(t, p, 1, std::atan2(d.y, d.x));
     };
     for (auto& r : roads) {
         if (!r.urban || !drivable(r.cls) || r.bridge || r.cls == RC::Service) continue;
@@ -650,7 +634,6 @@ void World::props() {
         vec2 p = vec2(15.5f, 21) + vec2(1.95f, 6.05f) * float(k);
         if (!(occ.get(p) & (OC_BUILD | OC_ROAD | OC_TREE))) add(I_BENCH, p, 1, 1.28f + PI);
     }
-    for (size_t i = 0; i < lit.size(); i++) lampMap[i] = uint8_t(clampv(lit[i], 0.f, 1.f) * 255);
     // cars: mapped car parks half full, some along residential kerbs
     auto car = [&](vec2 p, float yaw) {
         if (!in(p, 2)) return;

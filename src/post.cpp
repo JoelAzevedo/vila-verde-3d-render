@@ -29,7 +29,7 @@ static float halton(int i, int b) {
 vec2 Post::shift(int frame) const { return {halton(frame % 64 + 1, 2) - .5f, halton(frame % 64 + 1, 3) - .5f}; }
 
 void Post::open(int w, int h) {
-    if (scene.size(w, h, HDR, &RGBA8, 0, true)) {
+    if (scene.size(w, h, HDR, &RGBA8, 0, true, &MOVED)) {
         blended = 0;
         corners.size((w + 1) / 2, (h + 1) / 2, HDR);
         soft.size((w + 1) / 2, (h + 1) / 2, HDR);
@@ -131,6 +131,8 @@ void Post::finish(const View& v, const PostSettings& s, GLuint out, int w, int h
     pBlend.set("uNow", 0);
     pBlend.set("uWas", 1);
     pBlend.set("uDepth", 2);
+    bindTex(3, GL_TEXTURE_2D, scene.tex[2]);
+    pBlend.set("uMoves", 3);
     pBlend.set("uBack", back);
     const float weight = exact ? 1 / (n + 1) : std::max(1 / (n + 1), still ? .05f : .1f);
     pBlend.set("uMix", vec4{weight, still ? 1.7f : 1.05f, exact ? 1.f : 0.f, s.exposure * 1.5f});

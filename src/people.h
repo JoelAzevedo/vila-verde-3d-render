@@ -32,6 +32,7 @@ struct People {
 struct Shown {
     vec3 p;
     float yaw = 0, a = 0, b = 0, mix = 0, seed = 0;
+    Was was;
 };
 inline float sizeOf(float seed) {  // nobody is quite as tall as the next one
     const float t = seed * 57.31f;
