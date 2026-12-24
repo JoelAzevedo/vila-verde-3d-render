@@ -36,6 +36,7 @@ Sempre a mais recente / Always the newest:
   e o material dos verdadeiros.
 - **A entrada sul**: a coluna dos preços, as bandeiras e o canteiro de flores do posto de combustível. **O largo do hospital**, com o
   relvado e a rampa, e **a rua a poente da Praça 5 de Outubro**, com os plátanos entre os carros.
+- **O programa para Windows** ficou mais pequeno: os dados do mapa e das figuras vão comprimidos.
 
 As outras fachadas e as novas histórias vêm a seguir.
 
@@ -58,6 +59,7 @@ As outras fachadas e as novas histórias vêm a seguir.
   material of the real ones.
 - **The southern gate**: the price pillar, the flags and the flower bed of the filling station. **The forecourt of the hospital** with
   its lawn and drive, and **the street west of Praça 5 de Outubro** with the plane trees between the cars.
+- **The Windows program** is smaller: the data of the map and the figures travel squeezed.
 
 The other fronts and the new stories come next.
 

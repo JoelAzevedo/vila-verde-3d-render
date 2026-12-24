@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include "stb_image.h"
 
 namespace vv {
 
@@ -21,19 +22,29 @@ void useConsole() {}
 void complain(const std::string& text) { std::fprintf(stderr, "%s\n", text.c_str()); }
 #endif
 
+// Files that end in ".z" were squeezed by tools/pack_data.py for the downloads.
+static std::string unpacked(const std::string& path, std::string s, bool* ok) {
+    if (path.size() < 2 || path.compare(path.size() - 2, 2, ".z") != 0) return s;
+    int n = 0;
+    char* p = stbi_zlib_decode_malloc_guesssize(s.data(), int(s.size()), int(s.size()) * 4, &n);
+    if (ok && !p) *ok = false;
+    s.assign(p ? p : "", p ? size_t(n) : 0);
+    std::free(p);
+    return s;
+}
 std::string readFile(const std::string& path, bool* ok) {
     if (!path.empty() && path[0] == '>') {
         std::string s;
         const bool got = packedFile(path.substr(1), &s);
         if (ok) *ok = got;
-        return s;
+        return unpacked(path, std::move(s), ok);
     }
     std::ifstream f(path, std::ios::binary);
     if (ok) *ok = bool(f);
     if (!f) return {};
     std::stringstream s;
     s << f.rdbuf();
-    return s.str();
+    return unpacked(path, s.str(), ok);
 }
 std::string findData(const std::string& name) {
     static const char* roots[] = {
@@ -45,8 +56,10 @@ std::string findData(const std::string& name) {
     for (const char* r : roots) {
         std::string p = std::string(r) + name;
         if (std::ifstream(p).good()) return p;
+        if (std::ifstream(p + ".z").good()) return p + ".z";
     }
-    if (packedFile(name, nullptr)) return ">" + name;
+    for (const char* end : {"", ".z"})
+        if (packedFile(name + end, nullptr)) return ">" + name + end;
     return {};
 }
 

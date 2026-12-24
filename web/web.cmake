@@ -10,12 +10,15 @@ target_link_options(vila_verde PRIVATE -O3 -fno-exceptions
   "SHELL:-s USE_GLFW=3" "SHELL:-s USE_WEBGL2=1" "SHELL:-s FULL_ES3=0" "SHELL:-s MIN_WEBGL_VERSION=2" "SHELL:-s MAX_WEBGL_VERSION=2"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s INITIAL_MEMORY=402653184" "SHELL:-s ${STACK_OPTION}=5242880"
   --no-entry "SHELL:-s ENVIRONMENT=web" "SHELL:-s ASSERTIONS=0"
-  "SHELL:--embed-file ${DATA}/vila_verde.osm@/data/vila_verde.osm" "SHELL:--embed-file ${DATA}/terrain_srtm1.asc@/data/terrain_srtm1.asc" "SHELL:--embed-file ${DATA}/fonts@/data/fonts" "SHELL:--embed-file ${DATA}/textures@/data/textures")
-foreach(NAME buildings.geojson landuse.geojson traced.geojson centre.geojson heights.csv stories.json people.bin figures.bin)
-  if(EXISTS ${DATA}/${NAME})
+  "SHELL:--embed-file ${DATA}/fonts@/data/fonts" "SHELL:--embed-file ${DATA}/textures@/data/textures")
+foreach(NAME vila_verde.osm terrain_srtm1.asc buildings.geojson landuse.geojson traced.geojson centre.geojson heights.csv stories.json people.bin figures.bin)
+  if(NAME IN_LIST VV_SQUEEZED)
+    target_link_options(vila_verde PRIVATE "SHELL:--embed-file ${VV_PACKED}/${NAME}.z@/data/${NAME}.z")
+  elseif(EXISTS ${DATA}/${NAME})
     target_link_options(vila_verde PRIVATE "SHELL:--embed-file ${DATA}/${NAME}@/data/${NAME}")
   endif()
 endforeach()
+set_target_properties(vila_verde PROPERTIES LINK_DEPENDS "${VV_PACK_TO}")
 set_target_properties(vila_verde PROPERTIES SUFFIX ".js" OUTPUT_NAME "vila_verde")
 set(WEB ${CMAKE_SOURCE_DIR}/web)
 set(FONTS ${DATA}/fonts/Inter-Medium-latin.ttf ${DATA}/fonts/Inter-SemiBold-latin.ttf)

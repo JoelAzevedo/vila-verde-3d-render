@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Draws windows/icon.ico, the icon of the Windows program: the sun behind a tiled gable on a green hill.
 
-pip install cairocffi && python3 tools/make_icon.py
+    pip install cairocffi && python3 tools/make_icon.py
 """
-
 import io
 import math
 import struct
@@ -23,27 +22,27 @@ def draw(n):
     c.close_path()
     c.clip()
     sky = cairo.LinearGradient(0, 0, 0, 256)
-    sky.add_color_stop_rgb(0, 0.16, 0.45, 0.66)
-    sky.add_color_stop_rgb(0.75, 0.66, 0.85, 0.92)
+    sky.add_color_stop_rgb(0, .16, .45, .66)
+    sky.add_color_stop_rgb(.75, .66, .85, .92)
     c.set_source(sky)
     c.paint()
-    c.set_source_rgb(1, 0.86, 0.50)
+    c.set_source_rgb(1, .86, .50)
     c.arc(190, 74, 27, 0, 2 * math.pi)
     c.fill()
-    c.set_source_rgb(0.20, 0.47, 0.27)  # the far hill
+    c.set_source_rgb(.20, .47, .27)  # the far hill
     c.move_to(0, 168)
     c.curve_to(60, 118, 120, 132, 256, 184)
     c.line_to(256, 256)
     c.line_to(0, 256)
     c.fill()
-    c.set_source_rgb(0.97, 0.95, 0.90)  # the house
+    c.set_source_rgb(.97, .95, .90)  # the house
     c.rectangle(62, 126, 132, 104)
     c.fill()
     c.move_to(62, 127)
     c.line_to(128, 74)
     c.line_to(194, 127)
     c.fill()
-    c.set_source_rgb(0.79, 0.31, 0.20)  # its roof
+    c.set_source_rgb(.79, .31, .20)  # its roof
     c.set_line_width(22)
     c.set_line_join(cairo.LINE_JOIN_MITER)
     c.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -51,14 +50,14 @@ def draw(n):
     c.line_to(128, 69)
     c.line_to(208, 134)
     c.stroke()
-    c.set_source_rgb(0.16, 0.33, 0.36)  # door and windows
+    c.set_source_rgb(.16, .33, .36)  # door and windows
     c.rectangle(112, 172, 32, 58)
     c.fill()
     if n >= 32:
         for x in (78, 154):
             c.rectangle(x, 150, 24, 26)
         c.fill()
-    c.set_source_rgb(0.29, 0.60, 0.32)  # the meadow in front
+    c.set_source_rgb(.29, .60, .32)  # the meadow in front
     c.move_to(0, 226)
     c.curve_to(80, 206, 170, 214, 256, 228)
     c.line_to(256, 256)
@@ -79,7 +78,7 @@ def bitmap(n):  # the older form, which every part of Windows reads
     rows = b""
     for y in range(n - 1, -1, -1):
         for x in range(n):
-            b, g, r, a = data[y * stride + x * 4 : y * stride + x * 4 + 4]
+            b, g, r, a = data[y * stride + x * 4:y * stride + x * 4 + 4]
             rows += bytes((b * 255 // a, g * 255 // a, r * 255 // a, a) if a else (0, 0, 0, 0))
     mask = b"\0" * ((n + 31) // 32 * 4 * n)
     return struct.pack("<IiiHHIIiiII", 40, n, n * 2, 1, 32, 0, len(rows) + len(mask), 0, 0, 0, 0) + rows + mask
