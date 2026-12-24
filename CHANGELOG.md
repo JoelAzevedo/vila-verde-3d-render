@@ -11,6 +11,40 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.4.0
+
+2026-12-24 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.4.0/vila-verde-2.4.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.4.0/vila-verde-2.4.0-windows.exe)
+
+**Português**
+
+- **Andar a pé como num jogo na primeira pessoa.** Depois de carregar em `F`, o rato vira a cabeça sem ser preciso premir nada;
+  `Esc` solta-o e um clique volta a prendê-lo. `W` `A` `S` `D` andam, `Shift` corre, `Espaço` salta, `C` baixa-se, o botão
+  direito aproxima e `E` abre a história do sítio que está à frente. O passo arranca e trava depressa, mas não de repente.
+- **Ao longo das paredes já não se treme nem se fica preso.** As casas têm agora linhas exatas em vez de uma grelha de 20 cm. Em
+  1123 fachadas, nove em cada dez passagens ficam a menos de 1 mm de uma linha reta. Antes, a cabeça abanava em média 17 cm.
+  Postes e esquinas pequenas contornam-se sozinhos.
+- **O rato à sua medida.** `+` e `-` mudam a velocidade do rato, e `B` liga ou desliga o movimento da cabeça.
+- **Voar** também ganhou balanço: arranca e trava aos poucos.
+- **Sem soluços.** O pormenor das ruas é preparado antes de começar, e os caminhos das pessoas são calculados aos poucos.
+- **Entre a biblioteca e o tribunal** havia um triângulo de relva que não existe. Está agora calcetado, como na fotografia
+  aérea de 2025, com os três blocos de granito onde as lajes encontram a calçada.
+
+**English**
+
+- **Walking works like in a first-person game.** Once you press `F`, the mouse turns your head without holding a button; `Esc`
+  frees it and a click takes it back. `W` `A` `S` `D` walk, `Shift` runs, `Space` jumps, `C` crouches, the right button looks
+  closer, and `E` opens the story of the place in front of you. Your pace picks up and stops quickly, but not all at once.
+- **No more shaking or getting caught along walls.** Houses now have exact lines instead of a grid of 20 cm. Along 1,123 fronts,
+  nine in ten walks stay within 1 mm of a straight line. Before, the view shook by 17 cm on average. You slip round posts and
+  small corners by yourself.
+- **The mouse as you like it.** `+` and `-` change its speed, and `B` turns the movement of the head on or off.
+- **Flying** has some momentum too: it picks up and slows down little by little.
+- **No hiccups.** The detail of the streets is made ready before the start, and the ways of the people are worked out bit by bit.
+- **Between the library and the courthouse** there was a triangle of grass that does not exist. It is paved now, as in the
+  aerial photo of 2025, with the three granite blocks where the slabs meet the setts.
+
 ## 2.3.0
 
 2026-12-24 ·

@@ -61,6 +61,14 @@ private:
     Goal* goal(vec2 from, float nearest, float farthest, vec2 ahead);
     bool onward(One& o);  // to the next place
     bool place(const World& w, size_t k, const Scene& s, float nearest, float farthest);
+    struct Quest {  // a way that is being looked for, a little with every picture
+        int who = -1;
+        One as;  // somebody new, who appears when there is a way
+        bool fresh = false;
+        Goal* to = nullptr;
+    } quest;
+    bool ask(size_t who, const One& o, bool fresh);
+    void answer(const World& w);
     void walk(const World& w, size_t k, float dt, const std::vector<Traffic::Body>& cars);
     void follow(const World& w, size_t k, float dt);
     void residents(const Scene& s, float reach, float busy);

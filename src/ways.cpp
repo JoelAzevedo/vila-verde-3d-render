@@ -25,9 +25,17 @@ const Crossing* Ways::crossing(vec2 p, float margin) const {
     return nullptr;
 }
 
-void Ways::work(int si, int sj) const {
+void Ways::work(int si, int sj, int rows) const {
     const World& w = *world;
-    auto q = std::make_unique<Square>();
+    const int here = sj * SIDE + si;
+    std::unique_ptr<Square> q;
+    int row = 0;
+    if (partAt == here) {
+        q = std::move(part);
+        row = partRow;
+        partAt = -1;
+    } else q = std::make_unique<Square>();
+    const int end = std::min(T, row + rows);
     const vec2 lo = w.occ.centre(si * T, sj * T), mid = lo + vec2(T, T) * (STEP / 2);
     std::vector<const Crossing*> zebra;
     for (auto& c : w.crossings)
@@ -39,7 +47,7 @@ void Ways::work(int si, int sj) const {
         bounds(a.p.outer, from_, to);
         if (from_.x < lo.x + T * STEP && to.x > lo.x && from_.y < lo.y + T * STEP && to.y > lo.y) parking.push_back(&a);
     }
-    for (int j = 0; j < T; j++)
+    for (int j = row; j < end; j++)
         for (int i = 0; i < T; i++) {
             const size_t at = size_t(j) * T + size_t(i);
             q->effort[at] = 0;
@@ -73,20 +81,23 @@ void Ways::work(int si, int sj) const {
             q->effort[at] = uint8_t(clampv(e * UNIT, 1.f, 255.f));
             q->height[at] = int16_t(z * 50);
         }
-    squares[size_t(sj) * SIDE + size_t(si)] = std::move(q);
+    if (end < T) {
+        part = std::move(q);
+        partAt = here;
+        partRow = end;
+    } else squares[size_t(here)] = std::move(q);
 }
 
-bool Ways::prepare(vec2 p, float reach) {
+void Ways::prepare(vec2 p, float reach) {
+    if (partAt >= 0) return work(partAt % SIDE, partAt / SIDE, 14);
     const int si = world->occ.ix(p.x) / T, sj = world->occ.ix(p.y) / T, R = int(reach / (T * STEP)) + 1;
     for (int r = 0; r <= R; r++)
         for (int v = -r; v <= r; v++)
             for (int u = -r; u <= r; u += std::abs(v) == r || !r ? 1 : 2 * r) {
                 const int i = si + u, j = sj + v;
                 if (i < 0 || j < 0 || i >= SIDE || j >= SIDE || squares[size_t(j) * SIDE + size_t(i)]) continue;
-                work(i, j);
-                return true;
+                return work(i, j, 14);
             }
-    return false;
 }
 
 uint8_t Ways::cell(int i, int j, int* height) const {
@@ -115,11 +126,24 @@ float Ways::along(vec2 a, vec2 b) const {
     return sum / float(n + 1) * l;
 }
 
-bool Ways::find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out) {
-    out.clear();
+void Ways::put(int i, int j, float c, uint8_t way) {
+    const size_t k = size_t(j) * W + size_t(i);
+    if (seen[k] == round && cost[k] <= c) return;
+    seen[k] = round;
+    cost[k] = c;
+    from[k] = way;
+    const float u = float(std::abs(i - bi)), v = float(std::abs(j - bj));
+    guess[k] = c + STEP * (std::max(u, v) + .4142f * std::min(u, v)) * 1.25f;
+    open.push_back({guess[k], int(k)});
+    std::push_heap(open.begin(), open.end(), std::greater<>());
+}
+static const int U[8] = {1, 1, 0, -1, -1, -1, 0, 1}, V[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+
+bool Ways::begin(vec2 a, vec2 b, uint32_t taste) {
     const auto& g = world->occ;
     const vec2 mid = (a + b) / 2;
-    const int oi = g.ix(mid.x) - W / 2, oj = g.ix(mid.y) - W / 2;
+    oi = g.ix(mid.x) - W / 2;
+    oj = g.ix(mid.y) - W / 2;
     auto spot = [&](vec2 p, int& i, int& j) {  // the closest cell where one can stand
         const int pi = g.ix(p.x), pj = g.ix(p.y);
         for (int r = 0; r < 4; r++)
@@ -132,41 +156,25 @@ bool Ways::find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out) {
                     }
         return false;
     };
-    int ai, aj, bi, bj;
+    int ai, aj;
+    open.clear();
     if (!spot(a, ai, aj) || !spot(b, bi, bj)) return false;
     round++;
-    using Open = std::pair<float, int>;
-    std::vector<Open> open;
-    auto later = [](const Open& x, const Open& y) { return x.first > y.first; };
-    auto far = [&](int i, int j) {
-        const float u = float(std::abs(i - bi)), v = float(std::abs(j - bj));
-        return STEP * (std::max(u, v) + .4142f * std::min(u, v)) * 1.25f;
-    };
-    auto put = [&](int i, int j, float c, uint8_t way) {
-        const size_t k = size_t(j) * W + size_t(i);
-        if (seen[k] == round && cost[k] <= c) return;
-        seen[k] = round;
-        cost[k] = c;
-        from[k] = way;
-        guess[k] = c + far(i, j);
-        open.push_back({guess[k], int(k)});
-        std::push_heap(open.begin(), open.end(), later);
-    };
-    static const int U[8] = {1, 1, 0, -1, -1, -1, 0, 1}, V[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    liking = taste;
+    left = 40000;
     put(ai, aj, 0, 8);
-    int left = 40000;
-    bool found = false;
+    return true;
+}
+int Ways::search(int cells) {
     while (!open.empty() && left-- > 0) {
-        std::pop_heap(open.begin(), open.end(), later);
-        const Open top = open.back();
+        if (cells-- <= 0) return 0;
+        std::pop_heap(open.begin(), open.end(), std::greater<>());
+        const auto top = open.back();
         open.pop_back();
         const int i = top.second % W, j = top.second / W;
         const size_t k = size_t(top.second);
         if (top.first > guess[k] + 1e-4f) continue;
-        if (i == bi && j == bj) {
-            found = true;
-            break;
-        }
+        if (i == bi && j == bj) return 1;
         int z = 0;
         const float here = float(cell(oi + i, oj + j, &z));
         for (int d = 0; d < 8; d++) {
@@ -177,12 +185,22 @@ bool Ways::find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out) {
             if (!c || std::abs(up - z) > LEDGE || ((d & 1) && (!cell(oi + i, oj + v) || !cell(oi + u, oj + j))))
                 continue;
             const uint64_t h =
-                mix64((uint64_t(uint32_t((oi + u) >> 4)) << 40) ^ (uint64_t(uint32_t((oj + v) >> 4)) << 16) ^ taste);
+                mix64((uint64_t(uint32_t((oi + u) >> 4)) << 40) ^ (uint64_t(uint32_t((oj + v) >> 4)) << 16) ^ liking);
             const float like = 1 + .3f * float(h & 255) / 255;
             put(u, v, cost[k] + (here + float(c)) / (2 * UNIT) * STEP * (d & 1 ? 1.4142f : 1.f) * like, uint8_t(d));
         }
     }
-    if (!found) return false;
+    return -1;
+}
+bool Ways::find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out) {
+    out.clear();
+    if (!begin(a, b, taste) || search(1 << 30) < 1) return false;
+    result(out);
+    return true;
+}
+void Ways::result(std::vector<vec2>& out) const {
+    const auto& g = world->occ;
+    out.clear();
     std::vector<vec2> all;
     for (int i = bi, j = bj;;) {
         all.push_back(g.centre(oi + i, oj + j));
@@ -212,7 +230,6 @@ bool Ways::find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out) {
         k = good;
         out.push_back(all[k]);
     }
-    return true;
 }
 
 }  // namespace vv

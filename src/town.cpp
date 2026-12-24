@@ -411,7 +411,8 @@ void World::occupancy() {
         else if (b.landmark) mark(b.fp, OC_AREA, 6.f);
     // the square in front of the town hall and the one north of the library
     mark(plaza, OC_AREA);
-    square = {{-22, 19.5f}, {-7, 19}, {15, 12}, {20, 5}, {26, 5}, {44, 62}, {29.5f, 60}, {-9, 72.5f}, {-9.4f, 62}};
+    square = {{-22, 19.5f}, {-20.7f, 12}, {-19.2f, 15.5f}, {-9.8f, 12.6f}, {-8.6f, 15.2f}, {15.6f, 7.9f},
+              {23.9f, 5},   {26, 5},      {44, 62},        {29.5f, 60},    {-9, 72.5f},    {-9.4f, 62}};
     mark(square, OC_AREA);
     for (auto& b : buildings) {
         Building c = b;
@@ -821,13 +822,7 @@ void World::infill() {
         const Paths street = unite(unite(pCarriage, pSett), pWalk);
         for (auto& q : intersect(inflate(unite(fronts), 9), inflate(street, 7))) pApron.push_back(q);
     }
-    Paths green = pBed;  // what is drawn as garden is not paved
-    for (auto& d : drawn) {
-        static const std::set<std::string> SOFT = {"lawn",  "garden", "meadow", "dry",      "soil",   "crop",
-                                                   "scrub", "gravel", "dirt",   "vineyard", "orchard"};
-        if (SOFT.count(d.kind) || (d.kind == "paved" && !d.f->get("look").empty())) green.push_back(toPath(d.r));
-    }
-    green = unite(green);
+    const Paths green = gardensDrawn();
     Paths ap =
         subtract(subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark), green);
     // in the town the pavement goes on to the walls of the houses
@@ -841,6 +836,16 @@ void World::infill() {
     dr = intersect(dr, circle);
     drapeAll(dr, cSurf, M_PAVER, Color(206, 198, 186), .015f);
     pDrive = dr;
+}
+
+// What is drawn as a garden: no pavement goes over it.
+Paths World::gardensDrawn() const {
+    static const std::set<std::string> SOFT = {"lawn",  "garden", "meadow", "dry",      "soil",   "crop",
+                                               "scrub", "gravel", "dirt",   "vineyard", "orchard"};
+    Paths out = pBed;
+    for (auto& d : drawn)
+        if (SOFT.count(d.kind) || (d.kind == "paved" && !d.f->get("look").empty())) out.push_back(toPath(d.r));
+    return unite(out);
 }
 
 // The building at a point, or within a distance of it; canopies are walked under and do not count.

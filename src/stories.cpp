@@ -96,6 +96,14 @@ int Stories::closest() const {
         if (!all[k].read && (best < 0 || length(all[k].at - here) < length(all[size_t(best)].at - here))) best = int(k);
     return best;
 }
+int Stories::beside() const {
+    if (passing >= 0) return passing;
+    int best = -1;
+    float near = 40;
+    for (size_t k = 0; k < all.size(); k++)
+        if (const float d = length(all[k].at - here); d < near) near = d, best = int(k);
+    return best;
+}
 int Stories::over(vec2 p) const {
     for (size_t k = spots.size(); k-- > 0;)
         if (spots[k].b.has(p)) return int(k);
@@ -299,7 +307,8 @@ void Stories::panel(Ui& u, const View& v, std::vector<Box>& used) {
             passing = -1;
             return;
         }
-        const std::string n = all[size_t(passing)].name[l], t = tr("Read its story", "Ler a história");
+        const std::string n = all[size_t(passing)].name[l], t = v.held ? tr("E: read its story", "E: ler a história")
+                                                                       : tr("Read its story", "Ler a história");
         const float a = v.font.width(n, 15 * S), b = v.font.width(t, 14 * S, 1), w = a + b + 66 * S, x = (W - w) / 2,
                     y = v.word;
         const Box box{x, y, x + w, y + 40 * S};

@@ -103,11 +103,12 @@ public:
     float programsDone() const {
         return progStart > 7 ? 1 - float(waiting.size()) / float(std::max<size_t>(started, 1)) : 0;
     }
-    bool textureStep();      // makes one texture per call, true while there is more to do
-    void upload(World& w);   // moves the generated town to the GPU and frees the CPU copies
-    float sharp = 1;         // share of the resolution of the window that is drawn, less on slow machines
-    float cardMs = 0;        // how long the graphics card works on a picture, 0 where it does not tell
-    void watch(bool begin);  // stands round everything that is drawn for a picture
+    bool textureStep();              // makes one texture per call, true while there is more to do
+    void upload(World& w);           // moves the generated town to the GPU and frees the CPU copies
+    size_t prepare(const World& w);  // makes the close-up geometry of every place; the bytes that takes
+    float sharp = 1;                 // share of the resolution of the window that is drawn, less on slow machines
+    float cardMs = 0;                // how long the graphics card works on a picture, 0 where it does not tell
+    void watch(bool begin);          // stands round everything that is drawn for a picture
     // The same for each part of the work, only while somebody looks at the numbers.
     enum Part { P_SHADOWS, P_MIRROR, P_HOUSES, P_THINGS, P_GRASS, P_GROUND, P_SKY, P_AIR, P_FINISH, PARTS };
     bool perPart = false;
@@ -148,7 +149,8 @@ private:
         float tall = 0, wide = 0;
     };
     Prop props[I_COUNT];
-    std::unordered_map<int, GpuMesh> detail;
+    std::unordered_map<int, GpuMesh> detail;  // close-up geometry that is drawn now
+    std::unordered_map<int, GpuMesh> made;    // all of it, made before the start so that nothing halts on the way
     Traffic traffic;
     GLuint bMove = 0;
     Range moved[CAR_TYPES][4],
@@ -157,7 +159,7 @@ private:
     GLuint bFolk = 0, tMoves = 0;
     GpuMesh folk[FIGURES][3];
     Range shown[2][FIGURES][3];  // of bFolk: for the picture, and for the shadows
-    uint64_t frame = 0, detailStamp = 1;
+    uint64_t frame = 0;
     GLuint clocks[4][PARTS] = {};
     uint32_t waits[4] = {0, 0, 0, 0};  // the parts of each picture whose time is not known yet
     int clock = 0, canTell = -1, running = -1;

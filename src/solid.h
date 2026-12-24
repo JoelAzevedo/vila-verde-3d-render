@@ -2,6 +2,7 @@
 // and the head of a person is laid out on a fine grid, taken from the very shapes that are drawn.
 #pragma once
 #include "mesh.h"
+#include "outline.h"
 
 namespace vv {
 
@@ -17,6 +18,7 @@ public:
     vec2 nearest(vec2 p, float r, float within) const;  // the closest place with room; p itself if there is none
     float roof(vec2 p) const;                           // height of what is built there, -1e9 where nothing is
     float stair(vec2 p) const;  // height of a stair or a low slab above the ground there, else -1e9
+    Outline lines;              // the same obstacles for whoever looks through the camera, see onfoot.h
 
 private:
     static constexpr float CELL = .2f;

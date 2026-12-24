@@ -34,7 +34,8 @@ public:
         float word;         // where the word on what one passes stands
         vec2 mouse;
         float dt;
-        bool low;  // near the ground, where one passes by the places
+        bool low;   // near the ground, where one passes by the places
+        bool held;  // the mouse belongs to the view, so there is no pointer: a key opens what is beside one
     };
     std::vector<Story> all;
 
@@ -44,6 +45,7 @@ public:
     bool links(vec2 p) const;         // a click there does something
     bool wheel(vec2 p, double turn);  // leafs through the card; false when the mouse is elsewhere
     bool named(vec3 p) const;         // a marker already tells the name of that landmark
+    int beside() const;               // the story one is passing, or the closest within 40 m, or -1
     // The card, the list or a word on what one passes; then the markers, where nothing else stands. `used` receives
     // both.
     void panel(Ui& u, const View& v, std::vector<Box>& used);

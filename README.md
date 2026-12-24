@@ -151,12 +151,8 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 
 | Tecla | Ação |
 |---|---|
+| `F` | Andar a pé ou voar |
 | `W` `A` `S` `D` ou setas | Mover |
-| Arrastar com o rato | Olhar em volta |
-| `Q` `E` | Descer e subir |
-| `Shift` | Mais depressa |
-| Roda do rato | Avançar ou recuar; a andar a pé, faz zoom |
-| `F` | Andar a pé ou voar. A pé, os olhos ficam a 1,70 m do chão, sobem-se escadas e passeios, e tudo o resto trava ou desvia: paredes, muros, árvores, canteiros, postes, carros, pessoas. A voar, passa-se por cima dos telhados, mas não através das casas |
 | `1` a `9`, `0` | Ir para um ponto de interesse; `0` mostra tudo |
 | `T`, `Shift` `T` | Mais tarde ou mais cedo no dia |
 | `Y`, `Shift` `Y` | Uma semana depois ou antes. O sol fica onde está em Vila Verde nessa data |
@@ -170,7 +166,28 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 | Clique numa marca verde | Ler a história do sítio |
 | `I`, `Enter` | Lista das histórias; ir para a seguinte |
 | `H` | Mostrar estes controlos |
-| `F11`, `Esc` | Ecrã inteiro; fechar o cartão, depois sair |
+| `F11`, `Esc` | Ecrã inteiro; fechar o cartão, soltar o rato, depois sair |
+
+**A pé** é como num jogo na primeira pessoa. Os olhos ficam a 1,70 m do chão, sobem-se escadas e passeios, e tudo o resto trava
+ou desvia: paredes, muros, árvores, canteiros, postes, carros, pessoas.
+
+| Tecla | Ação |
+|---|---|
+| Rato | Olhar em volta. `Esc` solta o rato e um clique volta a prendê-lo |
+| `Shift`, `Espaço`, `C` | Correr, saltar, baixar-se |
+| Botão direito | Ver mais de perto |
+| `E` ou um clique | Ler a história do sítio que está à frente |
+| `+`, `-` | Velocidade do rato; também com `--mouse 1.5` ao iniciar o programa |
+| `B` | A cabeça acompanha os passos, ou não |
+
+**A voar**, passa-se por cima dos telhados, mas não através das casas.
+
+| Tecla | Ação |
+|---|---|
+| Arrastar com o rato | Olhar em volta |
+| `Q` `E` | Descer e subir |
+| `Shift` | Mais depressa |
+| Roda do rato | Avançar ou recuar |
 
 Os pontos de interesse são a biblioteca (1), a Praça do Município (2), a igreja matriz (3), a capela de Santo António (4),
 a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o hospital (8) e a escola secundária (9).
@@ -183,8 +200,9 @@ a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o
 
 Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 4129 pontos do mapa até
 1 km da biblioteca. O maior erro é de 2,7 cm. Compara também o terreno já acabado, com as ruas niveladas, com 614 pontos do
-levantamento topográfico: o desvio típico é de 27 cm. Por fim, percorre 50 km a pé e 100 km no ar em direções ao acaso e
-confirma que nunca se entra num edifício. `ctest --test-dir build` faz a mesma verificação.
+levantamento topográfico: o desvio típico é de 27 cm. Anda encostado a 1123 fachadas e mede quanto a vista se afasta de uma
+linha reta. Por fim, percorre 100 km a pé e 100 km no ar em direções ao acaso, aos saltos e a correr, e confirma que nunca se
+entra num edifício nem se fica preso. `ctest --test-dir build` faz a mesma verificação.
 
 | Da biblioteca até | Modelo | Real |
 |---|---|---|
@@ -249,7 +267,8 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 | `src/nature.cpp`, `src/models.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e bancos |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | Os modelos dos carros, a partir das suas curvas; o trânsito |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | As figuras das pessoas e os seus movimentos; o que fazem; por onde vão |
-| `src/solid.cpp` | Tudo em que se pode esbarrar, numa grelha de 20 cm, e as escadas que se podem subir |
+| `src/solid.cpp`, `src/outline.cpp` | Tudo em que se pode esbarrar e as escadas que se podem subir; as linhas exatas à volta de cada coisa |
+| `src/onfoot.cpp` | Andar, correr, saltar e deslizar ao longo das paredes |
 | `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Cor do céu, nuvens, posição do sol |
 | `src/surround.cpp` | Quanto céu se vê de cada sítio e quanta luz lhe devolve o que está à volta |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Desenho: sombras, reflexos, neblina, fusão de fotogramas, curva de tons |
@@ -414,12 +433,8 @@ Windows PC yet. It has not been tried on macOS.
 
 | Key | Action |
 |---|---|
+| `F` | Walk or fly |
 | `W` `A` `S` `D` or arrows | Move |
-| Drag with the mouse | Look around |
-| `Q` `E` | Down and up |
-| `Shift` | Faster |
-| Wheel | Move forward or back; zoom while walking |
-| `F` | Walk or fly. On foot, your eyes are 1.70 m above the ground, stairs and kerbs can be climbed, and everything else stops you or makes you slide along it: walls, fences, trees, flower beds, posts, cars, people. In the air you pass over the roofs, not through the houses |
 | `1` to `9`, `0` | Go to a landmark; `0` is the view of everything |
 | `T`, `Shift` `T` | Later or earlier in the day |
 | `Y`, `Shift` `Y` | A week later or earlier. The sun stands where it does in Vila Verde on that date |
@@ -433,7 +448,28 @@ Windows PC yet. It has not been tried on macOS.
 | Click a green marker | Read the story of the place |
 | `I`, `Enter` | List of the stories; go to the next one |
 | `H` | Show these controls |
-| `F11`, `Esc` | Full screen; close the card, then quit |
+| `F11`, `Esc` | Full screen; close the card, free the mouse, then quit |
+
+**On foot** it works like a first-person game. Your eyes are 1.70 m above the ground, stairs and kerbs can be climbed, and
+everything else stops you or makes you slide along it: walls, fences, trees, flower beds, posts, cars, people.
+
+| Key | Action |
+|---|---|
+| Mouse | Look around. `Esc` frees the mouse and a click takes it back |
+| `Shift`, `Space`, `C` | Run, jump, crouch |
+| Right button | Look closer |
+| `E` or a click | Read the story of the place in front of you |
+| `+`, `-` | Speed of the mouse; also with `--mouse 1.5` when starting the program |
+| `B` | Your head moves with your steps, or not |
+
+**In the air** you pass over the roofs, but not through the houses.
+
+| Key | Action |
+|---|---|
+| Drag with the mouse | Look around |
+| `Q` `E` | Down and up |
+| `Shift` | Faster |
+| Wheel | Move forward or back |
 
 The landmarks are the library (1), Praça do Município (2), the new parish church (3), the chapel of Santo António (4), Praça da
 República (5), the fairground (6), the fire station (7), the hospital (8) and the secondary school (9).
@@ -446,8 +482,9 @@ República (5), the fairground (6), the fire station (7), the hospital (8) and t
 
 This compares the model with distances on the WGS84 ellipsoid, the one GPS uses, for all 4,129 map points up to 1 km from the
 library. The largest error is 2.7 cm. It also compares the finished ground, with its levelled streets, with 614 points of the
-survey: the typical difference is 27 cm. Last, it goes 50 km on foot and 100 km through the air in random directions and makes
-sure that it never ends up inside a building. `ctest --test-dir build` runs the same check.
+survey: the typical difference is 27 cm. It walks along 1,123 fronts and measures how far the view strays from a straight line.
+Last, it goes 100 km on foot and 100 km through the air in random directions, running and jumping, and makes sure that it never
+ends up inside a building and never gets stuck. `ctest --test-dir build` runs the same check.
 
 | From the library to | Model | Real |
 |---|---|---|
@@ -512,7 +549,8 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `src/nature.cpp`, `src/models.cpp` | Fields, woods, street furniture and names; trees, lamps and benches |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | The models of the cars, from their curves; the traffic |
 | `src/people.cpp`, `src/walkers.cpp`, `src/ways.cpp` | The figures of the people and how they move; what they do; which way they take |
-| `src/solid.cpp` | Everything one can bump into, on a grid of 20 cm, and the stairs one can climb |
+| `src/solid.cpp`, `src/outline.cpp` | Everything one can bump into and the stairs one can climb; the exact lines round each thing |
+| `src/onfoot.cpp` | Walking, running, jumping and gliding along walls |
 | `src/air.cpp`, `src/sky.cpp`, `src/sun.cpp` | Colour of the sky, clouds, position of the sun |
 | `src/surround.cpp` | How much sky each place sees and how much light its surroundings throw back |
 | `src/renderer.cpp`, `src/post.cpp`, `src/gpu.cpp`, `src/shaders*.h` | Drawing: shadows, mirror images, haze, frame blending, tone curve |

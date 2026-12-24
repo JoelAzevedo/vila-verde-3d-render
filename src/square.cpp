@@ -14,6 +14,9 @@ static const float LIFT = .13f;      // the slabs lie as high as a kerb
 static const Ring WEST = {{-31, 7.5f},      {-35.1f, 5.2f},   {-36, 0},         {-38.5f, -8},
                           {-39.75f, -11},   {-42, -15.5f},    {-43.5f, -18},    {-36.6f, -21.9f},
                           {-28.2f, -24.1f}, {-32.5f, -36.1f}, {-35.5f, -43.5f}, {-37.2f, -48.4f}};
+// where the slabs meet the setts of the square in the north, on one level
+static const Ring NORTH = {{-28.2f, 12.7f}, {-20.7f, 12},   {-19.2f, 15.5f},
+                           {-9.8f, 12.6f},  {-8.6f, 15.2f}, {15.6f, 7.9f}};
 static const vec2 LAMPS[] = {{13.3f, -21.8f}, {6.7f, -43.6f}, {.9f, -62.4f}, {-4.4f, -79.4f}, {-9.9f, -97.5f}};
 
 static vec3 onUnit(Rng& g) {
@@ -44,9 +47,7 @@ void World::raisePlaza() {
              {-22.2f, -103.8f}, {-21.3f, -100.7f}, {-49.6f, -92.1f}, {-53.7f, -84.7f},  {-47.7f, -64.8f},
              {-46.9f, -62.1f},  {-41.8f, -63.7f},  {-37.3f, -48.6f}};
     for (size_t i = WEST.size(); i-- > 0;) plaza.push_back(WEST[i]);
-    for (vec2 p : {vec2(-28.2f, 12.7f), vec2(-20.7f, 12), vec2(-19.2f, 15.5f), vec2(-9.8f, 12.6f), vec2(-8.6f, 15.2f),
-                   vec2(15.6f, 7.9f)})
-        plaza.push_back(p);
+    plaza.insert(plaza.end(), NORTH.begin(), NORTH.end());
     makeCCW(plaza);
     avenue.clear();
     for (int k = 0; k <= 36; k++) avenue.push_back(ter.at(KERB + SOUTH * (float(k) * 5 - 60) + EAST * 2.f));
@@ -56,7 +57,8 @@ void World::raisePlaza() {
         for (int i = 0; i < Terrain::N; i++) {
             const vec2 p = ter.pos(i, j);
             if (length(p - vec2(-14, -46)) > 95) continue;
-            const float d = distToRing(plaza, p), w = along(WEST, p), z = platform(p);
+            const float d = distToRing(plaza, p), w = along(WEST, p), n = along(NORTH, p),
+                        z = platform(p) + (LIFT - .02f) * (1 - smoothst(3.6f, 9, n));
             float& h = ter.H(i, j);
             if (inside(plaza, p)) h = w < 7.2f ? std::min(h, z - .1f) : z;
             else if (d < 9 && w > d + .5f) h = lerp(z, h, smoothst(0, 9, d));

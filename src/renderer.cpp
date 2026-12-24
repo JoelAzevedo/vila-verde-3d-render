@@ -870,6 +870,19 @@ void Renderer::lawn(const World& w, const Camera& c, const Planes& pl, const Vie
     }
 }
 
+size_t Renderer::prepare(const World& w) {
+    size_t bytes = 0;
+    if (q.level < 1) return 0;  // phones have better uses for their memory
+    Mesh m;
+    for (size_t c = 0; c < w.chunks.size(); c++) {
+        if (!w.chunks[c].used || w.chunks[c].buildings.empty()) continue;
+        w.buildDetail(int(c), m);
+        bytes += m.v.size() * sizeof(Vertex) + m.i.size() * 4;
+        made[int(c)] = makeMesh(m);
+    }
+    return bytes;
+}
+
 void Renderer::updateDetail(const World& w, vec3 eye, float ground, bool all) {
     float R = q.detail;
     if (eye.y - ground > R) R = 0;
@@ -881,6 +894,10 @@ void Renderer::updateDetail(const World& w, vec3 eye, float ground, bool all) {
                 if (d < R) want.push_back({d, int(c)});
             }
     std::sort(want.begin(), want.end());
+    auto changed = [&](float away) {  // the shadows of that place are due again, in the squares that reach so far
+        for (int k = 0; k < 3; k++)
+            if (away < squares[k].radius * 2 + 80) squares[k].stamp = 0;
+    };
     int budget = all ? 1 << 20 : 2;
     Mesh m;
     for (auto& k : want) {
@@ -890,17 +907,21 @@ void Renderer::updateDetail(const World& w, vec3 eye, float ground, bool all) {
             continue;
         }
         if (budget-- <= 0) break;
-        w.buildDetail(k.second, m);
-        GpuMesh g = makeMesh(m);
+        GpuMesh g;
+        if (const auto ready = made.find(k.second); ready != made.end()) g = ready->second;
+        else {
+            w.buildDetail(k.second, m);
+            g = makeMesh(m);
+        }
         g.used = frame;
         detail[k.second] = g;
-        detailStamp++;
+        changed(k.first);
     }
     for (auto i = detail.begin(); i != detail.end();) {
         if (i->second.used + 90 < frame) {
-            freeMesh(i->second);
+            changed(distBox(eye, w.chunks[size_t(i->first)]));
+            if (!made.count(i->first)) freeMesh(i->second);
             i = detail.erase(i);
-            detailStamp++;
         } else ++i;
     }
 }
@@ -930,14 +951,12 @@ void Renderer::shadows(const World& w, const Camera& c, float ground, bool all) 
         }
         const vec3 at(m.x, m.y, m.z);
         Square& s = squares[k];
-        const uint64_t stamp = whole ? 1 : detailStamp;
-        const bool fresh =
-            s.radius == rad && length(s.centre - at) < .01f && s.stamp == stamp && dot(s.sun, L) > .9999999f;
+        const bool fresh = s.radius == rad && length(s.centre - at) < .01f && s.stamp && dot(s.sun, L) > .9999999f;
         if (fresh || (budget <= 0 && s.radius > 0)) continue;
         budget--;
         s.radius = rad;
         s.centre = at;
-        s.stamp = stamp;
+        s.stamp = 1;
         s.sun = L;
         if (!begun) {
             begun = true;

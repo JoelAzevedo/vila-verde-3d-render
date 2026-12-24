@@ -459,6 +459,7 @@ public:
         pLawn, pRide;
 
 private:
+    Paths gardensDrawn() const;
     void readEdge();
     void trustSurvey();
     float shift = 0;  // what was added to the satellite heights to meet the surveyed ones

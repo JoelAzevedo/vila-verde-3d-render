@@ -11,7 +11,12 @@ public:
     float effort(vec2 p) const;  // for a metre: 1 on a pavement, more on roads and lawns, 0 where nobody can go
     // The corners of a way from a to b. With another `taste` somebody else prefers a slightly different one.
     bool find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out);
-    bool prepare(vec2 p, float reach);  // looks at one more square around here, so that later searches need not
+    // The same a little at a time, so that no picture has to wait for it: `search` looks at so many cells and tells 0
+    // while it goes on, 1 when there is a way, -1 when there is none.
+    bool begin(vec2 a, vec2 b, uint32_t taste);
+    int search(int cells);
+    void result(std::vector<vec2>& out) const;
+    void prepare(vec2 p, float reach);  // looks at some more ground around here, so that later searches need not
     const Crossing* crossing(vec2 p, float margin) const;  // the zebra crossing at a place
 
 private:
@@ -26,9 +31,14 @@ private:
     std::vector<float> cost, guess;
     std::vector<uint8_t> from;
     std::vector<uint32_t> seen;
-    uint32_t round = 0;
+    uint32_t round = 0, liking = 0;
+    std::vector<std::pair<float, int>> open;  // of the search that goes on: what comes next, the best on top
+    int oi = 0, oj = 0, bi = 0, bj = 0, left = 0;
+    void put(int i, int j, float c, uint8_t way);
+    mutable std::unique_ptr<Square> part;  // a square that is being worked out
+    mutable int partAt = -1, partRow = 0;
     uint8_t cell(int i, int j, int* height = nullptr) const;
-    void work(int i, int j) const;
+    void work(int i, int j, int rows = T) const;
     float along(vec2 a, vec2 b) const;  // effort of the straight way, negative when it is blocked
 };
 

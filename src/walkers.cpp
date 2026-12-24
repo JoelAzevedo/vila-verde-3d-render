@@ -1,5 +1,7 @@
 #include "walkers.h"
 
+#include <utility>
+
 namespace vv {
 
 // Who is who among the figures: see tools/people.
@@ -156,6 +158,40 @@ Walkers::Goal* Walkers::goal(vec2 from, float nearest, float farthest, vec2 ahea
     return second;
 }
 
+bool Walkers::ask(size_t who, const One& o, bool fresh) {
+    if (quest.who >= 0) return false;
+    Goal* q = goal(o.p, 25, 130, fresh ? vec2(0, 0) : o.d);
+    if (!q || !ways.begin(o.p, q->p, g.u32() | 1)) return false;
+    quest = {int(who), o, fresh, q};
+    return true;
+}
+void Walkers::answer(const World& w) {
+    if (quest.who < 0) return;
+    const int found = ways.search(2600);
+    if (!found) return;
+    One& o = all[size_t(std::min(quest.who, int(all.size()) - 1))];
+    const bool wanted = quest.fresh ? !o.on && o.lead < 0 : o.on && o.way.empty();
+    quest.who = -1;
+    if (!wanted) return;
+    std::vector<vec2> way;
+    if (found > 0) ways.result(way);
+    if (way.size() < 2) {
+        quest.to->weight *= .4f;  // hard to get to: seldom worth another try
+        if (!quest.fresh) o.on = false;
+        return;
+    }
+    if (quest.fresh) {
+        o = quest.as;
+        o.d = normalize(way[1] - o.p);
+        o.v = o.pace;
+        o.z = w.footAt(o.p);
+        o.on = true;
+    }
+    o.way = way;
+    o.next = 1;
+    o.face = quest.to->face;
+}
+
 bool Walkers::onward(One& o) {
     for (int t = 0; t < 2; t++) {
         Goal* q = goal(o.p, 25, 130, t ? vec2(0, 0) : o.d);
@@ -183,6 +219,11 @@ bool Walkers::place(const World& w, size_t k, const Scene& s, float nearest, flo
     o.p = q->p;
     const float a = g.range(0, 6.28f);
     o.d = {std::cos(a), std::sin(a)};
+    if (nearest > 0) {  // the town is alive: the way takes a few pictures to find
+        const One as = std::exchange(o, One());
+        ask(k, as, true);
+        return false;
+    }
     if (!onward(o)) return false;
     o.d = normalize(o.way[1] - o.p);
     if (s.still) {  // somewhere along the way, not all at a shop window
@@ -390,7 +431,11 @@ void Walkers::step(const World& w, const Scene& s, const std::vector<Traffic::Bo
         all.clear();
     }
     if (all.size() < n) all.resize(n);
-    if (!s.still) ways.prepare(at, reach + 60);
+    if (first) quest.who = -1;
+    if (!s.still) {
+        answer(w);
+        ways.prepare(at, reach + 60);
+    }
     // new people, a few at a time
     int tries = first ? 100000 : 1;
     Scene fresh = s;
@@ -446,7 +491,8 @@ void Walkers::step(const World& w, const Scene& s, const std::vector<Traffic::Bo
                 if (!all[size_t(o.lead)].on) o.on = false;
                 else follow(w, k, dt);
             } else if (o.way.empty() && o.pause <= 0) {
-                if (tries-- > 0 && !onward(o)) o.on = false;
+                if (first) o.on = onward(o);
+                else ask(k, o, false);
             } else walk(w, k, dt, cars);
             if (length(o.p - at) > reach * 1.2f || (k >= n && !w.sees(s.eye, toWorld(o.p, o.z + 1.3f)))) o.on = false;
             here[k] = {o.on ? o.p : vec2(1e6f, 1e6f), .24f};

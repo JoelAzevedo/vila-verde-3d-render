@@ -2,11 +2,14 @@
 
 #include "models.h"
 
+#include <utility>
+
 namespace vv {
 
 // Whatever rises less than the first over the floor can be stepped on, under the second one ducks through.
 constexpr float LOW = .4f, HIGH = 1.78f, STEP = .37f;
-constexpr float BED = .12f;  // but nobody walks over plants
+constexpr float BED = .12f;     // but nobody walks over plants
+constexpr float LOWISH = 1.1f;  // of benches and the like: what one may stand on
 
 int Solid::cell(float v) { return int(std::floor((v - CH0) / CELL)); }
 void Solid::set(vec2 p) {
@@ -141,13 +144,25 @@ void Solid::lay(const World& w, const Mesh& m, bool roofs) {
                 }
         }
         const float g = floor(w, mid), slack = wide * .25f;
-        if (lo > g + HIGH + slack || hi < g + low - slack) continue;
-        if (flat < .35f || std::fabs(a2) < 1e-4f) {  // a wall: walk along it
+        const bool upright = flat < .35f || std::fabs(a2) < 1e-4f;
+        // beside a wall the ground may lie higher on one side than on the other
+        const vec2 over = upright ? normalize(vec2(n.x, -n.z)) * .18f : vec2(0, 0);
+        float under = g, upper = g;
+        if (upright && std::fabs(lo - g) < 12)
+            for (const float f : {floor(w, mid + over), floor(w, mid - over)}) {
+                under = std::min(under, f);
+                upper = std::max(upper, f);
+            }
+        const bool coarse = lo <= g + HIGH + slack && hi >= g + low - slack;
+        if (!coarse && (lo > upper + HIGH + slack || hi < under + low - slack)) continue;
+        if (upright) {  // a wall: walk along it
             vec2 d = q[1] - q[0];
             for (vec2 e : {q[2] - q[1], q[0] - q[2]})
                 if (length(e) > length(d)) d = e;
+            const bool plant = mat == M_HEDGE;
             if (length(d) < 1e-4f) {
                 if (lo < g + HIGH && hi > g + low) set(q[0]);
+                if (lo < upper + HIGH && hi > under + low) lines.mark(q[0], hi, plant ? Outline::WALL : hi - under);
                 continue;
             }
             d = normalize(d);
@@ -159,7 +174,10 @@ void Solid::lay(const World& w, const Mesh& m, bool roofs) {
             }
             const int steps = std::max(1, int(std::ceil((to - from) / .13f)));
             float ground = g;
+            vec2 wasA, wasB;
+            bool on = false;  // the step before was in the way too
             for (int k = 0; k <= steps; k++) {
+                const bool before = std::exchange(on, false);
                 const float x = lerp(from, to, float(k) / float(steps));
                 vec3 c[2];
                 int found = 0;
@@ -172,25 +190,58 @@ void Solid::lay(const World& w, const Mesh& m, bool roofs) {
                 }
                 if (!found) continue;
                 if (found < 2) c[1] = c[0];
-                if (k % 8 == 0 || g > w.floorAt(mid) + .03f) ground = floor(w, toMap(mix(c[0], c[1], .5f)));
+                if (k % 8 == 0 || upper - under > .03f || g > w.floorAt(mid) + .03f) {
+                    const vec2 p = toMap(mix(c[0], c[1], .5f));
+                    const float f = floor(w, p + over), e = floor(w, p - over);
+                    ground = floor(w, p);
+                    under = std::min({ground, f, e});
+                    upper = std::max({ground, f, e});
+                }
                 if (c[0].y > c[1].y) std::swap(c[0], c[1]);
-                if (c[0].y > ground + HIGH || c[1].y < ground + low) continue;
-                const float h = std::max(c[1].y - c[0].y, 1e-4f), u0 = clampv((ground + low - c[0].y) / h, 0.f, 1.f),
-                            u1 = clampv((ground + HIGH - c[0].y) / h, 0.f, 1.f);
-                const vec2 a = toMap(mix(c[0], c[1], u0)), b = toMap(mix(c[0], c[1], u1));
-                const int r = std::max(1, int(length(b - a) / .13f) + 1);
-                for (int z = 0; z <= r; z++) set(mix(a, b, float(z) / float(r)));
+                const float h = std::max(c[1].y - c[0].y, 1e-4f);
+                auto level = [&](float y) { return toMap(mix(c[0], c[1], clampv((y - c[0].y) / h, 0.f, 1.f))); };
+                if (coarse && c[0].y <= ground + HIGH && c[1].y >= ground + low) {
+                    const vec2 a = level(ground + low), b = level(ground + HIGH);
+                    const int r = std::max(1, int(length(b - a) / .13f) + 1);
+                    for (int z = 0; z <= r; z++) set(mix(a, b, float(z) / float(r)));
+                }
+                if (c[0].y > upper + HIGH || c[1].y < under + low) continue;
+                const vec2 a = level(under + low), b = level(upper + HIGH);
+                const float top = c[1].y, up = plant ? Outline::WALL : top - under;
+                const bool leans = length(b - a) > .04f;
+                if (leans) lines.mark(a, b, top, up);
+                if (before) lines.mark(wasA, a, top, up);
+                else if (!leans) lines.mark(a, top, up);
+                if (before && (leans || length(wasB - wasA) > .04f)) lines.mark(wasB, b, top, up);
+                wasA = a, wasB = b, on = true;
             }
         } else {  // a table, the top of a wall: everything under it
             const float x0 = std::min({q[0].x, q[1].x, q[2].x}), x1 = std::max({q[0].x, q[1].x, q[2].x}),
                         y0 = std::min({q[0].y, q[1].y, q[2].y}), y1 = std::max({q[0].y, q[1].y, q[2].y});
+            bool any = false;  // most faces are pavements and roofs: a look at a few places tells
+            const int few = clampv(int(wide / 1.2f) + 1, 1, 60);
+            for (int i = 0; i <= few && !any; i++)
+                for (int j = 0; j <= few - i && !any; j++) {
+                    const vec3 p =
+                        v[0] + (v[1] - v[0]) * (float(i) / float(few)) + (v[2] - v[0]) * (float(j) / float(few));
+                    const float h = p.y - floor(w, toMap(p));
+                    any = h > low - .3f && h < HIGH + .3f;
+                }
+            if (!any) continue;
             for (float y = y0; y <= y1 + .13f; y += .13f)
                 for (float x = x0; x <= x1 + .13f; x += .13f) {
-                    const vec2 p(std::min(x, x1), std::min(y, y1));
-                    const float b1 = cross(p - q[0], q[2] - q[0]) / a2, b2 = cross(q[1] - q[0], p - q[0]) / a2;
-                    if (std::min({b1, b2, 1 - b1 - b2}) < -.001f) continue;
-                    const float h = v[0].y + (v[1].y - v[0].y) * b1 + (v[2].y - v[0].y) * b2 - floor(w, p);
-                    if (h > low && h < HIGH) set(p);
+                    float ground = 1e9f;
+                    for (int k = 0; k < 5; k++) {  // the place, and for the outline four round it
+                        const float u = k ? (k & 1 ? .0325f : -.0325f) : 0, z = k ? (k & 2 ? .0325f : -.0325f) : 0;
+                        const vec2 p(std::min(x + u, x1), std::min(y + z, y1));
+                        const float b1 = cross(p - q[0], q[2] - q[0]) / a2, b2 = cross(q[1] - q[0], p - q[0]) / a2;
+                        if (std::min({b1, b2, 1 - b1 - b2}) < -.001f) continue;
+                        if (ground > 1e8f) ground = floor(w, p);
+                        const float h = v[0].y + (v[1].y - v[0].y) * b1 + (v[2].y - v[0].y) * b2 - ground;
+                        if (h <= low || h >= HIGH) continue;
+                        if (!k) set(p);
+                        lines.mark(p, ground + h, mat == M_HEDGE ? Outline::WALL : h);
+                    }
                 }
         }
     }
@@ -201,6 +252,19 @@ void Solid::build(const World& w) {
     tops.assign(size_t(NCH) * NCH, {});
     world = &w;
     stairs.clear();
+    vec2 from(-MAP_HALF, -MAP_HALF), to = -from;
+    if (!w.edge.empty()) bounds(w.edge, from, to);
+    lines.open(from - vec2(3, 3), to + vec2(3, 3), w.ter.lo - 5);
+    Paths houses;
+    for (auto& b : w.buildings)
+        if (b.kind != BK::Canopy && b.kind != BK::Ruin) houses.push_back(toPath(b.fp));
+    houses = unite(houses);
+    // along the fronts one glides past sills and door frames
+    for (auto& p : toPolys(inflate(houses, .2f, true))) lines.cover(p);
+    for (auto& p : toPolys(inflate(houses, .13f, true))) {
+        lines.ring(p.outer);
+        for (auto& h : p.holes) lines.ring(h);
+    }
     climb(w, w.stat);
     lay(w, w.stat, true);
     // nobody is to be inside a house
@@ -221,6 +285,8 @@ void Solid::build(const World& w) {
     // what is repeated all over the town: the places its shape covers, once for every kind
     for (int t = 0; t < I_COUNT; t++) {
         std::vector<vec2> spots;
+        std::vector<Ring> shape;                      // of what is too high to jump on
+        std::vector<std::pair<vec2, float>> surface;  // of all else: places and their height
         if (isCar(IT(t))) {
             const CarFacts& f = carFacts(CarType(t - I_CARS));
             const float a = f.length / 2 - .08f, b = f.width / 2 - .04f;
@@ -229,9 +295,19 @@ void Solid::build(const World& w) {
                     const float u = std::max(0.f, std::fabs(x) - a + .35f), v = std::max(0.f, std::fabs(z) - b + .35f);
                     if (u * u + v * v < .13f) spots.push_back({std::min(x, a), std::min(z, b)});
                 }
+            Ring r;
+            for (int k = 0; k < 16; k++) {  // a box with round corners
+                const float at = (float(k) + .5f) * PI / 8, R = .4f;
+                r.push_back({std::copysign(f.length / 2 - R, std::cos(at)) + R * std::cos(at),
+                             std::copysign(f.width / 2 - R, std::sin(at)) + R * std::sin(at)});
+            }
+            shape.push_back(r);
         } else if (t == I_SHRUB) {
+            Ring r;
             for (int k = 0; k < 6; k++) spots.push_back({.22f * std::cos(k * 1.047f), .22f * std::sin(k * 1.047f)});
+            for (int k = 0; k < 12; k++) r.push_back({.25f * std::cos(k * .5236f), .25f * std::sin(k * .5236f)});
             spots.push_back({0, 0});
+            shape.push_back(r);
         } else {
             Mesh m = propMesh(IT(t), 1);
             if (t < I_TREES) {  // of a tree only the wood
@@ -241,18 +317,34 @@ void Solid::build(const World& w) {
                 m.i = k;
             }
             std::map<std::pair<int, int>, bool> had;
+            std::map<std::pair<int, int>, float> fine;  // cells of 4 cm and the top of what is there
+            const float F = .04f;
+            bool low = false;
             for (size_t i = 0; i + 2 < m.i.size(); i += 3) {
                 const vec3 a = m.v[m.i[i]].p, b = m.v[m.i[i + 1]].p, c = m.v[m.i[i + 2]].p;
                 if (std::min({a.y, b.y, c.y}) > HIGH || std::max({a.y, b.y, c.y}) < LOW) continue;
-                const int n = 1 + int(std::max({length(a - b), length(b - c), length(c - a)}) / .12f);
+                const int n = 1 + int(std::max({length(a - b), length(b - c), length(c - a)}) / F);
                 for (int u = 0; u <= n; u++)
                     for (int v = 0; v <= n - u; v++) {
                         const vec3 p = a + (b - a) * (float(u) / float(n)) + (c - a) * (float(v) / float(n));
                         if (p.y < LOW || p.y > HIGH) continue;
+                        float& top = fine[{int(std::floor(p.x / F)), int(std::floor(p.z / F))}];
+                        top = std::max(top, p.y);
                         if (had.emplace(std::make_pair(int(std::floor(p.x / .12f)), int(std::floor(p.z / .12f))), true)
                                 .second)
                             spots.push_back({p.x, p.z});
                     }
+            }
+            std::vector<vec2> all;
+            for (auto& [k, y] : fine) {
+                const vec2 p((float(k.first) + .5f) * F, (float(k.second) + .5f) * F);
+                all.push_back(p);
+                surface.push_back({p, y});
+                low |= y < LOWISH;
+            }
+            if (t < I_TREES || !low) {
+                surface.clear();
+                shape = Outline::round(all, F);
             }
         }
         if (spots.empty()) continue;
@@ -260,9 +352,21 @@ void Solid::build(const World& w) {
             for (uint32_t i = k.inst[size_t(t)].first, e = i + k.inst[size_t(t)].count; i < e; i++) {
                 const Inst& o = w.inst[i];
                 const float s = isCar(IT(t)) ? 1 : o.s, c = std::cos(o.yaw), n = std::sin(o.yaw);
-                for (vec2 p : spots) set(toMap({o.p.x + (c * p.x + n * p.y) * s, 0, o.p.z + (c * p.y - n * p.x) * s}));
+                auto put = [&](vec2 p) {
+                    return toMap({o.p.x + (c * p.x + n * p.y) * s, 0, o.p.z + (c * p.y - n * p.x) * s});
+                };
+                for (vec2 p : spots) set(put(p));
+                for (auto& [p, y] : surface) lines.mark(put(p), o.p.y + y * s, y > LOWISH ? Outline::WALL : y * s);
+                for (Ring r : shape) {
+                    for (vec2& p : r) p = put(p);
+                    lines.ring(r);
+                }
             }
     }
+    // the end of the model is a wall as well
+    if (!w.edge.empty())
+        for (auto& p : toPolys(inflate(toPaths(Poly{w.edge, {}}), -.6f))) lines.ring(p.outer);
+    lines.close();
 }
 
 // A row of cells as bits, the first one lowest.

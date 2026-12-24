@@ -1081,6 +1081,8 @@ void World::sports() {
     for (auto& b : buildings)
         if (b.landmark)
             for (auto& q : inflate({toPath(b.fp)}, apron(b))) aprons.push_back(q);
+    const Paths green = gardensDrawn();
+    aprons = subtract(unite(aprons), green);
     const vec2 south = normalize(vec2(-.29f, -.957f)), east = perpL(south);
     auto lattice = [&](const Paths& area, vec2 o, float pitch, float half, bool diagonal, bool straight, Mat bm,
                        Color bc, Mat lm, Color lc) {
@@ -1101,7 +1103,7 @@ void World::sports() {
         drapeAll(intersect(subtract(area, lines), circle), cSurf, bm, bc, .02f);
         drapeAll(intersect(lines, circle), cSurf, lm, lc, .02f);
     };
-    const Paths p1 = subtract({toPath(plaza)}, road), p2 = subtract({toPath(square)}, unite(road, p1)),
+    const Paths p1 = subtract({toPath(plaza)}, road), p2 = subtract({toPath(square)}, unite(unite(road, p1), green)),
                 p3 = subtract({toPath(churchForecourt())}, road);
     pavePlaza(p1);
     for (auto& d : ter.decks)  // whatever nothing else covers near the edge of a terrace
