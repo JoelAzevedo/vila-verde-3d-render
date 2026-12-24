@@ -173,4 +173,38 @@ void World::divideLand() {
     }
 }
 
+// Outside the model there are no houses and no trees, only the lie of the land in the colours of the official map.
+void World::farLand() {
+    static const std::array<std::pair<Color, int>, U_WATER + 1> LOOK = [] {
+        std::array<std::pair<Color, int>, U_WATER + 1> l;
+        l.fill({Color(112, 118, 74), 40});
+        l[U_TOWN] = {Color(134, 132, 112), 0}, l[U_HOUSES] = {Color(114, 120, 80), 60};
+        l[U_SPARSE] = {Color(106, 116, 70), 80}, l[U_INDUSTRY] = {Color(146, 144, 134), 0};
+        l[U_PUBLIC] = {Color(120, 124, 92), 40}, l[U_BARE] = {Color(144, 132, 104), 0};
+        l[U_GREEN] = {Color(98, 116, 62), 40}, l[U_CROPS] = {Color(112, 122, 64), 0};
+        l[U_PASTURE] = {Color(122, 126, 74), 0}, l[U_VINES] = {Color(104, 116, 62), 0};
+        l[U_ORCHARD] = l[U_ORCHARD_ROWS] = {Color(98, 110, 60), 110}, l[U_OLIVES] = {Color(112, 116, 82), 110};
+        l[U_GREENHOUSE] = {Color(170, 172, 168), 0}, l[U_FARMED_TREES] = {Color(88, 102, 56), 150};
+        l[U_OAKS] = {Color(76, 94, 46), 255}, l[U_EUCALYPT] = {Color(82, 96, 66), 255};
+        l[U_ACACIA] = {Color(90, 104, 50), 255}, l[U_MIXED] = {Color(76, 92, 48), 255};
+        l[U_PINES] = {Color(62, 78, 44), 255}, l[U_SCRUB] = {Color(112, 108, 68), 60};
+        l[U_WATER] = {Color(62, 76, 78), 0};
+        return l;
+    }();
+    Raster<uint8_t> u(FAR_N, 10, U_NONE);
+    for (auto& q : patches) u.fill(q.p, [&](uint8_t& c, int, int) { c = q.use; });
+    farRGBA.resize(size_t(FAR_N) * FAR_N * 4);
+    for (int j = 0; j < FAR_N; j++)
+        for (int i = 0; i < FAR_N; i++) {
+            const vec2 p = u.centre(i, j);
+            // past the edge of the map it goes on like a mirror picture of what lies inside
+            auto fold = [](float x) { return std::fabs(x) > 2100 ? (x > 0 ? 4200.f : -4200.f) - x : x; };
+            const auto& l = LOOK[u.get({fold(p.x), fold(p.y)}, U_NONE)];
+            const float s = .84f + .32f * fbm(p.x / 140, p.y / 140, 3, 57);
+            uint8_t* o = &farRGBA[(size_t(j) * FAR_N + size_t(i)) * 4];
+            const Color c = l.first.scale(s);
+            o[0] = c.r, o[1] = c.g, o[2] = c.b, o[3] = uint8_t(l.second);
+        }
+}
+
 }  // namespace vv

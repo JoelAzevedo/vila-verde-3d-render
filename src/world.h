@@ -425,6 +425,8 @@ public:
     std::vector<Inst> inst;
     std::vector<WireVertex> wires;
     Raster<uint8_t> occ{4096, MAP_CELL / 2, 0};
+    static constexpr int FAR_N = 512;  // the country round the model, 10 m a cell: colour, share of wood
+    std::vector<uint8_t> farRGBA;
     std::vector<uint8_t> groundRGBA, groundClass, miniRGBA, heights;
     std::vector<uint8_t> ownGround;              // 1 where the ground was traced from the photo
     std::vector<uint8_t> groundKind;             // for the graphics card: class, direction of the rows, share of paving
@@ -485,6 +487,7 @@ private:
     void drawnAreas();      // traced.cpp
     void drawnBuildings();  // traced.cpp
     void divideLand();      // landuse.cpp
+    void farLand();
     void landCover();
     void vegetation();
     void props();

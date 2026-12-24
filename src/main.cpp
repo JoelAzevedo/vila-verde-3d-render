@@ -863,7 +863,11 @@ struct App {
         told = stage();
         pageStage(told, d / all, (d + next) / all, next * pace(glfwGetTime() - begunAt, d));
     }
+    // The page is built in short steps. The next one follows at once and does not wait for the screen, except after a
+    // new line of text, which should be seen; and when only the graphics card is still at work.
+    enum class Next { Now, Seen, Later } next = Next::Seen;
     void load() {
+        next = Next::Seen;
         if (steps.empty()) begin();
         if (failed()) return;
         if (told != stage()) return tell();
@@ -872,8 +876,11 @@ struct App {
             show();
             return welcome();
         }
-        while (r.startPrograms() || buildStep() || cardStep())
+        next = Next::Later;
+        while (r.startPrograms() || buildStep() || cardStep()) {
+            next = Next::Now;
             if (told != stage() || glfwGetTime() - began > .03) break;
+        }
         if (told == stage() && !mixed && built()) tell();  // many small steps: a better guess from time to time
     }
 #else
@@ -970,6 +977,7 @@ struct App {
         drawnHours = env.hours;
         env.onFoot = walk;
         const double begun = glfwGetTime();
+        r.perPart = stats;
         r.watch(true);
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
@@ -997,6 +1005,19 @@ struct App {
                     sum, readyAt - begunAt);
             l = (r.text.width(l + end, 11 * ui) > room ? head : l) + end;
             r.ui.text((float(fbW) - r.text.width(l, 11 * ui)) / 2, 44 * ui, 11 * ui, l, Color(255, 255, 255), .35f);
+            if (r.cardMs > 0) {
+                const char* const PART[Renderer::PARTS] = {
+                    tr("Shadows", "Sombras"),  tr("mirror", "espelho"),
+                    tr("houses", "casas"),     tr("trees, cars, people", "árvores, carros, pessoas"),
+                    tr("grass", "relva"),      tr("ground", "chão"),
+                    tr("sky", "céu"),          tr("air", "ar"),
+                    tr("finish", "acabamento")};
+                std::string s;
+                for (int k = 0; k < Renderer::PARTS; k++)
+                    s += (k ? ", " : "") + fmt("%s %.1f", PART[k], double(r.partMs[k]));
+                s += " ms";
+                r.ui.text((float(fbW) - r.text.width(s, 11 * ui)) / 2, 60 * ui, 11 * ui, s, Color(255, 255, 255), .35f);
+            }
         }
 #ifndef __EMSCRIPTEN__
         if (const double since = glfwGetTime() - readyAt; since < .7)  // the start screen fades away
@@ -1029,7 +1050,7 @@ struct App {
         paceFrames = 0;
         const bool modest = r.q.level < 1;
         if (r.cardMs > 0) {
-            const float room = modest ? 24.f : 13.5f, need = r.cardMs;  // milliseconds for a picture
+            const float room = modest ? 24.f : 14.6f, need = r.cardMs;  // milliseconds for a picture
             if (need > room * 1.18f && v < (modest ? 34 : 52))
                 share = std::max(.45f, share * clampv(std::sqrt(room / need), .72f, .94f));
             else if (need < room * .72f) share = std::min(1.f, share * std::min(1.25f, std::sqrt(room * .9f / need)));
@@ -1339,9 +1360,16 @@ EMSCRIPTEN_KEEPALIVE int vv_state() {
                         : 0;
 }
 }
+EM_JS(int, pageHidden, (), { return document.hidden; });
 static void tick() {
     app.frame();
+    static int how = EM_TIMING_RAF;
+    int now = EM_TIMING_RAF;
     if (app.ready) app.keepPace(glfwGetTime());
+    else if (app.next == App::Next::Later) now = EM_TIMING_SETTIMEOUT;
+    else if (app.next == App::Next::Now || pageHidden()) now = EM_TIMING_SETIMMEDIATE;
+    if (now != how) emscripten_set_main_loop_timing(now, now == EM_TIMING_SETTIMEOUT ? 5 : 1);
+    how = now;
 }
 #endif
 

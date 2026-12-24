@@ -581,7 +581,7 @@ void meshTownHall(const World& w, const Building& b, Mesh& m) {
     for (vec2 p : {vec2(-56.7f, -78), vec2(-42.7f, -101), vec2(-32.7f, -104)})
         m.box(p, EAST, 1.7f, 1.1f, z0 + H - .5f, z0 + H + .75f, M_METAL, Color(196, 198, 196));
     m.box({-55.2f, -90.4f}, normalize(vec2(-3.6f, 7.3f)), 4.1f, 2.2f, z0 + H - .5f, z0 + H + 1.f, M_PLASTER, stone);
-    m.tube(toWorld({-55.2f, -90.4f}, z0 + H), toWorld({-55.2f, -90.4f}, z0 + H + 8.5f), .035f, .015f, 6, M_METAL,
+    m.tube(toWorld({-55.2f, -90.4f}, z0 + H), toWorld({-55.2f, -90.4f}, z0 + H + 8.5f), .035f, .015f, 6, M_STEEL,
            Color(150, 152, 152));
     for (vec2 p : {vec2(-41.2f, -62.3f), vec2(-40, -58.2f), vec2(-39, -54.7f), vec2(-37.9f, -51.1f)}) {  // roof lights
         const vec3 a = toWorld(p, z0 + H), t = toWorld(p + EAST * .75f, z0 + H + .42f);

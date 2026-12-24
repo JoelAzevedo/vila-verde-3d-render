@@ -27,6 +27,7 @@ void World::landCover() {
     groundRGBA.assign(size_t(N) * N * 4, 128);
     groundClass.assign(size_t(N) * N * 2, 0);
     divideLand();
+    farLand();
     // crops keep a few metres from the houses, woods a little more
     Raster<uint8_t> nearHouse(N, MAP_CELL, 0);
     for (auto& b : buildings) {

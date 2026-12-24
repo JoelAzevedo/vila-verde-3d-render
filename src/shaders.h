@@ -32,6 +32,7 @@ inline const char* const COMMON = R"GLSL(
     float gSunlit;                             // how much of the sun reaches the point
     vec3 gLight;                               // sky light arriving there
     float gMetal = 0., gCoat = 0., gFar = 0.;  // share of bare metal, clear varnish on top, distance to the eye
+    bool gLeaf = false;                        // leaves lie over each other many times: they get by with fewer samples
     float gThrough = 1.;                       // of a leaf: the share of the light that others over it let through
     float sat(float x) { return clamp(x, 0., 1.); }
     float ss(float a, float b, float x) {
@@ -76,7 +77,7 @@ inline const char* const COMMON = R"GLSL(
         float size = float(textureSize(uShadowZ, 0).x), a = grain() * 2. * PI, r = 1.5;
         vec2 R = vec2(cos(a), sin(a));
 #ifdef SOFT
-        if (c < 2) {  // how far above is what casts the shadow? The sun is a disc: the farther, the softer.
+        if (c < 2 && !gLeaf) {  // how far above is what casts the shadow? The sun is a disc: the farther, the softer.
             float zscale = 1. / length(vec3(uShM[c][0][2], uShM[c][1][2], uShM[c][2][2])) * 2.;
             float look = clamp(.35 / texel, 2., 14.), sum = 0., n = 0.;
             for (int i = 0; i < 8; i++) {
@@ -101,17 +102,18 @@ inline const char* const COMMON = R"GLSL(
 #else
             5;
 #endif
-        for (int i = 0; i < TAPS; i++) {
-            float f = float(i), t = f * 2.399963, l = sqrt((f + .5) / float(TAPS)) * r;
+        int n = gLeaf ? 4 : TAPS;
+        for (int i = 0; i < n; i++) {
+            float f = float(i), t = f * 2.399963, l = sqrt((f + .5) / float(n)) * r;
             vec2 o = vec2(cos(t), sin(t)) * l;
             v += litAt(vec3(s.xy + vec2(o.x * R.x - o.y * R.y, o.x * R.y + o.y * R.x) / size, s.z), layer);
         }
-        return v / float(TAPS);
+        return v / float(n);
     }
     float sunlit(vec3 P) {
         float v = fixedShade(P);
 #ifdef SOFT
-        if (uMove > .5 && v > .01) {  // shadows of the cars on the road
+        if (uMove > .5 && v > .01 && !gLeaf) {  // shadows of the cars on the road
             vec3 s = (uShM[4] * vec4(P + gFace * .03 + uSun * .03, 1.)).xyz;
             if (max(abs(s.x), abs(s.y)) < .97) {
                 float size = float(textureSize(uShadowZ, 0).x), a = grain() * 2. * PI, m = 0.;
@@ -168,9 +170,11 @@ inline const char* const COMMON = R"GLSL(
         float h = max(overGround(q) - .5, 0.), k = 7. * pow(min(h / 33.5, 1.), .5263);
         vec3 along = vec3(-gFace.z, 0., gFace.x) * 1.4;  // three spots along a wall: the cells of the map stay unseen
         float z = (k + .5) / 8.;
-        vec4 v = (textureLod(uSeen, vec3(mapUV(q), z), 0.) + textureLod(uSeen, vec3(mapUV(q + along), z), 0.) +
-                  textureLod(uSeen, vec3(mapUV(q - along), z), 0.)) /
-                 3.;
+        vec4 v = textureLod(uSeen, vec3(mapUV(q), z), 0.);
+        if (!gLeaf)
+            v = (v + textureLod(uSeen, vec3(mapUV(q + along), z), 0.) +
+                 textureLod(uSeen, vec3(mapUV(q - along), z), 0.)) /
+                3.;
         v += vec4(.45, .5, .5, 1.) * .06 * sat(1. - v.a * 8.);  // next to nothing known: assume a street
         v.rgb /= max(v.a, .004);
         float side = sat(v.r + 1.5708 * dot((v.gb - .5) / 1.5, vec2(N.x, -N.z))), up = pow(sat(v.r), .38), u = sat(N.y);
@@ -180,6 +184,10 @@ inline const char* const COMMON = R"GLSL(
         vec3 q = P + N * vec3(6., 0., 6.), along = vec3(-gFace.z, 0., gFace.x);
         float h = max(overGround(P), 0.);
         float l = 1.3 + log2(1. + h * .35);
+        if (gLeaf) {
+            vec4 b = textureLod(uBounce, mapUV(q), l + 1.5);
+            return b.rgb / max(b.a, .004) * (.5 - .5 * N.y);
+        }
         // spread along the wall, so that the cells of the map do not show on it
         vec4 b = (textureLod(uBounce, mapUV(q + along * 3.6), l) + textureLod(uBounce, mapUV(q + along * 1.2), l) +
                   textureLod(uBounce, mapUV(q - along * 1.2), l) + textureLod(uBounce, mapUV(q - along * 3.6), l)) *
@@ -307,16 +315,18 @@ inline const char* const COMMON = R"GLSL(
         float under = 1. - gCoat * (.04 + .96 * pow(1. - nv, 5.));
         dif *= 1. - lum(E) * .5;
         gSunlit = 0.;
+        gLeaf = trans > 1.05;
         if (uSunCol.g > .0004 && (face > 0. || trans > 0.)) {
-            gSunlit = sunlit(P) * cloudShade(P);
+            float cloud = cloudShade(P);
+            gSunlit = sunlit(P) * cloud;
             vec3 L = uSunCol * gSunlit;
             S = dif * L * max(nl, 0.) * under;
             if (trans > 0.) {  // leaves and grass glow when the sun is behind them
                 float back = pow(sat(dot(-V, uSun)), 3.);
-                if (trans > 1.05) {
+                if (gLeaf) {
                     S += alb * vec3(1.35, 1.5, .4) * L * gThrough * (max(-nl, 0.) * .95 + back * .35);
                     // and some of it wanders on from leaf to leaf into the shade of the crown
-                    S += alb * vec3(1.15, 1.35, .35) * uSunCol * cloudShade(P) * ao * (.03 + .3 * filtered(P));
+                    S += alb * vec3(1.15, 1.35, .35) * uSunCol * cloud * ao * (.03 + .3 * filtered(P));
                 } else S += alb * vec3(1.25, 1.3, .5) * L * trans * (max(-nl, 0.) * .6 + .3 * max(nl, 0.) + back * .9);
             }
             if (nl > 0.) {
@@ -340,7 +350,7 @@ inline const char* const COMMON = R"GLSL(
         // mirror image of the surroundings, weaker where they are hidden
         vec3 R = reflect(-V, N);
         float so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao) * mix(1., open, ss(.15, .5, rough));
-        vec3 M = mirrored(P, R, rough) * E * more * so * under * (trans > 1.05 ? .45 : 1.);
+        vec3 M = (gLeaf ? skyE(R) * .14 : mirrored(P, R, rough)) * E * more * so * under;
         if (gCoat > 0.)
             M += mirrored(P, reflect(-V, gCoat > .99 ? N : gFace), .03) * (.04 + .96 * pow(1. - nv, 5.)) * gCoat *
                  mix(1., ao, .6);
@@ -1163,7 +1173,7 @@ inline const char* const OBJ_FS = R"GLSL(
 #ifdef INST
         alb *= mix(vec3(1.16, 1.02, .78), vec3(.86, .98, .92), vI.x) * (.86 + .28 * fract(vI.x * 13.7));
 #endif
-        ao = .28 + .72 * vC.r;
+        ao = .36 + .74 * vC.r;
     }
     else if (vM == 45) {
         vec2 g = abs(fract(vec2(vUV.x + vUV.y, vUV.x - vUV.y) / .09) - .5) * .09;
@@ -1184,6 +1194,7 @@ inline const char* const OBJ_FS = R"GLSL(
     if (alpha < .999 && alpha <= grain() * .98 + .01) discard;
     if (dot(N, V) < 0. && vM != 44) N = normalize(N - V * dot(N, V) * 1.02);
     vec3 outc = shade(P, N, V, alb, gloss, f0, ao, trans) + emi;
+    if (vM == 44) gSky *= .4;  // how leaves shade each other is in their colour already
     if (pane > 0.) {
         vec3 g = inSky * gLight + inSun * uSunCol * max(dot(gFace, uSun), 0.) * gSunlit + inLamp +
                  mirrored(P, reflect(-V, G), blur) * (.05 + .95 * pow(1. - sat(dot(G, V)), 5.));
@@ -1477,7 +1488,7 @@ inline const char* const MEADOW = R"GLSL(
     vec3 meadow(sampler2D noise, vec2 g) {
         float a = textureLod(noise, g * .019, 0.).r, b = textureLod(noise, g * .083 + .3, 0.).g,
               c = textureLod(noise, g * .31 + .6, 0.).r;
-        vec3 t = vec3(.8, .93, .56) * (.78 + .36 * a) * (.76 + .5 * c);
+        vec3 t = vec3(.82, .92, .6) * (.78 + .36 * a) * (.76 + .5 * c);
         t *= mix(vec3(1), vec3(1.34, 1.1, .82), smoothstep(.5, .74, b));                             // drier
         return t * mix(vec3(1), vec3(.68, .86, .8), smoothstep(.56, .68, c * .55 + (1. - b) * .5));  // clover
     }
@@ -1498,10 +1509,14 @@ inline const char* const TER_VS = R"GLSL(
 inline const char* const TER_FS = R"GLSL(
     in vec3 vP;
     in vec3 vN;
-    uniform sampler2D uGround, uClass;
+    uniform sampler2D uGround, uClass, uFar;
     uniform sampler2DArray uAlb, uNrm;
     uniform float uTexM[TEXN];
     uniform vec3 uTexAvg[TEXN];
+    float crown(vec2 g, float lod) {  // how far from the middle of the nearest tree top; two patterns hide the repeats
+        vec2 r = vec2(g.x * .81 - g.y * .59, g.x * .59 + g.y * .81);
+        return min(textureLod(uNoise, g / 151., lod).a, textureLod(uNoise, r / 113. + .37, lod).a * 1.12);
+    }
     vec4 smoothly(sampler2D s, vec2 p, vec2 dx, vec2 dy) {  // a rounder curve between the cells than straight lines
         p -= .5;
         vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
@@ -1591,7 +1606,21 @@ inline const char* const TER_FS = R"GLSL(
         vec3 T = normalize(vec3(1, 0, 0) - N * N.x), B = cross(T, N);
         n.xy *= near;
         float ao = base.a * mix(1., hollow, near), bare = ss(.2, .12, base.a);
-        if (bare > 0.) {  // outside the model: its relief only, with a line for every 5 metres of height
+        if (bare > 0. && uMode != 1) {  // outside the model: the colours of the land, woods as a sea of crowns
+            vec4 land = textureGrad(uFar, g / 5120. + .5, dx / 5120., dy / 5120.);
+            float lod = max(log2(max(length(dx), length(dy)) * 2.), 0.), c0 = crown(g, lod),
+                  wood = ss(.3, .62, land.a + (b.r + a.g) * .5);
+            vec2 lean = vec2(crown(g + vec2(.8, 0.), lod) - c0, c0 - crown(g + vec2(0., .8), lod));
+            float wide = length(dx) + length(dy), m0 = textureLod(uNoise, g * .0043, 0.).r,
+                  m1 = textureLod(uNoise, g * .0171 + .3, max(log2(wide * 2.2), 0.)).g,
+                  m2 = textureLod(uNoise, g * .093, max(log2(wide * 12.), 0.)).r;
+            vec3 k = land.rgb * (.52 + .5 * m0 + .3 * m1 + .2 * m2) *
+                     mix(vec3(1), vec3(1.2, 1.05, .78), ss(.5, .7, m1 * .6 + m0 * .4));
+            k *= mix(1., (.3 + 1.05 * (1. - c0)) * (.8 + .5 * a.g), wood);
+            alb = mix(alb, k, bare);
+            n.xy = mix(n.xy, lean * wood * 2.2, bare);
+            ao = mix(ao, mix(1., .5 + .6 * (1. - c0), wood), bare);
+        } else if (bare > 0.) {  // asked what is real: relief only, with a line for every 5 metres of height
             float h = P.y / 5., w = max(fwidth(h), 1e-4), five = abs(fract(h / 5. + .5) - .5) * 5.,
                   l = ss(1.6, .5, abs(fract(h + .5) - .5) / w) * .5 * ss(.42, .16, w),
                   l5 = ss(2.2, .9, five / w) * .75 * ss(1.6, .7, w),

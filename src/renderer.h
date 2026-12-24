@@ -39,9 +39,9 @@ struct Quality {
         q.shadow = 3072;
         q.impostor = 384;
         q.detail = 340;
-        q.treeClose = 48;
-        q.treeNear = 150;
-        q.treeMid = 380;
+        q.treeClose = 38;
+        q.treeNear = 125;
+        q.treeMid = 340;
         q.carClose = 32;
         q.carNear = 120;
         q.carMid = 220;
@@ -83,7 +83,7 @@ struct Quality {
         q.post.aoSlices = 1;
         q.post.aoSteps = 4;
         q.post.beams = 0;
-        q.post.touch = 0;
+        q.post.touch = 5;
         return q;
     }
 };
@@ -108,6 +108,10 @@ public:
     float sharp = 1;         // share of the resolution of the window that is drawn, less on slow machines
     float cardMs = 0;        // how long the graphics card works on a picture, 0 where it does not tell
     void watch(bool begin);  // stands round everything that is drawn for a picture
+    // The same for each part of the work, only while somebody looks at the numbers.
+    enum Part { P_SHADOWS, P_MIRROR, P_HOUSES, P_THINGS, P_GRASS, P_GROUND, P_SKY, P_AIR, P_FINISH, PARTS };
+    bool perPart = false;
+    float partMs[PARTS] = {};
     // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
     void draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt, bool offline);
     void flushUi(int W, int H);
@@ -128,9 +132,9 @@ private:
     size_t started = 0;              // programs in all
     const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
     std::chrono::steady_clock::time_point askedFrom;
-    GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tLeafN = 0, tLamps = 0, tNoise = 0, tAux = 0, tGround = 0, tClass = 0,
-           tMini = 0, tImpA = 0, tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0, dCube = 0,
-           vEmpty = 0, plainRead = 0;
+    GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tLeafN = 0, tLamps = 0, tFar = 0, tNoise = 0, tAux = 0, tGround = 0,
+           tClass = 0, tMini = 0, tImpA = 0, tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0,
+           dCube = 0, vEmpty = 0, plainRead = 0;
     int texStep = 0, progStart = 0;
     vec3 texAvg[TEX_LAYERS];
     GpuMesh gTer, gSurf, gStat, gWater, gWire, gText, gSign, gUi;
@@ -154,9 +158,11 @@ private:
     GpuMesh folk[FIGURES][3];
     Range shown[2][FIGURES][3];  // of bFolk: for the picture, and for the shadows
     uint64_t frame = 0, detailStamp = 1;
-    GLuint clocks[4] = {0, 0, 0, 0};
-    bool asked4[4] = {false, false, false, false}, running = false;
-    int clock = 0, canTell = -1;
+    GLuint clocks[4][PARTS] = {};
+    uint32_t waits[4] = {0, 0, 0, 0};  // the parts of each picture whose time is not known yet
+    int clock = 0, canTell = -1, running = -1;
+    std::vector<float> lately;  // the last times of the whole picture
+    void part(Part p);          // what is drawn from here on belongs to it
 
     Post post;
     Sky sky;

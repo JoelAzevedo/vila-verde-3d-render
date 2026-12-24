@@ -242,6 +242,7 @@ enum {
     T_SHADOW,
     T_LEAFN,
     T_LAMPS,
+    T_FAR,
     T_NOISE,
     T_AUX,
     T_GROUND,
@@ -269,6 +270,7 @@ void Renderer::bindTextures() const {
     bindTex(T_SHADOW, GL_TEXTURE_2D_ARRAY, tShadow);
     bindTex(T_NOISE, GL_TEXTURE_2D, tNoise);
     bindTex(T_LAMPS, GL_TEXTURE_2D, tLamps ? tLamps : tNoise);
+    bindTex(T_FAR, GL_TEXTURE_2D, tFar ? tFar : tNoise);
     bindTex(T_AUX, GL_TEXTURE_2D, tAux);
     bindTex(T_GROUND, GL_TEXTURE_2D, tGround ? tGround : tNoise);
     bindTex(T_CLASS, GL_TEXTURE_2D, tClass ? tClass : tNoise);
@@ -296,7 +298,7 @@ static void samplers(const Program& p) {
         {"uImpA", T_IMPA},     {"uImpN", T_IMPN},       {"uFont", T_FONT},     {"uMini", T_MINI},
         {"uHgt", T_HGT},       {"uShadowZ", T_SHADOWZ}, {"uEnv", T_ENV},       {"uProbe", T_CUBE},
         {"uSeen", T_SEEN},     {"uBounce", T_BOUNCE},   {"uCloudSh", T_CLOUD}, {"uGndH", T_GNDH},
-        {"uTown", T_TOWN},     {"uMoves", T_MOVES},     {"uLamps", T_LAMPS}};
+        {"uTown", T_TOWN},     {"uMoves", T_MOVES},     {"uLamps", T_LAMPS},   {"uFar", T_FAR}};
     for (auto& s : S) p.set(s.first, s.second);
     float metres[TEX_LAYERS], relief[TEX_LAYERS];
     for (int k = 0; k < TEX_LAYERS; k++) {
@@ -581,6 +583,9 @@ void Renderer::upload(World& w) {
         }
     }
     placeLamps(w);
+    tFar =
+        tex2D({GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, World::FAR_N, World::FAR_N, w.farRGBA.data());
+    w.farRGBA = {};
     w.tv = {};
     w.ti = {};
     w.surf = Mesh();
@@ -1322,6 +1327,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     }
     glBindVertexArray(gStat.vao);
     trisDrawn += st.draw();
+    part(P_THINGS);
     common(pObjI, v.moved, c.eye, e, time, number);
     pick(w, vis, pl, c.eye, For::Picture, q.treeMid);
     instances(pObjI, false);
@@ -1331,10 +1337,12 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     common(pImp, v.moved, c.eye, e, time, number);
     pImp.set("uOrtho", 0);
     impostors(pImp);
+    part(P_GRASS);
     if (height < 20 && q.grass) {
         common(pGrass, v.moved, c.eye, e, time, number);
         lawn(w, c, pl, v, height);
     }
+    part(P_GROUND);
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(2, 4);
     common(pTer, v.moved, c.eye, e, time, number);
@@ -1361,6 +1369,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
         trisDrawn += wa.draw();
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
+    part(P_SKY);
     sky.draw(v.inverse);
     glBindVertexArray(0);
 }
@@ -1510,15 +1519,19 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     if (!offline || first) {
         shadows(w, c, ground, offline);
         drivers(w, c, e, ground, h, time, dt, offline);
+        part(P_MIRROR);
         if (q.probe && h < 90) mirror(w, c, e, time, offline);
         else cubeDone = 0;
     }
+    part(P_HOUSES);
     post.open(W, H);
     bindTextures();
     solid(w, c, e, v, time, h, number);
+    part(P_AIR);
     post.light(v, s, light, tShadow, shM, sky.env, number);
     bindTextures();
     veils(w, c, e, v, H, time, h);
+    part(P_FINISH);
     post.finish(v, s, GLuint(out), outW, outH, dt, offline, night, number);
     was = v.plain;
     timeWas = time;
@@ -1526,8 +1539,15 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
 }
 
 // The answer of the graphics card comes a few pictures later.
+static constexpr GLenum ELAPSED = 0x88BF;
+void Renderer::part(Part p) {
+    if (running < 0 || !perPart || waits[clock] & (1u << p)) return;
+    glEndQuery(ELAPSED);
+    glBeginQuery(ELAPSED, clocks[clock][p]);
+    waits[clock] |= 1u << p;
+    running = p;
+}
 void Renderer::watch(bool begin) {
-    constexpr GLenum ELAPSED = 0x88BF;
     if (canTell < 0) {
 #ifdef __EMSCRIPTEN__
         canTell = emscripten_webgl_enable_extension(emscripten_webgl_get_current_context(),
@@ -1535,35 +1555,52 @@ void Renderer::watch(bool begin) {
 #else
         canTell = 1;
 #endif
-        if (canTell) glGenQueries(4, clocks);
+        if (canTell) glGenQueries(4 * PARTS, clocks[0]);
     }
     if (!canTell) return;
     if (!begin) {
-        if (running) {
+        if (running >= 0) {
             glEndQuery(ELAPSED);
-            asked4[clock] = true;
             clock = (clock + 1) & 3;
         }
-        running = false;
+        running = -1;
         return;
     }
     for (int k = 0; k < 4; k++) {
-        GLuint done = 0, ns = 0;
-        if (asked4[k]) glGetQueryObjectuiv(clocks[k], GL_QUERY_RESULT_AVAILABLE, &done);
-        if (!done) continue;
-        glGetQueryObjectuiv(clocks[k], GL_QUERY_RESULT, &ns);
-        asked4[k] = false;
+        if (!waits[k]) continue;
+        bool all = true;
+        for (int p = 0; p < PARTS && all; p++) {
+            GLuint done = 1;
+            if (waits[k] & (1u << p)) glGetQueryObjectuiv(clocks[k][p], GL_QUERY_RESULT_AVAILABLE, &done);
+            all = done;
+        }
+        if (!all) continue;
+        float sum = 0, each[PARTS] = {};
+        for (int p = 0; p < PARTS; p++) {
+            if (!(waits[k] & (1u << p))) continue;
+            GLuint ns = 0;
+            glGetQueryObjectuiv(clocks[k][p], GL_QUERY_RESULT, &ns);
+            sum += each[p] = float(ns) * 1e-6f;
+        }
+        const bool parted = waits[k] & (waits[k] - 1);
+        waits[k] = 0;
         GLint torn = 0;
 #ifdef __EMSCRIPTEN__
         glGetIntegerv(0x8FBB, &torn);  // something else, like a sleeping computer, came in between
 #endif
-        if (torn || !ns) continue;
-        const float ms = float(ns) * 1e-6f;
-        cardMs = cardMs > 0 ? lerp(cardMs, ms, .08f) : ms;
+        if (torn || sum <= 0) continue;
+        // the middle one of the last times: a program that is made ready in between does not count
+        if (lately.size() > 24) lately.erase(lately.begin());
+        lately.push_back(sum);
+        std::vector<float> s = lately;
+        std::nth_element(s.begin(), s.begin() + std::ptrdiff_t(s.size() / 2), s.end());
+        cardMs = s[s.size() / 2];
+        for (int p = 0; p < PARTS && parted; p++) partMs[p] = partMs[p] > 0 ? lerp(partMs[p], each[p], .08f) : each[p];
     }
-    if (asked4[clock]) return;
-    glBeginQuery(ELAPSED, clocks[clock]);
-    running = true;
+    if (waits[clock]) return;
+    glBeginQuery(ELAPSED, clocks[clock][0]);
+    waits[clock] = 1;
+    running = 0;
 }
 
 void Renderer::flushUi(int W, int H) {
@@ -1573,8 +1610,8 @@ void Renderer::flushUi(int W, int H) {
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
     pUi.use();
     bindTextures();
-    pUi.set("uFont", 10);
-    pUi.set("uMini", 11);
+    pUi.set("uFont", int(T_FONT));
+    pUi.set("uMini", int(T_MINI));
     pUi.set("uRes", vec2(float(W), float(H)));
     glBindVertexArray(gUi.vao);
     glBindBuffer(GL_ARRAY_BUFFER, gUi.vbo);

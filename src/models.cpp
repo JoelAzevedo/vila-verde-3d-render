@@ -547,10 +547,10 @@ Mesh propMesh(IT t, int lod) {
             return m;
         }
         case I_ZEBRA: {  // the plate faces along +x
-            m.tube({0, -.3f, 0}, {0, 2.85f, 0}, .03f, .03f, 8, M_METAL, Color(176, 180, 182));
+            m.tube({0, -.3f, 0}, {0, 2.85f, 0}, .03f, .03f, 8, M_STEEL, Color(176, 180, 182));
             const Color blue(22, 72, 156), ink(18, 18, 20);
             block(m, {.03f, 2.18f, -.33f}, {.05f, 2.84f, .33f}, M_PLAIN, blue);
-            block(m, {.02f, 2.18f, -.33f}, {.03f, 2.84f, .33f}, M_METAL, Color(140, 144, 146));
+            block(m, {.02f, 2.18f, -.33f}, {.03f, 2.84f, .33f}, M_STEEL, Color(140, 144, 146));
             const vec3 n(1, 0, 0);
             auto tri = [&](vec3 a, vec3 b, vec3 c, Color k) {
                 const uint32_t f = m.vert(a, n, M_PLAIN, 0, 0, k);
@@ -577,7 +577,7 @@ Mesh propMesh(IT t, int lod) {
             return m;
         }
         case I_YIELD: {
-            m.tube({0, -.3f, 0}, {0, 2.75f, 0}, .03f, .03f, 8, M_METAL, Color(176, 180, 182));
+            m.tube({0, -.3f, 0}, {0, 2.75f, 0}, .03f, .03f, 8, M_STEEL, Color(176, 180, 182));
             for (int k = 0; k < 3; k++) {
                 const float r = k == 0 ? .5f : k == 1 ? .49f : .33f, x = k == 0 ? .028f : .032f + .004f * k;
                 const vec3 n(k ? 1.f : -1.f, 0, 0);
@@ -591,8 +591,8 @@ Mesh propMesh(IT t, int lod) {
         }
         case I_TERRACE: {
             const Color metal(150, 154, 156), seat(172, 128, 84), cloth(238, 230, 212);
-            m.tube({0, 0, 0}, {0, .72f, 0}, .035f, .03f, 8, M_METAL, metal);
-            m.tube({0, 0, 0}, {0, .03f, 0}, .24f, .22f, 14, M_METAL, metal, true);
+            m.tube({0, 0, 0}, {0, .72f, 0}, .035f, .03f, 8, M_STEEL, metal);
+            m.tube({0, 0, 0}, {0, .03f, 0}, .24f, .22f, 14, M_STEEL, metal, true);
             m.tube({0, .71f, 0}, {0, .74f, 0}, .38f, .38f, 20, M_WOOD, Color(196, 160, 118), true);
             m.tube({0, .74f, 0}, {0, 2.45f, 0}, .022f, .022f, 8, M_WOOD, seat);
             const int S = 8;
@@ -614,7 +614,7 @@ Mesh propMesh(IT t, int lod) {
                 const float r = .66f;
                 for (int q = 0; q < 4; q++) {
                     const float o = r + (q & 1 ? .19f : -.19f), e = q & 2 ? .19f : -.19f;
-                    bar(m, P(o, e, 0), P(o, e, q & 1 ? .88f : .45f), .012f, metal, M_METAL, 4);
+                    bar(m, P(o, e, 0), P(o, e, q & 1 ? .88f : .45f), .012f, metal, M_STEEL, 4);
                 }
                 m.quad(P(r - .2f, -.2f, .455f), P(r - .2f, .2f, .455f), P(r + .2f, .2f, .455f), P(r + .2f, -.2f, .455f),
                        {0, 1, 0}, M_WOOD, seat, {0, 0}, {.4f, .4f});
