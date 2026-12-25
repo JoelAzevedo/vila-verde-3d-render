@@ -525,8 +525,8 @@ inline const char* const OBJ_FS = R"GLSL(
     bool is(int a, int b) { return vM == a || vM == b; }
     void main() {
         gGrid = vMat == 51;
-        bool slabs = vMat == 52;
-        vM = gGrid ? 23 : slabs ? 2 : vMat;
+        bool slabs = vMat == 52, dotted = vMat == 60;
+        vM = gGrid || dotted ? 23 : slabs ? 2 : vMat;
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
         vec3 dp1 = dFdx(P), dp2 = dFdy(P);
         vec2 st = vUV;
@@ -603,6 +603,17 @@ inline const char* const OBJ_FS = R"GLSL(
                 vec2 l = ss2(.5 - .028 - px * .7, .5 - .028 + px * .7, q);
                 float seam = max(l.x, l.y) * min(1., .056 / max(max(px.x, px.y), .056) * 1.25);
                 alb = lum(col) < .3 ? mix(alb, vec3(.36, .33, .28), .7 * seam) : alb * (1. - .62 * seam);
+            }
+            if (dotted) {  // old tiles with nine small blue lozenges on a rosy ground each; from afar one colour
+                vec2 q = uv * vec2(6., 10.), h = q * 3., c = abs(fract(h) - .5), j = abs(fract(q) - .5),
+                     px = (abs(gx) + abs(gy)) * vec2(18., 30.);
+                float w = max(px.x, px.y) * .75 + .008, r = c.x + c.y, k = max(j.x, j.y);
+                vec3 p = mix(vec3(.64, .465, .315), vec3(.4, .18, .08), ss(.8 - w, .8 + w, r));
+                p = mix(p, vec3(.8, .76, .7), ss(.33 + w, .33 - w, r));
+                p = mix(p, vec3(.025, .05, .19), ss(.2 + w, .2 - w, r));
+                p = mix(p, vec3(.6, .25, .11), ss(.475 - w * .33, .475 + w * .33, k) * .8);
+                alb = lum(t.rgb) / .5 * col * mix(p, vec3(.585, .43, .314), ss(.4, 1.1, max(px.x, px.y))) *
+                      (.9 + .2 * h21(floor(q)));
             }
             if (slabs) {  // stone facing: each slab a shade of its own, fine open joints that drip
                 vec2 q = vUV * vec2(1., 2.), id = floor(q), e = abs(fract(q) - .5), px = fw * vec2(1., 2.);

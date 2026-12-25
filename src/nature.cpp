@@ -170,6 +170,17 @@ void World::landCover() {
                 });
             }
     }
+    for (auto& d : drawn) {  // the corners of a verge, which the squares of this picture miss
+        if (d.kind != "verge") continue;
+        const bool worn = d.f->is("look", "worn");
+        const uint16_t id = uint16_t(serial++);
+        if (worn) tints[id] = Color(126, 110, 86);
+        for (const Poly& p : toPolys(inflate({toPath(d.r)}, .9f)))
+            cls.fill(p, [&](uint8_t& v, int i, int j) {
+                const size_t q = size_t(j) * N + size_t(i);
+                if (pid[q] < 40000) v = worn ? G_GRAVEL : G_LAWN, pid[q] = id;
+            });
+    }
     for (auto& q : toPolys(inflate({toPath(courtTerrace())}, .8f))) paint(q.outer, G_PAVED);  // no green at its edge
     ownGround.assign(size_t(N) * N, 0);
     for (size_t q = 0; q < ownGround.size(); q++) ownGround[q] = pid[q] >= 40000;

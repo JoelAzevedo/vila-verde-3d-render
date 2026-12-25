@@ -1,6 +1,9 @@
 // Small things that stand in the streets round the library and the courthouse: lanterns, signs, recycling containers,
 // a booth, trees and hedges cut into shapes, the terrace of a cafe. Places come from data/traced.geojson; sizes were
-// worked out from street-level pictures of 2024 and 2026. Signs and boards carry no names and no advertising.
+// worked out from street-level pictures of 2024 and 2026. Names on signs are set in plain letters; nothing here is
+// advertising.
+#include <sstream>
+
 #include "carve.h"
 #include "facade.h"
 #include "front.h"
@@ -200,7 +203,19 @@ void busSign(const Site& s) {  // where a bus stops: a blue plate with a white f
         patch(-.12f + .083f * float(k), -.12f + .083f * float(k) + .068f, 2.43f, 2.5f, .048f, white);
     for (float y : {-.085f, .085f}) patch(y - .025f, y + .025f, 2.31f, 2.35f, .048f, ink);
 }
-void parkingSign(const Site& s) {
+void parkingSign(const Site& s, const std::string& text) {
+    if (!text.empty()) {  // for some only: who may stop here stands in small letters under the P
+        s.bar(s.P(0, 0, -.2f), s.P(0, 0, 2.3f), .03f, .03f, s.fine ? 12 : 6, M_STEEL, Color(44, 92, 78), true);
+        plate(s, .04f, oblong(0, 2.02f, .32f, .33f, .02f), .012f, M_STEEL, PLATE);
+        plate(s, .053f, oblong(0, 2.02f, .305f, .315f, .02f), .002f, M_PLAIN, SIGN_BLUE);
+        plainLetters(s.m, "P", s.P(.057f, -.17f, 1.92f), s.D(0, 1), {0, 1, 0}, .34f, Color(206, 212, 168));
+        if (!s.fine) return;
+        std::istringstream rows(text);
+        std::string row;
+        for (float z = 1.84f; std::getline(rows, row, '|'); z -= .1f)
+            plainLetters(s.m, row, s.P(.057f, -.11f, z), s.D(0, 1), {0, 1, 0}, .062f, PLATE);
+        return;
+    }
     pole(s, 2.72f);
     plate(s, .04f, oblong(0, 2.36f, .32f, .35f, .03f), .012f, M_STEEL, SIGN_BLUE);
     plainLetters(s.m, "P", s.P(.043f, -.16f, 2.13f), s.D(0, 1), {0, 1, 0}, .46f, PLATE);
@@ -209,6 +224,56 @@ void parkingSign(const Site& s) {
         for (int k = 0; k < 3; k++)
             s.box(.043f, 0, .001f, .13f - .03f * float(k & 1), 1.88f - .065f * float(k), 1.9f - .065f * float(k),
                   M_PLAIN, Color(70, 74, 78));
+}
+void zoneSign(const Site& s, bool ends) {  // where parking has to be paid for begins or ends
+    const Color ink(34, 36, 40);
+    pole(s, 2.95f, .032f);
+    plate(s, .04f, oblong(0, 2.42f, .3f, .45f, .02f), .012f, M_STEEL, PLATE);
+    if (!s.fine) return;
+    Mesh none;
+    const float w = plainLetters(none, "zona", {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, .15f, ink);
+    plainLetters(s.m, "zona", s.P(.053f, -w / 2, 2.69f), s.D(0, 1), {0, 1, 0}, .15f, ink);
+    plate(s, .052f, oblong(0, 2.38f, .19f, .19f, .01f), .002f, M_PLAIN, ends ? Color(150, 156, 162) : SIGN_BLUE);
+    plainLetters(s.m, "P", s.P(.056f, -.09f, 2.26f), s.D(0, 1), {0, 1, 0}, .25f, PLATE);
+    if (ends)
+        for (int k = -2; k <= 2; k++) {
+            const float q = .03f * float(k);
+            plate(s, .057f, {{-.29f + q, 1.99f}, {-.278f + q, 1.99f}, {.29f + q, 2.85f}, {.278f + q, 2.85f}}, .001f,
+                  M_PLAIN, ink);
+        }
+    else {
+        s.box(.053f, 0, .001f, .22f, 2.07f, 2.09f, M_PLAIN, ink);
+        s.box(.053f, 0, .001f, .17f, 2.02f, 2.04f, M_PLAIN, ink);
+    }
+}
+void nameBoard(const Site& s, const std::string& name) {  // the name of a street on a post of bright steel
+    s.bar(s.P(0, 0, -.2f), s.P(0, 0, 2.62f), .052f, .052f, s.fine ? 14 : 7, M_ALLOY, Color(190, 192, 190), true);
+    s.turned(0, 0, {{.075f, 0}, {.075f, .34f}, {.055f, .36f}}, 14, M_STEEL, Color(66, 68, 68));
+    s.box(0, 0, .07f, .07f, 2.18f, 2.6f, M_STEEL, Color(70, 74, 74));
+    const Color c(22, 104, 66);
+    const float L = .98f, z = 2.4f, r = .16f;  // it is square at the post and round at its far end
+    for (float turn : {0.f, 180.f}) {
+        const Site t(s.m, s.c, std::atan2(s.f.x, s.f.y) * 180 / PI + turn, s.z, s.fine);
+        const float way = turn > 0 ? -1.f : 1.f;
+        Ring q = {{way * .06f, z + r}, {way * .06f, z - r}};
+        for (int k = 0; k <= 10; k++) {
+            const float a = -PI / 2 + PI * float(k) / 10;
+            q.push_back({way * (L - r + r * std::cos(a)), z + r * std::sin(a)});
+        }
+        if (way > 0) std::reverse(q.begin(), q.end());
+        plate(t, .012f, q, .012f, M_PLAIN, c);
+        if (!s.fine) continue;
+        std::vector<std::string> rows = {name};  // long names stand in two rows
+        if (const size_t cut = name.find('|'); cut != std::string::npos)
+            rows = {name.substr(0, cut), name.substr(cut + 1)};
+        const float h = rows.size() > 1 ? .085f : .1f;
+        for (size_t k = 0; k < rows.size(); k++) {
+            Mesh none;
+            const float w = plainLetters(none, rows[k], {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, h, PLATE), mid = way * .52f,
+                        up = rows.size() > 1 ? (k ? -.115f : .025f) : -.035f;
+            plainLetters(t.m, rows[k], t.P(.0145f, mid - w / 2, z + up), t.D(0, 1), {0, 1, 0}, h, PLATE);
+        }
+    }
 }
 void triangleSign(const Site& s) {  // ahead lies a hump in the street
     pole(s, 2.95f, .03f, Color(74, 96, 84));
@@ -222,16 +287,52 @@ void triangleSign(const Site& s) {  // ahead lies a hump in the street
     }
     plate(s, .05f, hump, .002f, M_PLAIN, Color(22, 22, 24));
 }
-void stopSign(const Site& s) {  // with a second, round one below
+void stopSign(const Site& s, bool alone) {  // mostly with a second, round one below
     pole(s, 2.95f, .036f);
     plate(s, .045f, regular(0, 2.6f, .36f, 8, PI / 8), .012f, M_STEEL, PLATE);
     plate(s, .05f, regular(0, 2.6f, .335f, 8, PI / 8), .003f, M_PLAIN, Color(188, 30, 34));
     if (s.fine) plainLetters(s.m, "STOP", s.P(.054f, -.265f, 2.5f), s.D(0, 1), {0, 1, 0}, .2f, PLATE);
+    if (alone) return;
     plate(s, .045f, regular(0, 1.9f, .3f, 24), .012f, M_STEEL, SIGN_BLUE);
     if (s.fine) {
         s.box(.049f, -.02f, .002f, .028f, 1.74f, 1.98f, M_PLAIN, PLATE);
         plate(s, .05f, {{.17f, 1.93f}, {.02f, 2.06f}, {.02f, 1.8f}}, .002f, M_PLAIN, PLATE);
     }
+}
+void wasteDrum(const Site& s) {  // feeds a container under the ground: a steel drum with a lid that slants to its front
+    const Color steel(172, 176, 176), brown(74, 48, 38);
+    s.box(-.05f, 0, .62f, .95f, -.2f, .19f, M_CONCRETE, Color(178, 172, 160), true, true);
+    const int n = s.fine ? 24 : 10;
+    const float r = .3f, foot = .19f;
+    auto at = [&](float a, float z, float k = 1) { return s.P(std::cos(a) * r * k, std::sin(a) * r * k, z); };
+    auto top = [&](float a) { return foot + .88f - .07f * std::cos(a); };
+    for (int i = 0; i < n; i++) {
+        const float a = 2 * PI * float(i) / float(n), b = 2 * PI * float(i + 1) / float(n), mid = (a + b) / 2;
+        const bool door = std::fabs(std::remainder(mid - .9f, 2 * PI)) < .3f;
+        s.m.quad(at(a, foot), at(b, foot), at(b, top(b)), at(a, top(a)), s.D(std::cos(mid), std::sin(mid)),
+                 door ? M_PLAIN : M_STEEL, door ? brown : steel, {0, 0}, {.1f, .9f});
+        s.m.quad(at(a, top(a) - .02f, 1.06f), at(b, top(b) - .02f, 1.06f), at(b, top(b) + .03f, 1.06f),
+                 at(a, top(a) + .03f, 1.06f), s.D(std::cos(mid), std::sin(mid)), M_STEEL, steel.scale(1.08f), {0, 0},
+                 {.1f, .05f});
+        s.m.quad(at(a, top(a) + .03f, 1.06f), at(b, top(b) + .03f, 1.06f), s.P(0, 0, foot + .92f),
+                 s.P(0, 0, foot + .92f), {0, 1, 0}, M_STEEL, steel.scale(1.12f), {0, 0}, {.1f, .1f});
+    }
+}
+void arrowSign(const Site& s, const std::string& text) {  // a blue board that points to the left
+    pole(s, 2.42f, .032f);
+    auto arrow = [](float in) {
+        return Ring{{-.76f + in * 1.4f, 2.18f},
+                    {-.55f + in * .4f, 2.39f - in},
+                    {.64f - in, 2.39f - in},
+                    {.64f - in, 1.97f + in},
+                    {-.55f + in * .4f, 1.97f + in}};
+    };
+    plate(s, .036f, arrow(0), .012f, M_STEEL, PLATE);
+    plate(s, .049f, arrow(.025f), .003f, M_PLAIN, SIGN_BLUE);
+    if (!s.fine) return;
+    plate(s, .052f, {{-.64f, 2.18f}, {-.5f, 2.32f}, {-.43f, 2.32f}, {-.57f, 2.18f}, {-.43f, 2.04f}, {-.5f, 2.04f}},
+          .002f, M_PLAIN, PLATE);
+    if (!text.empty()) plainLetters(s.m, text, s.P(.054f, -.34f, 2.1f), s.D(0, 1), {0, 1, 0}, .2f, PLATE);
 }
 void noTurn(const Site& s) {
     pole(s, 2.9f, .03f);
@@ -528,11 +629,23 @@ void advertBoard(const Site& s) {  // an empty frame on a foot
     for (int e = -1; e <= 1; e += 2) s.box(float(e) * .091f, 0, .003f, .6f, .42f, 2.1f, M_PLAIN, Color(206, 212, 210));
 }
 void ticketMachine(const Site& s) {
-    s.box(0, 0, .16f, .2f, 0, 1.62f, M_STEEL, Color(152, 158, 162));
-    s.box(0, 0, .18f, .22f, 1.62f, 1.7f, M_STEEL, Color(120, 126, 130), true, true);
-    s.box(.163f, 0, .004f, .13f, 1.12f, 1.4f, M_PLAIN, Color(44, 60, 72));
-    s.box(.163f, 0, .004f, .16f, 1.44f, 1.58f, M_PLAIN, SIGN_BLUE);
-    if (s.fine) s.box(.17f, .02f, .012f, .06f, .72f, .84f, M_PLAIN, Color(30, 32, 34));
+    const Color body(168, 173, 176), dark(48, 52, 56);
+    s.box(0, 0, .2f, .23f, -.1f, .08f, M_CONCRETE, Color(150, 148, 142));
+    s.box(0, 0, .17f, .2f, .08f, 1.5f, M_ALLOY, body);
+    s.box(.02f, 0, .2f, .225f, 1.5f, 1.68f, M_ALLOY, body.scale(.92f), true, true);  // a wider head
+    s.box(-.02f, 0, .12f, .17f, 1.68f, 1.71f, M_PLAIN, Color(28, 34, 52), true, true);
+    s.box(.173f, 0, .003f, .17f, .62f, 1.42f, M_PLAIN, Color(196, 200, 202));
+    if (s.fine) {
+        s.box(.222f, 0, .002f, .19f, 1.53f, 1.65f, M_PLAIN, SIGN_BLUE);
+        s.box(.178f, -.03f, .002f, .09f, 1.24f, 1.36f, M_PLAIN, Color(92, 108, 96));
+        s.box(.178f, 0, .002f, .15f, 1.4f, 1.415f, M_PLAIN, SIGN_BLUE);
+        for (int k = 0; k < 9; k++)
+            s.box(.18f, -.075f + .045f * float(k % 3), .004f, .015f, 1.1f - .045f * float(k / 3),
+                  1.13f - .045f * float(k / 3), M_PLAIN, dark);
+        s.box(.18f, .1f, .004f, .025f, 1.02f, 1.18f, M_PLAIN, dark);
+        s.box(.18f, .08f, .012f, .055f, .7f, .82f, M_PLAIN, dark.scale(.6f));
+        s.box(.177f, -.08f, .001f, .06f, .68f, .92f, M_PLAIN, Color(236, 238, 236));
+    }
     const Site t(s.m, s.at(-.1f, .55f), std::atan2(s.f.x, s.f.y) * 180 / PI, s.z, s.fine);
     pole(t, 2.6f);
     plate(t, .04f, oblong(0, 2.35f, .24f, .22f, .02f), .012f, M_STEEL, SIGN_BLUE);
@@ -596,6 +709,52 @@ void saucerLamp(const Site& s) {  // a flat disc of light hangs beside the top o
              s.fine ? 26 : 10, M_STEEL, dark);
     s.turned(.42f, 0, {{0, 4.51f}, {.2f, 4.516f}}, s.fine ? 24 : 10, M_LAMP, Color(255, 244, 226));
 }
+void twinLamp(const Site& s) {  // two flat discs of light on either side of a slim dark post
+    const Color c(132, 136, 138);
+    const int n = s.fine ? 12 : 6;
+    s.turned(0, 0, {{.1f, -.1f}, {.1f, .7f}, {.06f, .78f}, {.045f, 4.78f}, {0, 4.8f}}, n, M_STEEL, c);
+    for (float way : {-1.f, 1.f}) {
+        s.bar(s.P(0, 0, 4.62f), s.P(0, way * .42f, 4.7f), .024f, .02f, 7, M_STEEL, c, true);
+        s.turned(0, way * .62f, {{0, 4.62f}, {.22f, 4.625f}, {.26f, 4.65f}, {.24f, 4.7f}, {.06f, 4.74f}, {0, 4.75f}},
+                 s.fine ? 24 : 10, M_STEEL, c);
+        s.turned(0, way * .62f, {{0, 4.61f}, {.2f, 4.614f}}, s.fine ? 22 : 10, M_LAMP, Color(255, 246, 232));
+    }
+}
+void crossingLight(const Site& s) {  // a square mast whose lamp lights a crossing, with the sign of the crossing on it
+    const Color c(74, 78, 80);
+    s.box(0, 0, .14f, .14f, -.1f, .03f, M_STEEL, c.scale(.8f), true, true);
+    s.box(0, 0, .055f, .055f, .03f, 4.15f, M_STEEL, c, true);
+    s.box(0, .62f, .05f, .62f, 4.03f, 4.12f, M_STEEL, c, true, true);
+    s.box(0, 1.34f, .11f, .24f, 4.02f, 4.1f, M_STEEL, c, true, true);
+    s.box(0, 1.34f, .09f, .2f, 4.012f, 4.02f, M_LAMP, Color(255, 248, 236), true, true);
+    plate(s, .075f, oblong(0, 2.62f, .31f, .31f, .02f), .012f, M_PLAIN, SIGN_BLUE);
+    plate(s, .079f, {{-.25f, 2.4f}, {.25f, 2.4f}, {0, 2.86f}}, .002f, M_PLAIN, PLATE);
+    if (!s.fine) return;
+    const Color ink(20, 22, 26);
+    plate(s, .083f, regular(.0f, 2.69f, .028f, 12), .002f, M_PLAIN, ink);
+    plate(s, .083f, {{-.03f, 2.54f}, {.03f, 2.54f}, {.034f, 2.65f}, {-.026f, 2.65f}}, .002f, M_PLAIN, ink);
+    plate(s, .083f, {{-.07f, 2.44f}, {-.045f, 2.44f}, {.012f, 2.55f}, {-.026f, 2.55f}}, .002f, M_PLAIN, ink);
+    plate(s, .083f, {{.05f, 2.44f}, {.076f, 2.44f}, {.03f, 2.55f}, {-.004f, 2.55f}}, .002f, M_PLAIN, ink);
+    for (int k = -2; k <= 2; k++) s.box(.0835f, .075f * float(k), .001f, .018f, 2.408f, 2.428f, M_PLAIN, ink);
+}
+void waySigns(const Site& s) {  // boards that point the way to a hotel and other places
+    const Color ink(26, 28, 32);
+    pole(s, 3.25f, .036f);
+    plate(s, .05f, {{-.66f, 2.92f}, {-.48f, 2.72f}, {.6f, 2.72f}, {.6f, 3.12f}, {-.48f, 3.12f}}, .012f, M_PLAIN, PLATE);
+    plate(s, .05f, oblong(-.32f, 2.38f, .3f, .26f, .01f), .012f, M_PLAIN, Color(222, 104, 48));
+    plate(s, .05f, oblong(.31f, 2.38f, .3f, .26f, .01f), .012f, M_PLAIN, SIGN_BLUE);
+    plate(s, .05f, oblong(0, 1.98f, .62f, .12f, .01f), .012f, M_PLAIN, Color(196, 40, 36));
+    if (!s.fine) return;
+    plainLetters(s.m, "APPACDM", s.P(.054f, -.42f, 2.84f), s.D(0, 1), {0, 1, 0}, .19f, ink);
+    plainLetters(s.m, "Hotel", s.P(.054f, -.56f, 2.33f), s.D(0, 1), {0, 1, 0}, .17f, PLATE);
+    for (float y : {.17f, .45f}) plate(s, .053f, oblong(y, 2.38f, .12f, .16f, .005f), .002f, M_PLAIN, PLATE);
+    s.box(.055f, .17f, .001f, .085f, 2.33f, 2.36f, M_PLAIN, ink);  // a bed, a fork and a knife
+    s.box(.055f, .095f, .001f, .01f, 2.3f, 2.43f, M_PLAIN, ink);
+    s.box(.055f, .245f, .001f, .01f, 2.3f, 2.36f, M_PLAIN, ink);
+    s.box(.055f, .13f, .001f, .025f, 2.36f, 2.39f, M_PLAIN, ink);
+    for (float y : {.42f, .48f}) s.box(.055f, y, .001f, .009f, 2.27f, 2.49f, M_PLAIN, ink);
+    s.box(.055f, .42f, .001f, .024f, 2.41f, 2.45f, M_PLAIN, ink);
+}
 // The glazed room of a restaurant before its house: a dark frame, panes between the posts, a glass parapet on the roof.
 void glassTerrace(const Site& s, float length, float depth) {
     const Color iron(46, 50, 52), glass(168, 190, 190, 46);
@@ -657,32 +816,54 @@ void hoops(const Site& s, float length) {  // hoops for bicycles, side by side o
 // A straight stair outside a house: one climbs towards its front, up to a landing. Rails of steel where the notes ask.
 void flight(const Site& s, const GeoFeature* f) {
     auto num = [&](const char* k, float v) { return f ? f->num(k, v) : v; };
-    const float W = num("width", 1.4f) / 2, H = num("rise", 1), land = num("landing", 0), below = num("below", .3f);
+    const float W = num("width", 1.4f) / 2, H = num("rise", 1), land = num("landing", 0), below = num("below", .3f),
+                z0 = num("up", 0);  // where it begins above the ground
     const int n = std::max(1, int(H / .172f + .5f));
     const float h = H / float(n), t = num("going", .29f * float(n)) / float(n), end = t * float(n);
     Color c(206, 200, 188), iron(178, 182, 184);
     if (f) isColour(f->get("colour"), c), isColour(f->get("ink"), iron);
     const Mat mt = f && f->is("look", "granite") ? M_GRANITE : M_CONCRETE;
     for (int k = 0; k < n; k++) {
-        s.box(t * (float(k) + .5f), 0, t / 2, W, -below, h * float(k + 1), mt, c, true);
+        s.box(t * (float(k) + .5f), 0, t / 2, W, -below, z0 + h * float(k + 1), mt, c, true);
         if (s.fine)
-            s.box(t * float(k) + .02f, 0, .035f, W + .012f, h * float(k + 1) - .03f, h * float(k + 1) + .002f, mt,
-                  c.scale(1.03f));
+            s.box(t * float(k) + .02f, 0, .035f, W + .012f, z0 + h * float(k + 1) - .03f, z0 + h * float(k + 1) + .002f,
+                  mt, c.scale(1.03f));
     }
-    if (land > 0) s.box(end + land / 2, 0, land / 2, W, -below, H, mt, c, true);
-    const std::string& rail = f ? f->get("rail") : std::string();
+    if (land > 0) s.box(end + land / 2, 0, land / 2, W, -below, z0 + H, mt, c, true);
+    const std::string &rail = f ? f->get("rail") : std::string(), &wall = f ? f->get("wall") : std::string();
     for (float side : {1.f, -1.f}) {  // the left hand of whoever climbs, then the right
-        if (rail != "both" && rail != (side > 0 ? "left" : "right")) continue;
+        const char* name = side > 0 ? "left" : "right";
+        if (wall == "both" || wall == name) {  // solid, its top runs parallel to the steps
+            const float y0 = side * W, y1 = side * (W + .2f), up = num("wallup", .88f);
+            const Color q = c.scale(1.04f);
+            auto top = [&](float x) { return z0 + std::min(H, h * (x / t + .5f)) + up; };
+            const float X[3] = {-.1f, end, end + land};
+            for (int k = 0; k < (land > 0 ? 2 : 1); k++) {
+                const float a = X[k], b = X[k + 1], za = top(a), zb = top(b);
+                for (float y : {y0, y1}) {
+                    const vec3 no = s.D(0, y == y0 ? -side : side), A = s.P(a, y, -below), B = s.P(b, y, -below),
+                               C = s.P(b, y, zb), E = s.P(a, y, za);
+                    if (dot(cross(B - A, C - A), no) > 0) s.m.quad(A, B, C, E, no, M_CONCRETE, q, {a, -below}, {b, zb});
+                    else s.m.quad(B, A, E, C, no, M_CONCRETE, q, {b, -below}, {a, za});
+                }
+                const vec3 A = s.P(a, y0, za), B = s.P(b, y0, zb), C = s.P(b, y1, zb), E = s.P(a, y1, za);
+                if (cross(B - A, C - A).y > 0) s.m.quad(A, B, C, E, mt, c);
+                else s.m.quad(B, A, E, C, mt, c);
+            }
+            s.box(-.11f, (y0 + y1) / 2, .012f, .1f, -below, top(-.1f), M_CONCRETE, q);
+        }
+        if (rail != "both" && rail != name) continue;
         const float y = side * (W - .05f);
-        auto at = [&](float x) { return std::min(H, h * (std::floor(x / t) + 1)); };
+        auto at = [&](float x) { return z0 + std::min(H, h * (std::floor(x / t) + 1)); };
         for (float up : {.9f, .48f}) {
-            s.bar(s.P(.1f, y, h + up), s.P(end, y, H + up), .022f, .022f, 6, M_STEEL, iron);
-            if (land > 0) s.bar(s.P(end, y, H + up), s.P(end + land, y, H + up), .022f, .022f, 6, M_STEEL, iron);
+            s.bar(s.P(.1f, y, z0 + h + up), s.P(end, y, z0 + H + up), .022f, .022f, 6, M_STEEL, iron);
+            if (land > 0)
+                s.bar(s.P(end, y, z0 + H + up), s.P(end + land, y, z0 + H + up), .022f, .022f, 6, M_STEEL, iron);
         }
         for (float x = .1f; x < end + land + .01f;
              x += std::max(.6f, (end + land - .1f) / std::ceil((end + land) / 1.25f)))
-            s.bar(s.P(x, y, x < end ? at(x) - .05f : H - .05f), s.P(x, y, (x < end ? lerp(h, H, x / end) : H) + .9f),
-                  .02f, .02f, 6, M_STEEL, iron);
+            s.bar(s.P(x, y, x < end ? at(x) - .05f : z0 + H - .05f),
+                  s.P(x, y, z0 + (x < end ? lerp(h, H, x / end) : H) + .9f), .02f, .02f, 6, M_STEEL, iron);
     }
 }
 void steelBollard(const Site& s, float h) {
@@ -713,15 +894,22 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "flagpole") flagpole(s, f ? f->num("height", 8) : 8);
     else if (model == "mast lamp") mastLamp(s, f ? f->num("height", 9.5f) : 9.5f, f ? int(f->num("heads", 5)) : 5);
     else if (model == "saucer lamp") saucerLamp(s);
+    else if (model == "twin lamp") twinLamp(s);
+    else if (model == "crossing light") crossingLight(s);
+    else if (model == "way signs") waySigns(s);
     else if (model == "glass terrace") glassTerrace(s, f ? f->num("length", 8) : 8, f ? f->num("depth", 3.4f) : 3.4f);
     else if (model == "hoops") hoops(s, f ? f->num("length", 2.4f) : 2.4f);
     else if (model == "steel bollard") steelBollard(s, f ? f->num("height", .9f) : .9f);
     else if (model == "plate") plate(s, f);
     else if (model == "flight") flight(s, f);
-    else if (model == "parking sign") parkingSign(s);
+    else if (model == "parking sign") parkingSign(s, f ? f->get("text") : "");
+    else if (model == "zone sign") zoneSign(s, f && f->is("end", "1"));
+    else if (model == "name board") nameBoard(s, f ? f->get("text") : "");
     else if (model == "bus sign") busSign(s);
     else if (model == "hump sign") triangleSign(s);
-    else if (model == "stop sign") stopSign(s);
+    else if (model == "stop sign") stopSign(s, f && f->is("alone", "1"));
+    else if (model == "waste drum") wasteDrum(s);
+    else if (model == "arrow sign") arrowSign(s, f ? f->get("text") : "");
     else if (model == "no turn") noTurn(s);
     else if (model == "green boards") greenBoards(s);
     else if (model == "booth") booth(s);

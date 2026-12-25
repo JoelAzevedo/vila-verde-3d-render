@@ -334,6 +334,7 @@ void meshTerrace(const World& w, Mesh& m) {
             return lerp(k, std::max(k, top + .035f), t * (.6f + .4f * smoothst(0, 1, t)));
         };
         Ring r = churchRamp();
+        r.front().y += .4f, r.back().y += .4f;  // it reaches a little over the court, or a foot could fall between them
         makeCCW(r);
         sheet(m, r, 1.6f, M_SETT, Color(206, 200, 190), z);
         const Ring side = {{-13.4f, -185.7f}, {-12.6f, -185.4f}, {-9.9f, -174}, {-8.9f, -170}};

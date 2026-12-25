@@ -64,12 +64,13 @@ void World::trustSurvey() {
     using Point = Height;
     std::vector<Point>& all = measured;
     all.clear();
+    std::vector<Point> late;
     std::istringstream text(surveyed);
     for (std::string row; std::getline(text, row);) {
         double lon, lat, h;
         int scale;
         if (std::sscanf(row.c_str(), "%lf,%lf,%lf,%d", &lon, &lat, &h, &scale) == 4)
-            all.push_back({proj.toMap(lat, lon), float(h), scale <= 1000, scale == 5000});
+            (scale == 5001 ? late : all).push_back({proj.toMap(lat, lon), float(h), scale <= 1000, scale / 10 == 500});
     }
     if (all.empty()) return;
     // how far the satellite is off on the whole, so that both meet without a step
@@ -124,6 +125,30 @@ void World::trustSurvey() {
             const double b = (cxh * cyy - cyh * cxy) / det, c = (cyh * cxx - cxh * cxy) / det;
             ter.H(i, j) = lerp(ter.H(i, j), float(mh - b * mx - c * my), smoothst(FAR, 60, nearest));
         }
+    // Pictures show some places higher or lower than all this makes them. Such a place is moved as a whole, and what
+    // lies more than fifteen metres away stays as it is.
+    if (late.empty()) return;
+    std::vector<float> miss(late.size());
+    vec2 lo = late[0].p, hi = lo;
+    for (size_t k = 0; k < late.size(); k++) {
+        const vec2 q = late[k].p;
+        miss[k] = late[k].h - ter.at(q);
+        lo = {std::min(lo.x, q.x), std::min(lo.y, q.y)}, hi = {std::max(hi.x, q.x), std::max(hi.y, q.y)};
+    }
+    constexpr float REACH = 20;
+    for (int j = 0; j < Terrain::N; j++)
+        for (int i = 0; i < Terrain::N; i++) {
+            const vec2 p = ter.pos(i, j);
+            if (p.x < lo.x - REACH || p.x > hi.x + REACH || p.y < lo.y - REACH || p.y > hi.y + REACH) continue;
+            float s = .08f, sum = 0;
+            for (size_t k = 0; k < late.size(); k++) {
+                const vec2 o = late[k].p - p;
+                const float d2 = dot(o, o), w = d2 < REACH * REACH ? std::exp(-d2 / 40) : 0.f;
+                s += w, sum += w * miss[k];
+            }
+            ter.H(i, j) += sum / s;
+        }
+    all.insert(all.end(), late.begin(), late.end());
 }
 
 }  // namespace vv

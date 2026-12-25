@@ -7,10 +7,13 @@ float OnFoot::under(const World& w, vec2 q) const {
     static const vec2 ROUND[] = {{.24f, 0},  {.17f, .17f},   {0, .24f},  {-.17f, .17f},
                                  {-.24f, 0}, {-.17f, -.17f}, {0, -.24f}, {.17f, -.17f}};
     const float mid = w.footAt(q);
-    float sum = mid * 2, n = 2;
-    for (vec2 o : ROUND)
-        if (const float h = w.footAt(q + o); std::fabs(h - mid) < STEP) sum += h, n++;
-    return sum / n;
+    float sum = mid * 2, n = 2, above = 0, sides = 0;
+    for (vec2 o : ROUND) {
+        const float h = w.footAt(q + o);
+        if (std::fabs(h - mid) < STEP) sum += h, n++;
+        else if (h > mid) above += h, sides++;
+    }
+    return sides > 5 ? above / sides : sum / n;  // a crack narrower than a foot carries it
 }
 
 void OnFoot::stand(const World& w, vec2 at) {

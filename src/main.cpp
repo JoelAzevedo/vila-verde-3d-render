@@ -1388,7 +1388,7 @@ static int check() {
                         }
                     }
                     if (far < .6f) {
-                        walls++;
+                        if (walls++ < 5) logf("  stuck at %.1f east, %.1f north\n", double(body.p.x), double(body.p.y));
                         break;
                     }
                 }

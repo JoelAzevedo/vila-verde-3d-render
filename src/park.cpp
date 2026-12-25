@@ -533,22 +533,34 @@ void postBox(const Site& s) {
     s.box(.232f, 0, .008f, .13f, .62f, .92f, M_PLAIN, Color(236, 234, 226));
 }
 
-void phoneBox(const Site& s) {  // aluminium and glass, open towards the pavement
-    const Color alu(176, 180, 182), band(64, 142, 186);
-    s.box(0, 0, .5f, .5f, 0, .06f, M_CONCRETE, Color(168, 166, 160));
-    for (float x : {-.45f, .45f})
-        for (float y : {-.45f, .45f}) s.box(x, y, .03f, .03f, .06f, 2.3f, M_STEEL, alu);
-    s.box(0, 0, .5f, .5f, 2.3f, 2.36f, M_STEEL, alu);
-    for (float q : {-.46f, .46f}) {
-        s.box(0, q, .47f, .012f, 1.98f, 2.3f, M_PLAIN, band);
-        s.box(q, 0, .012f, .47f, 1.98f, 2.3f, M_PLAIN, band);
-        for (float up : {.2f, 1.05f, 1.94f}) {
-            s.box(0, q, .45f, .018f, up, up + .04f, M_STEEL, alu);
-            if (q < 0) s.box(q, 0, .018f, .45f, up, up + .04f, M_STEEL, alu);
+void phoneBox(const Site& s) {  // corners of aluminium, panes of glass, a flat roof; open at the back
+    const Color alu(182, 186, 188), band(58, 132, 178), glass(156, 184, 190);
+    const float r = .515f, top = 2.42f;
+    s.box(0, 0, r, r, -.1f, .05f, M_CONCRETE, Color(168, 166, 160));
+    for (float x : {-r + .05f, r - .05f})
+        for (float y : {-r + .05f, r - .05f}) s.box(x, y, .05f, .05f, .05f, top - .02f, M_ALLOY, alu);
+    s.box(0, 0, r + .01f, r + .01f, top - .05f, top, M_ALLOY, alu, true, true);
+    const vec2 dir[4] = {{1, 0}, {0, 1}, {0, -1}, {-1, 0}};
+    for (int k = 0; k < 4; k++) {
+        const vec2 n = dir[k], t = perpL(n);
+        auto bar = [&](float lo, float hi, float thick, Mat mt, Color c) {
+            const vec2 c0 = n * (r - .03f);
+            s.box(c0.x, c0.y, n.x != 0 ? thick : r - .1f, n.x != 0 ? r - .1f : thick, lo, hi, mt, c);
+        };
+        bar(2.17f, top - .05f, .024f, M_PLAIN, k == 0 || k == 3 ? band : Color(198, 202, 204));
+        if (k == 3) continue;
+        bar(.05f, .22f, .02f, M_ALLOY, alu);
+        bar(1.16f, 1.33f, .022f, M_ALLOY, alu);
+        for (vec2 z : {vec2(.22f, 1.16f), vec2(1.33f, 2.17f)}) {
+            const vec2 a = n * (r - .03f) - t * (r - .1f), b = n * (r - .03f) + t * (r - .1f);
+            s.m.quad(s.P(a.x, a.y, z.x), s.P(b.x, b.y, z.x), s.P(b.x, b.y, z.y), s.P(a.x, a.y, z.y), s.D(n.x, n.y),
+                     M_RAIL, glass.withA(60), {0, 0}, {2 * r - .2f, z.y - z.x});
         }
     }
-    s.box(-.36f, 0, .07f, .13f, 1.02f, 1.62f, M_PLAIN, Color(52, 56, 62));
-    s.box(-.3f, 0, .17f, .2f, .92f, .95f, M_STEEL, alu);
+    s.box(.33f, 0, .07f, .15f, .98f, 1.66f, M_PLAIN, Color(46, 50, 56));  // the telephone hangs on the front
+    s.box(.27f, 0, .012f, .11f, 1.34f, 1.56f, M_PLAIN, Color(120, 128, 134));
+    if (s.fine) s.bar(s.P(.24f, -.09f, 1.18f), s.P(.24f, -.09f, 1.42f), .024f, .024f, 8, M_PLAIN, Color(24, 25, 27));
+    s.box(.28f, 0, .18f, .24f, .9f, .93f, M_ALLOY, alu);
 }
 
 // ---------------------------------------------------------------- the playground

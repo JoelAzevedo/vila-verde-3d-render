@@ -2002,3 +2002,1109 @@ front gomesrear 18.1 top=10.4 foot=9 wear=.12
     box 9.6 9.66 12.84 12.96 -3.8 .15 #2a2c2d
   }
   plane 0
+
+# ================ Praça 5 de Outubro, the eastern side
+
+# a ring in a ring between arcs that hang from the rail and stand on the bar below
+iron circles .56 top=.04,.014 low=.1,.012 far=scrolls
+  stroke .014 : @.28,.5,.135,0,360
+  stroke .012 : @.28,.5,.085,0,360
+  stroke .011 : .28,.43 .28,.57
+  stroke .011 : .23,.5 .33,.5
+  stroke .013 : @.28,1,.2,180,360
+  stroke .013 : @.28,.1,.2,0,180
+  stroke .012 : .48,.98 .53,.8 .56,.64 .59,.8 .64,.98
+  stroke .012 : .56,.64 .56,.42
+  stroke .012 : .5,.1 .54,.3 .56,.42 .58,.3 .62,.1
+  stroke .013 : 0,0 0,.1
+
+# wavy bars that touch each other half-way up, with small scrolls at both ends
+iron ogee .21 top=.04,.014 low=.04,.012 far=lattice
+  stroke .013 : .008,.9 .02,.8 .052,.7 .085,.6 .101,.5 .085,.4 .052,.3 .02,.2 .008,.1
+  stroke .013 : .202,.9 .19,.8 .158,.7 .125,.6 .109,.5 .125,.4 .158,.3 .19,.2 .202,.1
+  stroke .011 : .008,.9 @.042,.935,.034,200,-40
+  stroke .011 : .202,.9 @.168,.935,.034,-20,220
+  stroke .011 : .008,.1 @.042,.07,.034,160,400
+  stroke .011 : .202,.1 @.168,.07,.034,20,-220
+  stroke .03 : .09,.5 .12,.5
+  stroke .03 : -.014,.88 .014,.88
+  stroke .03 : -.014,.12 .014,.12
+
+# the same without scrolls, from rail to rail
+iron waves .24 top=.04,.016 low=.035,.014 far=lattice
+  stroke .014 : .012,1 .03,.88 .075,.75 .106,.62 .113,.5 .106,.38 .075,.25 .03,.12 .012,0
+  stroke .014 : .228,1 .21,.88 .165,.75 .134,.62 .127,.5 .134,.38 .165,.25 .21,.12 .228,0
+  stroke .032 : .1,.5 .14,.5
+
+# two rows of such meshes
+iron net .25 top=.035,.014 low=.04,.012 far=lattice
+  stroke .012 : .01,.9 .03,.82 .065,.75 .105,.68 .117,.6 .105,.52 .065,.46 .025,.39 .01,.32 .025,.25 .065,.18 .105,.12 .117,.05
+  stroke .012 : .24,.9 .22,.82 .185,.75 .145,.68 .133,.6 .145,.52 .185,.46 .225,.39 .24,.32 .225,.25 .185,.18 .145,.12 .133,.05
+  stroke .01 : .01,.9 @.044,.93,.034,200,-40
+  stroke .01 : .24,.9 @.206,.93,.034,-20,220
+
+# old bars between two bands of small scrolls
+iron old .13 top=.035,.018 low=.04,.014 far=bars
+  stroke .012 : .065,.22 .065,.78
+  stroke .01 : @.065,.88,.045,-100,190
+  stroke .01 : @.0,.88,.03,-90,90
+  stroke .01 : @.13,.88,.03,90,270
+  stroke .008 : 0,.78 .13,.78
+  stroke .01 : @.065,.13,.045,170,460
+  stroke .008 : 0,.22 .13,.22
+  stroke .02 : .065,.48 .065,.52
+
+# ---- 14 to 18 Praça 5 de Outubro: the white house at the corner of Rua Dr. João Vieira Barbosa. In metres from its northern end.
+front quina 15.55 top=7.39 foot=6.4 wear=.32
+  stone granite#c8bca3
+  joinery #eceeee
+  irons #25292a
+  doors #24332d
+  skin 0 15.55 0 7.1 0 plaster#e6e9ea
+  box 0 14.93 0 .72 0 .05 granite#bdb198 cut joint=.6,1.35
+  box 14.93 15.55 0 6.52 0 .06 granite#bbaf97 joint=.62
+  box 14.84 15.6 0 .2 0 .13 granite#aea28a
+  box 0 15.55 3.33 3.62 0 .04 granite#b8ac94 joint=.4,1.3
+  # upstairs: a sash window at each end, three doors on one long balcony
+  again 2 du=12.32 {
+    window .76 1.79 4.6 6 trim=.23 lintel=.28 proud=.05 joint=.7 in=.14 cols=1 sub=3 rows=4 rail=.68 fw=.06 nosill look=2
+    box .53 2.02 4.38 4.6 0 .05 granite#c8bca3
+    box .53 .77 4.2 4.38 0 .05 granite#c8bca3
+    box 1.78 2.02 4.2 4.38 0 .05 granite#c8bca3
+  }
+  again 3 du=3.13 {
+    window 3.76 4.85 3.7 6 trim=.23 lintel=.28 proud=.05 joint=.75 in=.14 over=.42 lights=2 cols=2 sub=2 rows=4 fw=.06 nosill sillless look=2
+  }
+  balcony 3.24 11.58 3.69 .36 .28 h=1.03 rail=spirals inset=-.04 granite#b8ac94 floor=granite#a5987f under=granite#8c816c : 0,-.28 .04,-.22 .05,-.14 .1,-.07 .12,-.03 .12,0
+  knob 3.22 4.72 .06 o=.4
+  knob 11.6 4.72 .06 o=.4
+  # below: frames of granite with a cap
+  door .67 1.8 .36 2.72 trim=.22 lintel=.22 proud=.05 joint=.6 cap=.11,.08,.05 in=.18 leaves=2 panels=.75,.85 stile=.09
+  box .4 2.08 0 .36 0 .09 granite#b8ac94 joint=.4,.84
+  again 2 du=6.25 {
+    window 3.82 4.7 1.42 2.68 trim=.22 lintel=.24 proud=.05 joint=.62 cap=.1,.07,.04 in=.14 cols=1 fw=.05 nosill look=1
+    box 3.6 4.92 1.16 1.42 0 .05 granite#c8bca3
+    box 3.6 3.83 .96 1.16 0 .05 granite#c8bca3
+    box 4.69 4.92 .96 1.16 0 .05 granite#c8bca3
+    box 3.9 4.62 1.52 2.58 -.135 -.13 #355944
+  }
+  shop 6.78 7.82 .05 2.66 trim=.23 lintel=.26 proud=.05 joint=.62 cap=.1,.07,.04 in=.2 cols=1 rail=2.2 fw=.06 kind=4 look=3 pull=.2 #d3d6d6
+  box 6.85 7.75 2.3 2.59 -.19 -.185 #315642
+  window 13.05 14.14 .38 2.76 trim=.23 lintel=.26 proud=.05 joint=.62 cap=.1,.07,.04 in=.16 cols=1 fw=.05 blind=.96 slat=.04 blindc=#6c7a74 nosill look=2
+  box 12.78 14.41 0 .38 0 .07 granite#b8ac94 joint=.4,.82
+  # under the roof: a small cornice, dark boards on rafters
+  mould 0 15.55 6.5 l=0 r=.6 granite#b8ac94 : .05,0 .07,.05 .11,.1 .15,.16 .15,.2 0,.2
+  box 0 15.55 7 7.07 -.02 .62 #41362f
+  again 22 du=.71 {
+    box .2 .29 6.88 7 0 .58 #382e28
+  }
+  gutter -.1 16.05 7.08 o=.68 r=.06 #2b2d2e
+  tiles -.05 16.1 7.12 .64 #6b5c55
+  pipe .07 .1 7 o=.1 r=.05 #25282a
+  pipe 14.8 .02 7 o=.1 r=.05 #25282a
+  # at the corner: a lantern, the name of the square
+  lamp 15.22 4.12 .56 o=.78 #25312c
+  box 15.1 15.36 3.4 3.68 .06 .2 #55703f
+  box 15.02 15.46 2.74 2.99 .06 .085 #d6d6d0
+  letters 15.14 2.885 .055 "PRAÇA" wide=.2 o=.087 thick=.003 #4a4a48
+  letters 15.06 2.79 .055 "5 DE OUTUBRO" wide=.36 o=.087 thick=.003 #4a4a48
+  box 9.9 10.12 3.06 3.3 .02 .14 #d3cfc0
+  wire 0 3.28 3.3 3.36 o=.07 sag=.03 #2c2c2e
+  wire 11.7 3.6 15.4 3.66 o=.07 sag=.02 #2c2c2e
+
+# ---- 20 to 28: a grey half that loses its plaster and a white one
+front irmas 11.1 top=7.23 foot=5 wear=.45
+  stone granite#cabda2
+  joinery #dfe0dc
+  irons #6a4a40
+  skin 0 4.72 0 6.95 0 plaster#c5c6c3
+  skin 4.72 11.1 0 6.95 0 plaster#e7eaeb
+  box 0 .57 0 6.36 0 .05 granite#bfb299 joint=.62
+  box 10.46 11.1 0 6.36 0 .05 granite#bfb299 joint=.62
+  box .57 10.46 0 .53 0 .035 granite#b9ad95 cut joint=.55,1.2
+  box .57 4.72 .53 1.6 0 .012 rough#989992 cut
+  box 4.72 10.46 .53 1.58 0 .014 rough#6d7462 cut
+  box .57 10.46 1.58 1.7 0 .04 plaster#dcdedc cut
+  box 0 11.1 3.2 3.42 0 .04 granite#bbaf96 joint=.4,1.25
+  plate 0 .003 rough#a39581 : .62,3.5 .95,3.45 1.02,3.8 .96,4.3 1.0,4.7 .9,5 .74,5.2 .64,4.9 .7,4.3
+  plate 0 .003 rough#bd8c68 : .7,2.75 1.3,2.8 1.5,3 1.9,2.95 2.4,3.08 2.7,3 2.9,3.15 .7,3.17
+  # the grey half
+  window 1.34 2.37 4.33 5.75 trim=.22 lintel=.27 proud=.05 joint=.7 in=.12 cols=1 sub=3 rows=4 rail=.7 fw=.06 nosill look=2
+  plate 0 .05 : 1.12,4.33 1.12,4.12 1.36,4.12 1.42,4.06 1.46,3.97 1.5,3.94 2.22,3.94 2.26,3.97 2.3,4.06 2.36,4.12 2.59,4.12 2.59,4.33
+  door 3.18 4.23 3.34 5.74 trim=.22 lintel=.27 proud=.05 joint=.7 in=.14 leaves=2 panels=.72 glazed=1 halved over=.36 lights=2 stile=.09 #dcdcd8
+  balcony 2.55 4.85 3.32 .36 .22 h=.95 rail=circles inset=-.04 granite#aca087 floor=granite#9c8f76 under=granite#857962 : 0,-.22 .05,-.15 .07,-.08 .12,-.03 .12,0
+  again 2 du=1.9 {
+    door 1.25 2.45 .06 2.39 trim=.2 lintel=.2 proud=.05 joint=.6 in=.16 leaves=2 panels=.98,1 glazed=2 stile=.1 #9fa5a4
+    plate 0 .05 : 1.33,2.58 1.4,2.62 1.48,2.7 2.22,2.7 2.3,2.62 2.37,2.58
+    rail 1.36 1.75 1.13 .86 kind=wrought o=-.12 #8b9090
+    rail 1.95 2.34 1.13 .86 kind=wrought o=-.12 #8b9090
+  }
+  # the white one
+  again 2 du=3.67 {
+    window 5.04 6.06 4.37 5.75 trim=.2 lintel=.24 proud=.05 joint=.7 in=.12 cols=2 fw=.07 nosill look=2 #eceeee
+    plate 0 .05 : 4.84,4.37 4.84,4.16 5.08,4.16 5.14,4.1 5.18,4 5.22,3.97 5.88,3.97 5.92,4 5.96,4.1 6.02,4.16 6.26,4.16 6.26,4.37
+  }
+  door 6.87 7.94 3.34 5.74 trim=.22 lintel=.25 proud=.05 joint=.7 in=.14 leaves=2 panels=.72 glazed=1 halved over=.36 lights=2 stile=.09 #e9ebeb
+  balcony 6.36 8.46 3.32 .36 .22 h=.95 rail=waves inset=-.04 iron=#d9dddd granite#b8ac94 floor=granite#a5987e under=granite#8c8069 : 0,-.22 .05,-.15 .07,-.08 .12,-.03 .12,0
+  again 3 du=1.86 {
+    door 5 6.06 .18 2.52 trim=.2 lintel=.2 proud=.05 joint=.6 in=.16 leaves=2 panels=.92,1.02 glazed=2 stile=.1 #a9b1b4
+    plate 0 .05 : 5.08,2.71 5.15,2.75 5.22,2.84 5.84,2.84 5.91,2.75 5.98,2.71
+    rail 5.1 5.44 1.16 .88 kind=upright o=-.12 #e3e6e6
+    rail 5.62 5.96 1.16 .88 kind=upright o=-.12 #e3e6e6
+  }
+  box 7.18 7.54 2.8 3.01 .04 .12 #dcdcd4
+  box 7.24 7.44 2.84 2.97 .12 .124 #5a2328
+  # pipes, boxes and the lanterns on both ends
+  pipe .34 .05 6.9 o=.1 r=.05 #9a837c
+  pipe 4.75 .05 6.9 o=.1 r=.05 #5d3a37
+  pipe 10.55 .05 6.9 o=.12 r=.05 #643b37
+  box 10.05 10.42 3.2 3.44 .05 .2 #5c5f63
+  box 10 10.44 2.9 3.18 .05 .16 #b9bcbc
+  box 10.62 10.9 2.74 3.04 .06 .2 #202224
+  pipe 10.18 .3 2.9 o=.05 r=.02 #dcdedd
+  pipe 10.26 .3 2.9 o=.05 r=.02 #dcdedd
+  lamp 10.72 4.15 .56 o=.78 #25312c
+  box 10.6 10.86 3.48 3.76 .05 .18 #55703f
+  lamp .2 4.3 .56 o=.78 #25312c
+  box .08 .34 3.62 3.9 .05 .18 #55703f
+  wire 0 3.12 5 3.14 o=.07 sag=.03 #2c2c2e
+  wire 5 3.14 11.1 3.16 o=.07 sag=.03 #2c2c2e
+  mould 0 11.1 6.34 l=0 r=0 granite#b8ac94 : .05,0 .07,.05 .1,.1 .12,.16 0,.17
+  box 0 11.1 6.84 6.91 -.02 .58 #5b423c
+  again 16 du=.7 {
+    box .2 .28 6.73 6.84 0 .54 #4c3833
+  }
+  gutter 0 11.1 6.93 o=.64 r=.06 #5b423c
+  tiles 0 11.1 6.98 .6 #9a6050
+
+# ---- 30 to 36: the red house; white pointing between its stones, dark red sashes in white frames
+front vermelha 9.98 top=7.08 foot=5 wear=.18
+  stone granite#cdc4b0
+  pointing #e4e2dc
+  joinery #eceeee
+  irons #a2a7a9
+  skin 0 9.98 0 6.8 0 plaster#de7d74
+  box 0 9.98 0 .6 0 .04 granite#c1b7a2 cut joint=.6,1.2
+  box 1.7 2.16 0 6.5 0 .06 granite#c1b7a2 joint=.62
+  box 0 9.98 3.22 3.43 0 .04 granite#c1b7a2 joint=.4,1.15
+  again 2 du=2.7 {
+    window .28 1.23 4.52 5.93 trim=.23 lintel=.36 proud=.05 joint=.7 cap=.08,.04,.03 in=.14 over=.3 cols=2 fw=.05 nosill look=2
+    plate 0 .05 : .05,4.52 .05,4.34 .3,4.34 .36,4.26 .42,4.12 1.09,4.12 1.15,4.26 1.21,4.34 1.46,4.34 1.46,4.52
+    plane -.1
+    window .34 .73 4.58 5.58 in=0 cols=1 sub=2 rows=4 fw=.045 nosill look=2 #7a2f39
+    window .78 1.17 4.58 5.58 in=0 cols=1 sub=2 rows=4 fw=.045 nosill look=2 #7a2f39
+    plane 0
+  }
+  window 8.26 9.21 4.52 5.95 trim=.23 lintel=.36 proud=.05 joint=.7 cap=.08,.04,.03 in=.14 over=.3 cols=2 fw=.05 nosill look=2
+  plate 0 .05 : 8.03,4.52 8.03,4.34 8.28,4.34 8.34,4.26 8.4,4.12 9.07,4.12 9.13,4.26 9.19,4.34 9.44,4.34 9.44,4.52
+  window 5.61 6.6 3.42 5.93 trim=.24 lintel=.36 proud=.05 joint=.7 cap=.08,.04,.03 in=.14 over=.3 cols=2 fw=.05 nosill sillless look=2
+  plane -.1
+  window 8.32 8.71 4.58 5.6 in=0 cols=1 sub=2 rows=4 fw=.045 nosill look=2 #7a2f39
+  window 8.76 9.15 4.58 5.6 in=0 cols=1 sub=2 rows=4 fw=.045 nosill look=2 #7a2f39
+  window 5.67 6.08 3.5 5.58 in=0 cols=1 sub=2 rows=7 fw=.045 nosill look=2 #7a2f39
+  window 6.13 6.54 3.5 5.58 in=0 cols=1 sub=2 rows=7 fw=.045 nosill look=2 #7a2f39
+  plane 0
+  balcony 4.78 7.42 3.4 .4 .22 h=.92 rail=circles inset=-.04 granite#b7ad97 floor=granite#a59a84 under=granite#8b806a : 0,-.22 .05,-.15 .07,-.08 .12,-.03 .12,0
+  knob 4.76 4.32 .04 o=.44
+  knob 7.44 4.32 .04 o=.44
+  box 5.33 6.86 2.88 3.2 0 .05 granite#c1b7a2 joint=.4,.5
+  box 6 6.2 2.86 3.18 0 .14 granite#b7ad97
+  # small shops in frames of granite, with a strip of colour under the lintel
+  shop .26 1.22 .24 2.69 trim=.2 lintel=.18 proud=.05 joint=.6 in=.2 cols=1 fw=.05 kind=4 look=13 pull=.12 #d9dcdc
+  shop 2.9 3.92 .16 2.69 trim=.2 lintel=.18 proud=.05 joint=.6 in=.24 cols=1 fw=.05 kind=4 look=22 pull=.12 #d9dcdc
+  shop 5.62 6.62 .12 2.69 trim=.22 lintel=.18 proud=.05 joint=.6 in=.2 cols=1 fw=.05 kind=4 look=8 pull=.12 #d9dcdc
+  shop 8.24 9.29 .1 2.69 trim=.22 lintel=.18 proud=.05 joint=.6 in=.18 cols=1 fw=.04 kind=4 look=27 #3c3f41
+  box .3 1.18 .3 2.65 -.17 -.14 #94819c
+  box .45 1.03 .9 1.75 -.14 -.138 #e4dfe4
+  box 2.94 3.88 2.4 2.65 -.21 -.18 #5f93b5
+  box 5.66 6.58 2.36 2.65 -.17 -.14 #3b9a97
+  box 8.3 9.23 1.12 2.24 -.15 -.146 #d9e1e4
+  box 8.3 8.62 1.55 2 -.146 -.142 #d0443c
+  box 8.3 9.2 1.04 1.12 -.15 -.14 #c33a32
+  box 8.36 9.16 .32 1 -.15 -.146 #b9bec4
+  box 4.42 5.07 1.86 2.84 .04 .2 #33484e
+  box 4.5 4.99 2.26 2.76 .2 .204 #a88d80
+  box 6.75 7.88 0 1.06 .02 .3 #8c3344
+  box 7.3 7.33 .06 1.02 .3 .304 #6d2835
+  again 3 du=2.86 {
+    box 1.74 2.02 3.46 3.71 .06 .3 #a9adb0
+  }
+  mould 0 9.98 6.46 l=0 r=0 granite#b7ad97 : .05,0 .07,.05 .13,.1 .17,.18 .28,.24 .33,.3 .33,.34 0,.36
+  tiles 0 9.98 6.83 .55 #a4614e
+  gutter 0 9.98 6.77 o=.61 r=.055 #58303a
+  pipe 9.68 .05 6.72 o=.12 r=.05 #58303a
+  wire 0 3.14 9.98 3.12 o=.07 sag=.04 #2c2c2e
+
+# its last storey stands back: ribbed cladding the colour of aubergines, three tall windows, a white rail before them
+front vermelhatop 9.74 top=10.6 wear=.1
+  joinery #f0f0ee
+  irons #e4e7e8
+  skin 0 9.74 7.4 10.6 0 panel#63474f
+  again 97 du=.1 {
+    box .03 .07 7.4 10.4 0 .022 panel#553b45 cut
+  }
+  window .13 1.42 8 9.8 in=.08 cols=1 fw=.1 side=panel#e8e9e8 nosill sillless look=1
+  window 5.35 6.53 8 9.8 in=.08 cols=1 fw=.1 side=panel#e8e9e8 nosill sillless look=1
+  window 8.06 9.24 8 9.8 in=.08 cols=1 fw=.1 side=panel#e8e9e8 nosill sillless look=1
+  box 3.24 3.34 8.98 9.2 .02 .14 #d9dcdd
+  box 7.2 7.3 8.98 9.2 .02 .14 #d9dcdd
+  box 2.02 2.24 9.9 10 .02 .16 #cfd2d2
+  box -.3 10.04 10.42 10.54 0 .75 panel#4a2a30
+  gutter -.3 10.04 10.56 o=.8 r=.055 #3c2028
+  tiles -.3 10.04 10.6 .75 #75503f
+  rail .3 9.7 7.86 .44 kind=plain o=.62 #e4e7e8
+
+# ---- 38: the narrow white house of the jeweller, with yellow shutters
+front relojoaria 4.705 top=6.92 foot=2.35 wear=.3
+  stone granite#c8bea8
+  pointing #e4e2dc
+  joinery #6a4630
+  irons #2d4a3c
+  skin 0 4.705 0 6.7 0 plaster#e4e7e7
+  box 0 .52 0 6.42 0 .05 granite#bcb29c joint=.6
+  box 0 4.705 3.14 3.33 0 .04 granite#bcb29c joint=.4,1.05
+  window 1 2.06 4.34 5.6 trim=.2 lintel=.42 proud=.05 joint=.65 cap=.07,.04,.03 in=.18 cols=1 fw=.07 blind=.36 slat=.05 blindc=#c4a868 nosill look=6
+  plate 0 .05 : .8,4.34 .8,4.12 1.04,4.12 1.1,4.04 1.16,3.92 1.9,3.92 1.96,4.04 2.02,4.12 2.26,4.12 2.26,4.34
+  door 3.02 4.03 3.28 5.58 trim=.2 lintel=.44 proud=.05 joint=.65 cap=.07,.04,.03 in=.2 leaves=2 panels=.95 glazed=1 stile=.09 #7d4c2e
+  shutter 3.02 4.03 4.82 5.58 in=.1 slat=.05 #c4a868
+  balcony 2.38 4.48 3.26 .46 .22 h=.92 rail=circles inset=-.04 granite#b3a992 floor=granite#a1967f under=granite#887d68 : 0,-.22 .05,-.15 .07,-.08 .12,-.03 .12,0
+  # the shop: a dark doorway, a white case with two rows of panes
+  void .6 1.5 .05 2.6 2.2 plaster#4a4a48 floor=#3a3a3a ceiling=#4a4a48
+  box 1.5 4.18 .28 .74 0 .035 #dfe1e0
+  box 1.5 4.18 2.14 2.62 0 .035 #dfe1e0
+  box 1.5 1.57 .74 2.14 0 .035 #dfe1e0
+  box 3.94 4.18 .74 2.14 0 .035 #dfe1e0
+  shop 1.57 2.27 .66 2 in=.06 cols=1 rail=.6 fw=.05 kind=0 look=4 #e3e5e4
+  shop 2.32 3.08 .66 2 in=.06 cols=1 rail=.6 fw=.05 kind=0 look=12 #e3e5e4
+  shop 3.14 3.92 .66 2 in=.06 cols=1 rail=.6 fw=.05 kind=0 look=20 #e3e5e4
+  awning .3 4.62 3 .4 .98 valance=.28 #e6e4dc edge=#dfddd4
+  letters .72 2.4 .13 "Ourivesaria - Relojoaria" wide=2.7 o=.986 thick=.004 #4f4f4c
+  lamp .4 4.71 .56 o=.76 #25312c
+  box .26 .5 3.76 4.04 .05 .18 #55703f
+  mould 0 4.705 6.38 l=0 r=0 granite#b3a992 : .05,0 .07,.05 .13,.1 .17,.14 .28,.18 .33,.22 .33,.26 0,.28
+  tiles 0 4.705 6.68 .55 #8f5f50
+  gutter -.05 4.78 6.62 o=.61 r=.055 #27443a
+  pipe 4.72 2.6 6.5 o=.12 r=.05 #27443a
+  wire 0 3.06 4.7 3.08 o=.07 sag=.05 #2c2c2e
+
+# ---- 42 to 46: ochre above big blocks of granite, a deep eave, two awnings
+front mariquinhas 9.27 top=7.28 foot=4.6 wear=.22
+  stone granite#b0a48a
+  pointing #dcd6c8
+  joinery #eceeec
+  irons #264a38
+  skin 0 9.27 0 3.18 0 blocks#efe2c8
+  skin 0 9.27 3.18 6.95 0 plaster#d9a55e
+  box 0 1.08 0 .54 0 .03 plaster#d6a25c
+  box 7.62 9.27 0 .54 0 .03 plaster#d6a25c
+  window .97 3.01 4.4 5.6 in=.14 cols=2 blind=1 slat=.045 fw=.05 side=plaster#d9a55e look=2
+  box .88 3.1 5.6 6.06 0 .03 rough#bf944d
+  box .9 3.08 4.34 4.4 0 .04 #dcdcd6
+  window 6.24 8.28 4.37 5.58 in=.14 cols=2 blind=1 slat=.045 fw=.05 side=plaster#d9a55e look=2
+  box 6.17 8.36 5.58 6.04 0 .03 rough#bf944d
+  box 6.19 8.34 4.31 4.37 0 .04 #dcdcd6
+  window 4.01 5.17 3.42 5.58 in=.14 cols=2 blind=1 slat=.045 fw=.05 side=plaster#d9a55e sillless look=2
+  box 3.93 5.25 5.58 6.02 0 .03 rough#bf944d
+  balcony 3.36 5.98 3.42 .58 .3 h=1.1 rail=net inset=.02 rough#b3935c floor=concrete#a59a84 under=rough#a5854f : 0,-.3 0,0
+  # the tavern: a doorway that stands open, dark glass
+  void 1.1 2.78 .1 2.72 1.7 plaster#2c2522 floor=#4a4540 ceiling=#3a302b
+  shop 4.7 6.06 .36 2.7 in=.16 cols=2 fw=.06 kind=4 look=9 #26282a
+  shop 6.7 7.6 .28 2.7 in=.16 cols=1 rail=.5 fw=.07 kind=4 look=12 pull=.14 #26282a
+  box 6.77 7.53 .35 .75 -.15 -.13 #6d7071
+  box 3.1 3.3 .85 1.15 0 .06 #b9b9b2
+  awning .8 3.05 3.07 .53 1.06 valance=.3 #85776e edge=#6f6056
+  letters .98 2.32 .15 "CASA DE PASTO MARIQUINHAS" wide=1.8 o=1.066 thick=.004 #d0a24a
+  awning 4.12 7.85 3.06 .5 1.06 valance=.3 #85776e edge=#6f6056
+  letters 4.42 2.34 .15 "VENDE-SE FRANGO DE CHURRASCO PARA FORA" wide=3 o=1.066 thick=.004 #d8b060
+  box 5.96 6.06 3.4 4.42 .1 .78 #2b2623
+  box 5.95 5.96 3.56 3.72 .16 .72 #d9d3c6
+  box 5.95 5.96 3.8 4.3 .18 .7 #7a4c2c
+  box 2.28 2.5 3.3 3.45 .04 .16 #2c2c2c
+  box 6.78 7 3.3 3.45 .04 .16 #2c2c2c
+  box 8.4 9.34 3.4 4.32 .06 .42 #e2e3e0
+  plate .42 .426 #a9acad : @8.78,3.86,.34,0,360
+  pipe .2 .05 6.8 o=.12 r=.05 #1d4438
+  pipe 9.02 .05 6.8 o=.12 r=.05 #1d4438
+  wire 0 3.24 4 3.2 o=.07 sag=.03 #2c2c2e
+  wire 4 3.2 9.27 3.22 o=.07 sag=.03 #2c2c2e
+  box 0 9.27 6.72 6.8 -.02 .96 plaster#c79655
+  box 0 9.27 6.78 6.88 .9 .97 #3a2f28
+  gutter -.2 9.45 6.86 o=1.02 r=.06 #1f3b33
+  tiles -.1 9.37 6.9 .96 #a9664d
+
+# ---- 50 to 56: white, with two small balconies
+front branca 10.45 top=6.4 foot=6.6 wear=.2
+  stone granite#d0c7b4
+  joinery #eef0f0
+  irons #5f686a
+  skin 0 10.45 0 6.05 0 plaster#e8ebec
+  box 0 .42 0 5.66 0 .045 granite#bdb49f joint=.6
+  box 10.03 10.45 0 5.66 0 .045 granite#c6bda9 joint=.6
+  box 0 10.45 2.76 2.96 0 .035 granite#c6bda9 joint=.4,1.3
+  again 2 du=6.36 {
+    window 1.39 2.2 4 5.25 trim=.25 lintel=.32 proud=.05 joint=.65 in=.12 over=.26 lights=2 cols=2 sub=2 rows=4 fw=.05 nosill look=3
+    plate 0 .05 : 1.14,4 1.14,3.76 1.34,3.76 1.4,3.68 1.46,3.58 1.5,3.55 2.09,3.55 2.13,3.58 2.19,3.68 2.25,3.76 2.45,3.76 2.45,4
+  }
+  again 2 du=2.93 {
+    window 3.09 3.98 3.06 5.24 trim=.26 lintel=.33 proud=.05 joint=.65 in=.12 over=.28 lights=2 cols=2 sub=2 rows=5 fw=.05 nosill sillless look=3
+    balcony 2.62 4.46 3.05 .3 .24 h=.98 rail=ogee inset=-.04 granite#b4aa95 floor=granite#a1967f under=granite#877c67 : 0,-.24 .05,-.17 .07,-.08 .12,-.03 .12,0
+    knob 2.6 4.03 .045 o=.34
+    knob 4.48 4.03 .045 o=.34
+  }
+  shop 1.38 2.25 .3 2.41 trim=.24 lintel=.2 proud=.05 joint=.6 in=.14 cols=1 fw=.06 kind=4 look=1 pull=.14 #dfe2e2
+  box 1.45 2.18 .37 2.34 -.13 -.125 #9fb0b0
+  shop 3.92 5.36 .26 2.45 trim=.18 lintel=.17 proud=.05 joint=.6 in=.18 cols=1 fw=.04 kind=4 look=6 #3a3c3e
+  shop 7.44 8.26 .32 2.41 trim=.22 lintel=.2 proud=.05 joint=.6 in=.2 cols=1 rail=.95 fw=.07 kind=4 look=15 #b4b9ba
+  box 7.2 8.5 0 .32 0 .12 granite#bdb49f
+  box 7.3 8.62 0 .14 .12 .42 granite#bdb49f
+  box 5.54 7.2 0 .57 0 .03 concrete#a39b8a
+  box 8.5 10.03 0 .44 0 .03 rubble#9a9282
+  box .42 1.14 0 .4 0 .03 concrete#a39b8a
+  box 2.49 3.74 0 .4 0 .03 concrete#a39b8a
+  box .5 1.18 0 1.36 .05 .34 #c6c3b6
+  box -.2 .34 2 2.56 .16 .22 #eef0ef
+  letters 2.64 1.32 .36 "EIRA" wide=.96 o=.006 thick=.004 #4c4c4a
+  awning 3.75 5.55 3 .5 .78 valance=.16 #8d9190 edge=#777b7a
+  box 5.62 5.98 1.56 2.3 .02 .03 #b9803f
+  box 6.06 7.18 1.96 2.32 .02 .03 #8d9f57
+  box 5.62 5.98 2.44 2.66 .02 .03 #c9c23a
+  box 9.2 9.44 2.6 2.82 .03 .12 #b8322e
+  again 3 du=2.6 {
+    box 2.7 2.94 2.64 2.7 .02 .2 #3a3c3d
+  }
+  pipe .2 .05 5.9 o=.1 r=.045 #8d9294
+  pipe 9.94 .05 5.9 o=.1 r=.045 #8d9294
+  wire .2 2.8 2.7 3.02 o=.08 sag=.16 #2c2c2e
+  wire 2.7 3.02 4.4 3.02 o=.36 sag=.02 #2c2c2e
+  wire 4.4 3.02 5.6 3.06 o=.3 sag=.05 #2c2c2e
+  wire 5.6 3.06 7.4 3.1 o=.36 sag=.02 #2c2c2e
+  wire 7.4 3.1 9.96 2.78 o=.12 sag=.08 #2c2c2e
+  mould 0 10.45 5.64 l=0 r=0 granite#a69c88 : .05,0 .07,.06 .13,.12 .16,.2 .28,.3 .35,.38 .37,.46 0,.48
+  tiles 0 10.45 6.17 .52 #ab6a4c
+  # a low wall on the eave, behind it the terrace of the last storey
+  box 0 10.45 6.2 6.92 -.14 0 plaster#eef0ef
+  box -.02 10.47 6.92 6.97 -.18 .03 #b39a8b
+  box 9.26 9.82 6.46 6.88 .02 .3 #cfd1cd
+  box 9.36 9.72 6.52 6.82 .3 .304 #8a8d8b
+
+front brancatop 10.21 top=9.3 wear=.08
+  joinery #f2f3f2
+  irons #2c2c2e
+  skin 0 10.21 6.3 9.3 0 plaster#f0f1f0
+  window .73 1.09 7.44 8.13 in=.1 cols=1 sub=2 rows=2 fw=.045 nosill look=1
+  window 3.42 4.35 7.5 8.15 in=.1 cols=2 sub=2 rows=2 fw=.045 nosill look=1
+  window 5.56 6.52 7.52 8.17 in=.1 cols=2 sub=2 rows=2 fw=.045 nosill look=1
+  window 7.66 8.61 7.54 8.2 in=.1 cols=2 sub=2 rows=2 fw=.045 nosill look=1
+  box 2.17 2.27 8.14 8.36 .02 .13 #2a2a2c
+  box 4.84 4.94 8.14 8.36 .02 .13 #2a2a2c
+  box 7.02 7.12 8.14 8.36 .02 .13 #2a2a2c
+  pipe .23 6.4 8.9 o=.08 r=.045 #eceeed
+  pipe 9.8 6.4 8.9 o=.08 r=.045 #eceeed
+  box -.1 10.31 9.2 9.32 0 .46 plaster#eceeed
+  gutter -.1 10.31 9.36 o=.52 r=.065 #eef0ef
+  tiles -.1 10.31 9.4 .46 #66504a
+
+# ---- 58 to 72: flats over a hardware shop. Steel pillars before a shop that stands back, a band of ribbed metal, a storey of
+# glass, then rough render and balconies whose round ends stand higher than the middle
+front morais 11.55 top=10.77 foot=5 wear=.4
+  joinery #c9cccd
+  irons #b9bdbd
+  skin 0 11.55 6.62 10.77 0 rough#bab2a1
+  box 0 11.55 10.72 10.8 -.16 .05 concrete#a59e8f
+  window 1.95 3.1 7.26 9.1 in=.16 cols=2 fw=.06 blind=.25 look=2 #dfe2e2
+  window 3.6 4.5 8.1 9.1 in=.16 cols=2 fw=.06 look=2 #dfe2e2
+  window 7.45 8.15 7.26 9.1 in=.16 cols=1 fw=.06 look=2 #dfe2e2
+  window 8.5 9.65 8.1 9.1 in=.16 cols=2 fw=.06 blind=.2 look=2 #dfe2e2
+  again 2 du=5.35 {
+    balcony 1.17 5.2 7.24 .78 .14 round=.8 solid=.76 horn=.22 thick=.1 h=.76 plaster#f0eeea para=plaster#f0eeea under=plaster#c4beb1 floor=concrete#a9a396
+    balcony 1.17 5.2 9.86 .78 .14 round=.8 solid=.74 horn=.36 thick=.1 h=.74 plaster#f0eeea para=plaster#f0eeea under=plaster#c4beb1 floor=concrete#a9a396
+    rail 1.98 4.4 8 .18 kind=plain o=.72 #b9bdbd
+  }
+  balcony 5 6.75 7.2 .42 .1 solid=.52 thick=.1 h=.52 plaster#f0eeea para=plaster#f0eeea under=plaster#c4beb1 floor=concrete#a9a396
+  # the storey of glass
+  skin 0 11.55 3 6.62 0 panel#c9cbca
+  again 2 du=3.34 {
+    shop .42 3.33 4.04 6.6 in=.15 cols=1 fw=.04 kind=1 look=3 #a4a9ab
+  }
+  shop 7.04 9.28 4.04 6.6 in=.15 cols=1 fw=.04 kind=1 look=11 #a4a9ab
+  # big sheets of colour behind the panes
+  again 2 du=6.62 {
+    box .47 2.66 5.72 6.55 -.145 -.14 #1f3550
+    box .47 2.66 5.46 5.72 -.145 -.14 #eceeec
+    box .47 2.66 4.08 5.46 -.145 -.14 #b52c33
+  }
+  box 2.66 3.28 5.72 6.55 -.145 -.14 #1f3550
+  box 2.66 3.28 5.46 5.72 -.145 -.14 #eceeec
+  box 2.66 3.28 4.08 5.46 -.145 -.14 #b52c33
+  box 3.81 6.62 5.66 6.55 -.145 -.14 #1f3550
+  box 3.81 6.62 5.4 5.66 -.145 -.14 #eceeec
+  box 3.81 6.62 4.08 5.4 -.145 -.14 #e9d64a
+  letters 4.3 5.92 .22 "CASA MORAIS" wide=1.8 o=-.135 thick=.004 #e8ecec
+  box 9.4 11.2 4.04 6.6 0 .03 steel#a9adae
+  letters 9.95 6.2 .11 "DROGARIA" wide=.7 o=.032 thick=.01 #dfe5e8
+  letters 9.95 5.8 .11 "MÁQUINAS" wide=.72 o=.032 thick=.01 #dfe5e8
+  letters 9.93 5.4 .11 "AGRÍCOLAS" wide=.76 o=.032 thick=.01 #dfe5e8
+  letters 10.27 5 .11 "E" wide=.08 o=.032 thick=.01 #dfe5e8
+  letters 9.86 4.6 .11 "INDUSTRIAIS" wide=.9 o=.032 thick=.01 #dfe5e8
+  letters 9.6 4.2 .11 "ELECTRODOMÉSTICOS" wide=1.42 o=.032 thick=.01 #dfe5e8
+  # three boards of dark blue under the balconies
+  box .11 3.32 6.62 7.02 0 .4 #233447
+  box 3.46 6.7 6.62 7.02 0 .4 #233447
+  box 6.87 11.5 6.62 7.02 0 .4 #233447
+  letters .34 6.75 .16 "FERRAGENS · FERRAMENTAS" wide=2.75 o=.403 thick=.004 #e6e8e8
+  letters 4.66 6.75 .16 "CASA MORAIS" wide=1.3 o=.403 thick=.004 #e6e8e8
+  letters 8.02 6.75 .16 "MÁQUINAS · BRICOLAGE" wide=2.3 o=.403 thick=.004 #e6e8e8
+  # the band: ribs of metal that curve in towards the pillars
+  mould .4 11.2 3 panel#b0b4b6 : .3,0 .5,.05 .63,.17 .69,.36 .69,.76 0,.8
+  again 85 du=.127 {
+    mould .42 .455 3 #a7acae : .32,-.01 .52,.04 .652,.16 .712,.36 .712,.76
+  }
+  box .3 .42 2.94 3.88 0 .75 steel#a0a5a7
+  box 11.16 11.28 2.94 3.88 0 .75 steel#a0a5a7
+  letters 3.5 3.36 .4 "CASA MORAIS" wide=4.4 o=.72 thick=.07 #7f878c
+  # below: pillars clad in steel, the shop 1.3 m behind them on a step of granite
+  void .3 9.75 .15 3 1.3 plaster#d5d6d3 floor=granite#b9ae9c ceiling=plaster#dcddda
+  box 0 9.75 0 .15 -.05 .12 granite#b3a896
+  box 0 .32 0 3 -1.3 .02 steel#8f9597
+  box 3.28 3.78 .14 3 -.5 .02 steel#8f9597
+  box 6.5 6.9 .14 3 -.5 .02 steel#8f9597
+  box 9.2 9.74 0 3 -.5 .02 steel#8f9597
+  box 11.1 11.55 0 3 -.1 .02 steel#8f9597
+  shop 9.76 11.1 .06 3 in=.14 cols=2 fw=.025 kind=4 look=7 pull=.6,.74 #1d1f21
+  plane -1.3
+  skin .3 9.3 .1 3 0 #474b4c
+  shop .5 3.8 .2 2.95 in=.02 cols=2 rail=2.2 fw=.05 kind=1 look=19 #c9cccc
+  shop 3.88 5.72 .17 2.36 in=.02 cols=2 fw=.05 kind=1 look=9 #c9cccc
+  shop 3.88 5.72 2.42 2.95 in=.02 cols=1 fw=.05 kind=1 look=9 #c9cccc
+  shop 5.8 8.2 .2 2.95 in=.02 cols=2 rail=2.2 fw=.05 kind=1 look=25 #c9cccc
+  box 8.25 9.3 .2 2.9 0 .04 #e2e3df
+  again 4 dz=.58 {
+    box 8.36 8.72 .42 .72 .04 .045 #c8693f
+    box 8.84 9.18 .3 .6 .04 .045 #a9aeb0
+  }
+  box .56 1.16 2.5 2.92 0 .03 #e6d934
+  box .56 1.16 .6 2.5 0 .03 #dfe3e4
+  plane 0
+  pipe 11.42 .1 10 o=.09 r=.05 #d0d1cd
+  pipe .16 .1 9.9 o=.09 r=.05 #d0d1cd
+  lamp 11.5 4.05 .56 o=.76 #25312c
+  box 11.34 11.56 3.2 3.48 .1 .24 #6b8f4c
+
+# ---- 74 to 82: cream tiles, a fin of stone between round balconies in dark green, the pharmacy
+front farmacia 8.29 top=10.58 foot=4.2 wear=.28
+  joinery #e4e2da
+  irons #d6cba6
+  skin 0 8.29 0 10.58 0 tile15#dccfb2
+  box -.02 8.31 10.52 10.62 -.14 .05 concrete#b3ab98
+  window .63 1.68 7.49 8.53 in=.12 cols=2 fw=.05 blind=.82 slat=.045 blindc=#e2dfd3 side=tile15#dccfb2 look=2
+  window 6.62 7.65 7.49 8.53 in=.12 cols=2 fw=.05 side=tile15#dccfb2 look=2
+  window .62 1.7 4.39 5.5 in=.12 cols=2 fw=.05 blind=1 slat=.045 blindc=#ddd3b8 side=tile15#dccfb2 look=2
+  window 6.57 7.66 4.39 5.5 in=.12 cols=2 fw=.05 blind=1 slat=.045 blindc=#ddd3b8 side=tile15#dccfb2 look=2
+  # two loggias behind the balconies
+  void 2.18 6.15 6.36 9.2 .75 tile15#dccfb2 floor=concrete#a9a396 ceiling=plaster#dddbd4
+  void 2.18 6.15 3.2 6 .75 tile15#dccfb2 floor=concrete#a9a396 ceiling=plaster#dddbd4
+  plane -.75
+  skin 2.18 6.15 3.2 6 0 plaster#e0ded8
+  skin 2.18 6.15 6.36 9.2 0 plaster#e0ded8
+  again 2 dz=3.14 {
+    window 2.42 3.85 3.3 5.55 in=.04 cols=2 fw=.06 blind=.96 slat=.05 blindc=#d9d1bc look=2
+    window 4.6 6 3.3 5.55 in=.04 cols=2 fw=.06 blind=.96 slat=.05 blindc=#d9d1bc look=2
+    box 3.02 3.14 5.68 5.86 0 .16 #262726
+    box 5.24 5.36 5.68 5.86 0 .16 #262726
+  }
+  plane 0
+  again 2 dz=3.16 {
+    balcony 2.18 6.15 3.2 .02 .16 bow=.78 solid=1.04 thick=.1 h=1.04 #3c4a44 para=#3c4a44 under=plaster#d3d0c6 floor=concrete#a9a396
+  }
+  box 4 4.32 2.95 10.72 -.72 1.08 rough#aca391
+  box 4 4.32 2.64 2.95 -.1 .84 rough#aca391
+  box 4 4.32 2.38 2.64 -.1 .55 rough#aca391
+  # a green cross beside the fin
+  box 4.36 4.48 3.78 5.22 1.2 1.66 #20593a
+  box 4.36 4.48 4.04 4.98 .92 1.94 #20593a
+  box 4.35 4.49 3.92 5.08 1.28 1.58 #2f7a45
+  box 4.35 4.49 4.18 4.84 1.02 1.84 #2f7a45
+  box 4.3 4.36 4.5 4.6 .9 1 #6b6f70
+  # the pharmacy and the two doors
+  box 2.2 6.12 2.64 3.08 -.03 .02 #9a8c70
+  letters 2.42 2.71 .29 "FARMACIA" wide=1.43 o=.024 thick=.02 #54432e
+  letters 4.5 2.71 .29 "MEDEIROS" wide=1.28 o=.024 thick=.02 #54432e
+  box 2.2 6.12 2.39 2.64 -.03 .03 #dfe0da
+  shop 2.2 6.12 .04 2.39 in=.35 split=1.25,2.6 fw=.06 kind=1 look=13 #2b4c41
+  box 2.16 6.24 2.26 2.4 .02 .26 #eceae4
+  box 2.16 6.24 2.22 2.28 .22 .3 #d9d7d0
+  door .6 1.68 .06 2.6 in=.12 over=.33 panels=2 stile=.05 side=tile15#dccfb2 #e6e4de
+  shop 6.6 7.62 .08 2.6 in=.16 cols=1 rail=2.2 fw=.07 kind=2 look=6 pull=.14 side=tile15#dccfb2 #e2e4e1
+  box 1.76 2.14 1.18 1.36 .02 .16 #b4b8b8
+  box 6.38 6.53 1.34 1.58 .01 .04 #a9adad
+  box 7.67 7.95 2.66 2.86 .02 .1 #dadad6
+  box 7.67 7.95 2.88 3.08 .02 .1 #a8403e
+  pipe .22 .05 9.9 o=.09 r=.045 #cdc29c
+  pipe 8.07 .05 9.9 o=.09 r=.045 #cdc29c
+  box .08 .36 9.86 10.16 .02 .22 #2c2d2d
+  box 7.93 8.21 9.86 10.16 .02 .22 #2c2d2d
+
+# ---- 84 to 90 as it stands since its restoration (June 2026): granite cleaned, dark green tiles, a balcony that swells, dark
+# windows, and two storeys of zinc and brown laths on top
+front azulejos 8.27 top=8.8 foot=3.6 wear=.12
+  stone granite#cbbfa6
+  pointing #8d8370
+  joinery #2f3539
+  irons #25292c
+  skin 0 8.27 0 8.1 0 granite#c5b99f
+  # tiles, wider where they pass between the beams of the balcony
+  box .5 7.77 7.42 8.16 0 .014 tile15#3d6a56 cut
+  box .5 .9 4.1 7.42 0 .014 tile15#4d7040
+  box 2.62 3.28 4.7 7.42 0 .014 tile15#4d7040
+  box 4.94 5.6 4.7 7.42 0 .014 tile15#4d7040
+  box 7.32 7.77 4.1 7.42 0 .014 tile15#4d7040
+  plate 0 .014 tile15#4d7040 : .5,.68 .86,.68 .86,3.4 .92,3.46 1,3.52 1,3.86 .5,3.86
+  plate 0 .014 tile15#4d7040 : 2.6,.64 3.24,.64 3.24,3.4 3.32,3.46 3.4,3.54 3.4,3.86 2.5,3.86 2.5,3.54 2.56,3.46 2.6,3.4
+  plate 0 .014 tile15#4d7040 : 4.98,.64 5.6,.64 5.6,3.4 5.68,3.46 5.78,3.54 5.78,3.86 4.86,3.86 4.86,3.54 4.92,3.46 4.98,3.4
+  plate 0 .014 tile15#4d7040 : 7.32,.6 7.77,.6 7.77,3.86 7.26,3.86 7.26,3.54 7.28,3.46 7.32,3.4
+  # corner pilasters and plinth
+  box 0 8.27 -.4 -.06 0 .12 granite#c2b69d
+  box 0 8.27 -.06 .62 0 .06 granite#c6baa1 cut joint=.68,1.1
+  box -.02 .5 0 8.1 0 .12 granite#cbbfa6 joint=.72
+  box -.05 .55 0 .6 0 .18 granite#c6baa1
+  box 7.77 8.27 0 8.1 0 .12 granite#cbbfa6 joint=.72
+  box 7.72 8.29 0 .6 0 .18 granite#c6baa1
+  again 2 du=7.74 {
+    mould -.05 .54 .58 granite#cbbfa6 : .18,0 .2,.03 .2,.07 .16,.11 .12,.13
+    mould -.05 .54 3.56 granite#cbbfa6 : .12,0 .16,.04 .18,.1 .18,.4 .15,.46 .13,.6 .12,.62
+    mould -.05 .54 7.96 granite#cbbfa6 : .12,0 .15,.04 .17,.09 .17,.15 .12,.17
+  }
+  # two glazed doors with frosted panes and an entrance that stands back
+  shop 1.1 2.36 .02 3.04 trim=.22 lintel=.34 proud=.07 joint=.75 cap=.09,.08,.05 in=.2 cols=2 rail=2.32 fw=.075 kind=4 look=1 pull=.52,.74 #2f3539
+  box 1.2 1.66 .14 2.28 -.19 -.17 #b4c6bb
+  box 1.82 2.28 .14 2.28 -.19 -.17 #b4c6bb
+  shop 3.46 4.7 -.06 3.1 rise=.1 trim=.22 lintel=.3 proud=.07 joint=.75 in=.2 cols=2 rail=2.4 fw=.075 kind=4 look=1 pull=.52,.74 #2f3539
+  box 3.56 4.02 .06 2.28 -.19 -.17 #b4c6bb
+  box 4.16 4.62 .06 2.28 -.19 -.17 #b4c6bb
+  void 5.82 7 -.08 3.04 1.1 granite#c5b99f ceiling=plaster#d8d3c6 floor=granite#b9ae97
+  box 5.6 5.82 0 3.04 0 .07 granite#cbbfa6 joint=.75
+  box 7 7.22 0 3.04 0 .07 granite#cbbfa6 joint=.75
+  box 5.6 7.22 3.04 3.38 0 .07 granite#cbbfa6
+  mould 5.55 7.27 3.38 granite#cbbfa6 : .07,0 .1,.03 .11,.05 .15,.07 .15,.09 0,.09
+  plane -1.1
+  shop 5.82 7 -.08 3.04 in=.02 split=.3 rail=2.34 fw=.07 kind=4 look=7 #22262a
+  plane 0
+  # the cap over the arched door, its keystone carries the balcony
+  plate 0 .14 : 3.2,3.42 3.2,3.34 3.6,3.38 4.08,3.46 4.56,3.38 4.96,3.34 4.96,3.42 4.56,3.46 4.08,3.54 3.6,3.46
+  plate 0 .32 : 3.94,3.38 4.22,3.38 4.28,3.92 3.88,3.92
+  balcony .5 8.02 4.1 .38 .2 h=1.02 rail=old inset=.02 swell=4.1,1.5,.34 granite#cbbfa6 floor=granite#c2b69d under=granite#b5a990 : 0,-.2 .04,-.15 .06,-.08 .1,-.03 .1,0
+  # three tall windows, the middle one under a hood
+  window 1.12 2.44 4.1 7.12 trim=.22 lintel=.32 proud=.07 joint=.75 cap=.1,.09,.06 in=.16 cols=2 over=.68 lights=1 fw=.065 nosill sillless look=1
+  window 3.46 4.78 4.1 7.16 rise=.1 trim=.22 lintel=.3 proud=.07 joint=.75 in=.16 cols=2 rail=2.34 fw=.065 nosill sillless look=1
+  window 5.82 7.12 4.1 7.12 trim=.22 lintel=.32 proud=.07 joint=.75 cap=.1,.09,.06 in=.16 cols=2 over=.68 lights=1 fw=.065 nosill sillless look=1
+  plate 0 .16 : 3.16,7.54 3.16,7.44 3.56,7.48 4.12,7.58 4.68,7.48 5.08,7.44 5.08,7.54 4.68,7.58 4.12,7.68 3.56,7.58
+  plate 0 .1 granite#c5b99f : @4.12,5.7,2.42,113,67 @4.12,5.7,1.92,67,113
+  plate 0 .24 : 3.12,8 3.12,7.88 3.3,7.86 3.6,7.94 4.12,8.04 4.64,7.94 4.94,7.86 5.12,7.88 5.12,8 4.64,8.08 4.12,8.2 3.6,8.08
+  # cornice under a strip of dark metal, on which the new storeys stand
+  mould 0 8.27 8.06 l=.5 r=.3 granite#c5b594 : .05,0 .08,.04 .08,.1 .14,.18 .22,.26 .28,.36 .3,.46 .38,.52 .4,.58 .4,.64 0,.66
+  mould 0 8.27 8.7 l=.5 r=.3 #2b2f31 : .44,-.01 .46,.0 .46,.05 0,.07
+  pipe 8.34 -.1 8 o=.16 r=.05 #d8c79c
+  lamp 8.36 4.3 .56 o=.8 #2f4a40
+  box 7.9 8.16 3.08 3.48 .14 .3 #7c8284
+  box 7.96 8.08 2.6 2.84 .14 .24 #2a2c2e
+  again 3 du=.09 {
+    pipe 8 .1 2.9 o=.15 r=.016 #b98f6a
+  }
+  again 3 du=2.4 {
+    box 1.7 1.82 3.6 3.64 .1 .3 #e8e8e4
+  }
+  wire 0 3.12 4 3.5 o=.24 sag=.08 #28282a
+  wire 4 3.5 7.96 3.34 o=.24 sag=.03 #28282a
+  wire 0 3.06 3 3.36 o=.2 sag=.16 #3a3a3c
+
+# the new storeys: a frame of zinc sheets, laths round three windows, a roof terrace behind them
+front azulejostop 8.27 top=14.2 foot=3.6 wear=.06
+  joinery #2b3135
+  irons #24282a
+  void .5 7.74 8.76 13.7 .25 panel#2b2f31 ceiling=panel#2b2f31 floor=panel#2b2f31
+  skin 0 8.27 8.76 14.2 0 panel#444a4c
+  again 12 dz=.43 {
+    box -.01 .5 9.17 9.19 -.01 .016 #1f2325
+    box 7.74 8.28 9.17 9.19 -.01 .016 #1f2325
+  }
+  again 19 du=.43 {
+    box .25 .27 13.7 14.2 -.01 .016 #1f2325
+  }
+  box -.03 8.3 14.18 14.25 -.2 .04 panel#2b2f31
+  plane -.25
+  void .5 7.74 10.55 13.7 2.4 panel#2b2f31 ceiling=plaster#f6f4ee floor=concrete#b5b1a6
+  window 1.12 2.44 8.84 10.2 in=.16 cols=2 fw=.055 side=panel#33393c nosill look=1
+  window 3.48 4.8 8.84 10.2 in=.16 cols=2 fw=.055 side=panel#33393c nosill look=1
+  window 5.84 7.14 8.84 10.2 in=.16 cols=2 fw=.055 side=panel#33393c nosill look=1
+  skin .5 7.74 8.76 10.55 0 #3a2c2c
+  box .5 7.6 10.55 11.6 -.12 0 #3a2c2c
+  again 60 du=.1183 {
+    box .52 .592 8.76 10.55 0 .035 #74554b cut
+    box .52 .592 10.55 11.6 0 .035 #74554b
+  }
+  box 7.6 7.74 8.76 11.6 -.12 .03 #25292b
+  box .5 7.74 11.58 11.64 -.14 .06 #25292b
+  # roof slab over the terrace: its white edge catches the sun
+  box .5 7.74 13.42 13.7 -1.05 -.85 plaster#ffffff
+  plane -2.65
+  shop .95 7.3 10.6 13.05 in=.05 cols=4 fw=.06 kind=4 look=4 #2b3135
+  skin .5 7.74 10.55 13.7 0 plaster#dcd6c6
+
+# their sides: dark ribbed metal above the roofs of the neighbours
+front azulejosn 20 top=8.8
+  skin 0 20 0 8.8 0 panel#343a46
+  again 100 du=.2 {
+    box .03 .12 5.6 8.8 0 .028 panel#3b414e
+  }
+front azulejosn1 12.9 top=14.2
+  skin 0 12.9 7.6 14.2 0 panel#343a46
+  box 0 12.9 14.14 14.22 -.1 .04 panel#2b2f31
+  again 64 du=.2 {
+    box .03 .12 7.6 14.14 0 .028 panel#3b414e
+  }
+front azulejosn2 7.1 top=13.5
+  skin 0 7.1 7.4 13.5 0 panel#343a46
+  box 0 7.1 13.44 13.52 -.1 .04 panel#2b2f31
+  again 35 du=.2 {
+    box .03 .12 7.4 13.44 0 .028 panel#3b414e
+  }
+
+# ---- 92 to 96: plaster that comes off in sheets, dark wooden doors
+front descascada 7.78 top=6.52 foot=1.6 wear=.85
+  stone granite#bcb8a8
+  pointing #8c8778
+  joinery #48292b
+  irons #5a4a41
+  doors #48292b
+  skin 0 7.78 0 6 0 plaster#d6d4cd
+  box 0 7.78 0 .6 0 .03 rough#aeac9c cut
+  box 7.4 7.78 .6 5.78 0 .03 plaster#cfcdc4
+  # where the plaster is gone the pink one below shows, and here and there the wall
+  plate 0 .004 rough#cbb6a8 cut rag=.07 : 2.0,5.5 2.45,5.64 3,5.4 3.12,4.95 3.02,4.4 2.86,4 2.5,3.76 2.2,3.98 2.28,4.45 2.06,4.85
+  plate 0 .004 rough#cdb4a6 cut rag=.07 : 4.5,5.5 5.05,5.62 5.55,5.36 5.6,4.85 5.3,4.6 4.95,4.46 4.62,4.52 4.46,4.95
+  plate 0 .004 rough#d0bbae cut rag=.06 : 4.5,3.62 4.95,3.6 5.32,3.36 5.36,3.08 4.9,2.96 4.5,3.05
+  plate 0 .004 rough#cbb5a8 cut rag=.06 : 6.05,3.56 6.7,3.58 7.3,3.5 7.34,2.98 6.6,2.92 6.1,3.1
+  plate 0 .004 rough#a9a496 cut rag=.06 : 0,5.78 7.4,5.78 7.4,5.62 6.3,5.66 5.2,5.7 4.1,5.6 3,5.68 1.9,5.6 .9,5.66 0,5.58
+  plate 0 .005 plaster#e6e4de cut rag=.06 : 1.8,1.75 2.05,2.42 2.62,2.5 3,2.3 2.96,1.4 2.5,.75 1.86,.7
+  plate 0 .005 rough#aea390 cut rag=.05 : 1.76,2.5 2.05,2.62 2.1,2.2 1.86,1.9 1.74,2
+  plate 0 .005 plaster#e4e2dc cut rag=.07 : 4.5,2.3 4.9,2.5 5.3,2.2 5.32,1.3 4.9,.8 4.52,1
+  plate 0 .005 rough#b3aa99 cut rag=.05 : 6.85,2.5 7.2,2.55 7.3,1.9 7.05,1.2 6.84,1.5
+  plate 0 .005 rough#a7a294 cut rag=.05 : 0,1.1 .2,1.5 .22,.7 0,.66
+  box 0 7.78 2.76 2.84 0 .035 granite#b3af9f
+  # upstairs
+  door .46 1.54 2.96 5.37 trim=.22 lintel=.24 ears=.07,.16 proud=.05 in=.16 over=.34 lights=2 leaves=2 panels=.75,.4 stile=.08 #48292b
+  balcony -.2 2.12 3.02 .42 .1 h=1.02 rail=circles inset=.02 granite#a6a292 floor=granite#a6a292 under=granite#8f8b7c : 0,-.1 .04,-.06 .06,0
+  window 3.25 4.14 3.9 5.38 trim=.22 lintel=.26 ears=.07,.16 proud=.05 in=.1 over=.34 lights=2 cols=2 rows=3 fw=.065 nosill look=2
+  window 5.66 6.55 3.9 5.36 trim=.22 lintel=.26 ears=.07,.16 proud=.05 in=.1 over=.34 lights=2 cols=2 rows=3 fw=.065 nosill look=2
+  again 2 du=2.41 {
+    box 2.94 4.45 3.68 3.86 0 .05 granite#bcb8a8
+    box 3.2 4.19 3.85 3.91 0 .12 #46322a
+    plate .05 .068 granite#b3af9f : @3.05,4.02,.07,0,360
+    plate .05 .068 granite#b3af9f : @4.34,4.02,.07,0,360
+  }
+  # below
+  door .42 1.52 -.02 2.37 trim=.22 lintel=.22 ears=.07,.14 proud=.05 in=.16 over=.36 lights=2 leaves=2 panels=.72,.36 stile=.08 #48292b
+  door 3.21 4.25 -.04 2.37 trim=.22 lintel=.22 ears=.07,.14 proud=.05 in=.16 over=.36 lights=2 leaves=2 panels=.72,.36 stile=.08 #4c2c2d
+  door 5.57 6.58 -.04 2.37 trim=.22 lintel=.22 ears=.07,.14 proud=.05 in=.16 over=.42 leaves=2 panels=.66 glazed=1 stile=.07 #a2a7a9
+  rail 5.68 6.03 .72 1.12 kind=lyre o=-.1 #b99f58
+  rail 6.12 6.48 .72 1.12 kind=lyre o=-.1 #b99f58
+  pipe 7.3 0 5.9 o=.09 r=.05 #c4c6c2
+  wire 0 2.86 3.4 2.96 o=.06 sag=.03 #28282a
+  wire 3.4 2.96 7.78 2.98 o=.06 sag=.05 #28282a
+  wire 0 2.7 7.78 2.72 o=.05 sag=.01 #d5d3c8
+  mould 0 7.78 5.74 l=0 r=.35 granite#aaa697 : .04,0 .06,.04 .06,.22 .12,.27 .16,.34 .3,.4 .38,.44 .38,.5 0,.52
+  again 6 du=1.36 {
+    box .4 .58 5.8 6.1 .05 .24 granite#a5a192
+  }
+  gutter 0 8.1 6.24 o=.62 r=.06 #868d80
+  tiles 0 8.1 6.28 .56 #7f6a62
+
+# ---- 98 to 100: big blocks of granite, white windows, the orange board of the optician
+front oculos 6.6 top=6.42 foot=3.3 wear=.35
+  stone #eceeec
+  pointing #a59a85
+  joinery #eceeec
+  irons #2f3b38
+  skin 0 6.6 0 5.9 0 rough#c6baa4
+  course 0 .22 granite#cdbfa4 : .2,.92 2.97,4.22 4.22,4.45 5.45,6.6
+  course .22 .88 granite#cdbfa4 : .2,.72 .72,.95 2.97,3.18 3.18,4.02 4.02,4.43 5.45,5.9 5.9,6.6
+  course .88 1.5 granite#cdbfa4 : .2,.74 .74,.95 2.97,3.2 3.2,4.05 4.05,4.43 5.45,6.6
+  course 1.5 1.94 granite#cdbfa4 : .2,.72 .72,.95 2.97,3.62 3.62,4.43 5.45,6.1 6.1,6.6
+  course 1.94 2.32 granite#cdbfa4 : .2,.95 2.97,4.43 5.45,6.6
+  course 2.32 2.84 granite#cdbfa4 : .2,1.9 1.9,3.4 3.4,5 5,6.6
+  course 2.84 3.28 granite#cdbfa4 : .2,1.75 1.75,2.4 2.4,4.3 4.3,5.2 5.2,6.6
+  course 3.28 3.8 granite#cdbfa4 : .2,.9 .9,3.1 3.1,3.7 3.7,5.6 5.6,6.6
+  course 3.8 4.25 granite#cdbfa4 : .2,1.1 1.1,1.62 2.55,3.25 3.25,4.48 5.41,6.6
+  course 4.25 4.72 granite#cdbfa4 : .2,.75 .75,1.62 2.55,3.7 3.7,4.48 5.41,6 6,6.6
+  course 4.72 5.22 granite#cdbfa4 : .2,1.25 1.25,1.62 2.55,3.1 3.1,4 4,4.48 5.41,6.6
+  course 5.22 5.64 granite#cdbfa4 : .2,1.5 1.5,2.9 2.9,3.6 3.6,5.1 5.1,6.6
+  box 0 .2 .5 5.62 0 .02 plaster#d6d6d0
+  again 2 du=2.86 {
+    window 1.65 2.52 3.9 5.24 trim=.06 proud=.03 in=.05 over=.34 lights=4 cols=2 sub=2 rows=3 fw=.06 nosill look=1
+    box 1.56 2.6 3.8 3.86 0 .07 #e6e8e5
+  }
+  # the optician
+  box .15 5.57 2.34 2.8 .03 .15 #e2a248
+  box .19 .82 2.38 2.76 .15 .16 #dd9440
+  box .84 5.52 2.38 2.76 .15 .16 #dc5f38
+  letters 1.12 2.46 .22 "FÁBRICA DOS ÓCULOS" wide=2.75 o=.164 thick=.006 #f4ecd2
+  letters 4.2 2.47 .14 "VILA VERDE" wide=.98 o=.164 thick=.006 #f0cf8a
+  box 5.6 6.45 2.62 2.74 .03 .14 #d8d8d2
+  shop .97 2.94 .04 2.26 in=.14 cols=1 fw=.05 kind=4 look=10 side=granite#b3a78f #b4b9ba
+  box 1.03 2.88 .1 .9 -.15 -.145 #dfe1df
+  box 1.5 2.5 .9 1.34 -.15 -.142 #e9ebe9
+  box 1.86 2.14 1.34 1.72 -.15 -.142 #e9ebe9
+  box .9 3.02 0 .06 0 .1 granite#b9ad97
+  shop 4.45 5.43 .02 2.26 in=.24 split=.2 fw=.05 kind=4 look=21 side=granite#b3a78f #b4b9ba
+  box .17 .6 3.2 3.43 .01 .035 #dcdcd6
+  letters .27 3.335 .05 "PRAÇA" wide=.2 o=.037 thick=.003 #4a4a48
+  letters .2 3.24 .05 "5 DE OUTUBRO" wide=.36 o=.037 thick=.003 #4a4a48
+  box .24 .48 1.3 1.72 .04 .2 #1f4539
+  pipe .07 .1 6 o=.1 r=.05 #565b5d
+  wire .1 3.4 6.6 2.86 o=.05 sag=.02 #28282a
+  mould 0 6.6 5.64 l=.5 r=0 granite#aaa089 : .04,0 .06,.04 .06,.22 .12,.27 .16,.34 .3,.4 .38,.44 .38,.5 0,.52
+  again 5 du=1.36 {
+    box .5 .68 5.7 6 .05 .24 granite#a59b85
+  }
+  gutter -.6 6.6 6.14 o=.62 r=.06 #3c4744
+  tiles -.6 6.6 6.18 .56 #75625a
+
+# scrolls in bands above and below old bars
+iron rust .32 top=.04,.016 low=.05,.014 far=scrolls
+  stroke .012 : 0,.2 0,.8
+  stroke .012 : .16,.2 .16,.8
+  stroke .012 : 0,.8 .32,.8
+  stroke .012 : 0,.2 .32,.2
+  stroke .011 : @.045,.9,.04,-90,190
+  stroke .011 : @.115,.9,.04,-10,270
+  stroke .011 : @.205,.9,.04,-90,190
+  stroke .011 : @.275,.9,.04,-10,270
+  stroke .011 : @.08,.13,.05,0,360
+  stroke .011 : @.24,.13,.05,0,360
+  stroke .011 : @.16,.125,.035,90,450
+  stroke .026 : -.013,.72 .013,.72
+  stroke .026 : .147,.72 .173,.72
+  stroke .026 : -.013,.29 .013,.29
+  stroke .026 : .147,.29 .173,.29
+
+# scrolls between two rows of small rings
+iron cream .2 top=.035,.016 low=.04,.012 far=scrolls
+  stroke .012 : 0,0 0,1
+  stroke .011 : @.1,.84,.07,0,360
+  stroke .011 : @.05,.6,.045,-60,240
+  stroke .011 : @.15,.6,.045,-60,240
+  stroke .011 : @.1,.36,.08,0,360
+  stroke .011 : .1,.05 .1,.28
+  stroke .011 : 0,.12 .2,.12
+  stroke .011 : 0,.73 .2,.73
+
+# bars with lozenges, before a glazed door
+iron grille .135 top=.03,.014 low=.02,.014 far=bars
+  stroke .012 : .0,0 .0,1
+  stroke .01 : .0675,0 .0675,1
+  stroke .009 : .0675,.03 .1,.12 .0675,.21 .035,.12 .0675,.03
+  stroke .009 : .0675,.36 .1,.45 .0675,.54 .035,.45 .0675,.36
+  stroke .009 : .0675,.72 .1,.81 .0675,.9 .035,.81 .0675,.72
+
+# ---- the bazaar beside the stair: white, frames of granite, a dark board over two awnings, a wide loggia in the last storey
+front mega 15.62 top=8.25 foot=9 wear=.28
+  stone granite#c2b7a2
+  joinery #5d4538
+  irons #c3c8c6
+  skin 0 15.62 0 8.02 0 plaster#eef0ef
+  box 0 15.62 0 .74 0 .05 granite#b3a893 cut joint=.5,1.2
+  box 0 15.62 3.85 4.03 0 .06 granite#bbb09b joint=.4,1.3
+  box 15.23 15.64 0 8.02 0 .06 granite#bdb29d joint=.62
+  again 2 du=2.61 {
+    window 1.62 2.64 5 6.78 trim=.19 lintel=.14 proud=.05 joint=.6 sill=.1,.07,.0 in=.16 over=.46 lights=2 cols=2 fw=.06 look=1
+    box 1.43 1.62 4.58 5 0 .05 granite#c2b7a2
+    box 2.64 2.83 4.58 5 0 .05 granite#c2b7a2
+  }
+  again 2 du=2.67 {
+    window 10.39 11.39 5 6.78 trim=.19 lintel=.14 proud=.05 joint=.6 sill=.1,.07,.0 in=.16 over=.46 lights=2 cols=2 fw=.06 look=1
+    box 10.2 10.39 4.58 5 0 .05 granite#c2b7a2
+    box 11.39 11.58 4.58 5 0 .05 granite#c2b7a2
+  }
+  window 7.19 8.38 4.03 6.95 rise=.16 trim=.22 lintel=.24 proud=.05 joint=.7 in=.16 over=.6 lights=2 cols=2 rail=.9 fw=.065 nosill sillless look=1
+  plate 0 .13 : 6.86,7.02 6.86,6.94 7.2,6.96 7.78,7.14 8.38,6.96 8.72,6.94 8.72,7.02 8.38,7.06 7.78,7.26 7.2,7.06
+  balcony 6.4 9.12 4 .55 .21 h=.95 rail=waves inset=.03 granite#bbb09b floor=granite#a89d88 under=granite#8f8470 : 0,-.21 .04,-.16 .06,-.08 .1,-.03 .1,0
+  # the way up to the flats
+  door 1.5 2.64 .02 3.28 trim=.15 lintel=.16 proud=.05 joint=.7 in=.24 over=.98 leaves=1 panels=.85,.45 #5a3b2c
+  box 1.54 2.6 2.36 3.24 -.2 -.18 #cfcabb
+  box .87 1.35 1.11 2.36 0 .05 #dfe2e1
+  box .91 1.31 1.86 2.3 .05 .054 #7f8a94
+  box .91 1.31 1.17 1.8 .05 .054 #b7b0a0
+  # the shop: four openings between jambs of granite
+  shop 4.12 5.32 .5 2.92 trim=.2 lintel=.14 proud=.05 joint=.6 in=.2 cols=1 fw=.05 kind=4 look=9 #6b5a50
+  shop 6.72 8.83 .04 2.92 trim=.21 lintel=.14 proud=.05 joint=.6 in=.3 split=.72,1.42 fw=.05 kind=4 look=22 #6b5a50
+  shop 10.26 11.42 .5 2.92 trim=.2 lintel=.14 proud=.05 joint=.6 in=.2 cols=1 fw=.05 kind=4 look=12 #6b5a50
+  shop 12.92 14.08 .5 2.92 trim=.2 lintel=.14 proud=.05 joint=.6 in=.2 cols=1 fw=.05 kind=4 look=17 #6b5a50
+  box 3.88 14.2 3.06 3.78 0 .12 #35302f
+  box 3.88 14.2 3.74 3.8 .1 .15 #4a4443
+  letters 5.35 3.15 .53 "MEGA SHOPPING" wide=7.1 o=.122 thick=.02 #e0762f
+  plate .12 .135 #e0762f : @4.53,3.42,.27,0,360
+  plate .13 .142 #35302f : @4.53,3.42,.2,0,360
+  awning 3.78 9.87 3 .56 1.3 valance=.16 #f0f1ef edge=#e6e8e6
+  awning 10.02 14.9 3 .56 1.3 valance=.16 #f0f1ef edge=#e6e8e6
+  # pipes with hoppers, lanterns, cables
+  again 2 du=14.11 {
+    pipe .72 .1 7.4 o=.09 r=.05 #a7adab
+    box .6 .84 7.38 7.64 .02 .2 #a7adab
+  }
+  lamp 15.3 4.1 .56 o=.75 #2f4a40
+  lamp .02 4.1 .56 o=.75 #2f4a40
+  wire .1 3.7 6.4 3.72 o=.12 sag=.05 #2a2a2c
+  wire 6.4 3.72 15.6 3.86 o=.12 sag=.04 #2a2a2c
+  wire .1 3.62 9 3.8 o=.1 sag=.1 #3a3a3c
+  mould 0 15.62 7.7 l=0 r=.3 granite#b9ae99 : .05,0 .08,.05 .08,.14 .14,.2 .22,.27 .3,.35 .34,.42 .35,.52 .33,.55 0,.55
+
+# its last storey stands two metres back
+front megatop 15.38 top=12.65 wear=.12
+  joinery #f2f3f2
+  irons #eef0ef
+  skin 0 15.38 8.2 12.65 0 plaster#eceeed
+  void 3.48 11.58 8.25 12.4 1.6 plaster#e6e8e7 ceiling=plaster#eceeed floor=concrete#a9a69d
+  window 1.3 3.02 10.8 11.77 in=.08 blind=1 blindc=#eff1f0 nosill
+  window 12.23 13.98 10.8 11.77 in=.08 blind=1 blindc=#eff1f0 nosill
+  box 3.48 11.58 8.2 10.43 -.14 0 plaster#9da2a5
+  rail 3.48 11.58 10.43 .35 kind=plain o=-.07 #f0f1f0
+  box 7.58 7.93 10.43 11.55 -1.6 -.04 plaster#eceeed
+  box -.05 15.43 12.5 12.66 0 .3 plaster#e4e6e5
+  gutter -.05 15.43 12.68 o=.34 r=.06 #7d5a4c
+  plane -1.6
+  shutter 4.5 6.3 8.9 11.5 in=.06 slat=.05 #eef0ef
+  shutter 9.13 10.88 8.9 11.5 in=.06 slat=.05 #eef0ef
+  skin 3.48 11.58 8.25 12.4 0 plaster#dfe1e0
+
+# ---- cream tiles with a blue lozenge on each, four arched windows over four arched doors
+front azul 8.26 top=7.42 foot=4 wear=.3
+  stone granite#c0b5a0
+  joinery #f2f3f1
+  irons #a35c38
+  skin 0 8.26 0 7.42 0 dotted#ffffff
+  box 0 8.26 0 .6 0 .05 granite#b5aa95 cut joint=.6,.9
+  box -.09 .26 0 6.9 0 .06 granite#c0b5a0 joint=.62
+  box 7.95 8.24 0 6.9 0 .06 granite#c0b5a0 joint=.62
+  # upstairs: fan lights, imposts, keystones; the outer windows stand on curved aprons
+  window .9 1.87 4.8 6.38 rise=.49 trim=.17 proud=.05 impost=.24,.05,.03 key=.24,.29,.03 in=.14 beam=.1 fan=4 cols=2 rows=2 fw=.07 nosill look=1
+  window 6.39 7.38 4.8 6.38 rise=.49 trim=.17 proud=.05 impost=.24,.05,.03 key=.24,.29,.03 in=.14 beam=.1 fan=4 cols=2 rows=2 fw=.07 nosill look=1
+  window 2.68 3.69 3.85 6.38 rise=.5 trim=.17 proud=.05 impost=.24,.05,.03 key=.24,.29,.03 in=.14 beam=.1 fan=4 cols=2 rows=3 fw=.07 nosill sillless look=1
+  window 4.6 5.6 3.85 6.38 rise=.5 trim=.17 proud=.05 impost=.24,.05,.03 key=.24,.29,.03 in=.14 beam=.1 fan=4 cols=2 rows=3 fw=.07 nosill sillless look=1
+  plate 0 .055 : .68,4.8 .68,4.74 .72,4.7 .72,4.46 .75,4.36 .82,4.31 .9,4.32 .95,4.38 .97,4.46 1.06,4.52 1.18,4.52 1.27,4.48 1.33,4.42 1.39,4.4 1.45,4.42 1.51,4.48 1.6,4.52 1.72,4.52 1.81,4.46 1.83,4.38 1.88,4.32 1.96,4.31 2.03,4.36 2.06,4.46 2.06,4.7 2.1,4.74 2.1,4.8
+  plate 0 .055 : 6.17,4.8 6.17,4.74 6.21,4.7 6.21,4.46 6.24,4.36 6.31,4.31 6.39,4.32 6.44,4.38 6.46,4.46 6.55,4.52 6.67,4.52 6.76,4.48 6.82,4.42 6.88,4.4 6.94,4.42 7,4.48 7.09,4.52 7.21,4.52 7.3,4.46 7.32,4.38 7.37,4.32 7.45,4.31 7.52,4.36 7.55,4.46 7.55,4.7 7.59,4.74 7.59,4.8
+  box .68 2.1 4.74 4.81 .05 .1 granite#c6bba6
+  box 6.17 7.59 4.74 4.81 .05 .1 granite#c6bba6
+  box 3.93 4.42 6.13 6.81 0 .015 #dfe2e0
+  box 3.97 4.38 6.17 6.77 .015 .022 azulejo#ffffff
+  mould 0 8.26 3.55 granite#bbb09b : .05,0 .09,.05 .09,.24 .06,.3 0,.3
+  balcony 2.3 5.9 3.82 .5 .24 h=.87 rail=rust inset=.03 granite#a59a86 floor=granite#9c917c under=granite#80765f : 0,-.24 .05,-.2 .09,-.12 .1,-.05 .14,-.02 .14,0
+  box 2.62 2.86 3.3 3.58 0 .3 granite#a59a86
+  box 5.34 5.58 3.3 3.58 0 .3 granite#a59a86
+  # the doors: glass, frosted below, under fans of iron; the last one a grille
+  again 3 du=1.8 {
+    shop .8 1.87 .03 3.08 rise=.5 trim=.2 proud=.06 joint=.65 impost=.17,.05,.03 key=.24,.25,.03 in=.2 beam=.05 fan=7 cols=1 fw=.03 kind=4 look=7 #1a1c1e
+    plate -.17 -.155 #1a1c1e : @1.335,2.56,.3,0,180 @1.335,2.56,.285,180,0
+    plate -.17 -.155 #1a1c1e : @1.335,2.56,.44,0,180 @1.335,2.56,.425,180,0
+    box .84 1.83 .08 .95 -.192 -.186 #9fa8a6
+  }
+  shop 6.29 7.37 .03 3.08 rise=.5 trim=.2 proud=.06 joint=.65 impost=.17,.05,.03 key=.24,.25,.03 in=.24 beam=.05 fan=7 cols=2 rail=1.85 fw=.045 kind=4 look=7 #1a1c1e
+  rail 6.31 6.81 .1 1.76 kind=grille o=-.17 #232527
+  rail 6.85 7.35 .1 1.76 kind=grille o=-.17 #232527
+  rail 6.31 6.81 1.92 .6 kind=grille o=-.17 #232527
+  rail 6.85 7.35 1.92 .6 kind=grille o=-.17 #232527
+  box 2.98 3.26 1.4 1.8 -.186 -.18 #e9ebe9
+  box 3.36 3.6 .7 1.02 -.186 -.18 #dfe3e4
+  box 4.64 5.28 1.32 1.36 -.186 -.18 #dfe2e2
+  box 1 1.62 1.5 1.9 -.186 -.18 #d8dcda
+  # cornice, gutter, pipes, cables, an iron arm for a flag
+  mould 0 8.26 6.83 granite#bcb19c : .05,0 .08,.05 .08,.1 .16,.17 .26,.24 .32,.3 .33,.42 .3,.46 0,.46
+  gutter 0 8.26 7.4 o=.38 r=.07 #46594c
+  tiles 0 8.26 7.5 .38 #8a5a48
+  pipe 8.13 .05 7.3 o=.11 r=.05 #4f6b58
+  wire 0 3.36 2.3 3.42 o=.1 sag=.05 #242426
+  wire 2.3 3.42 5.95 3.44 o=.36 sag=.03 #242426
+  wire 5.95 3.44 8.26 3.58 o=.12 sag=.05 #242426
+  wire 0 3.3 4 3.34 o=.08 sag=.09 #333335
+  wire 4 3.34 8.26 3.5 o=.08 sag=.09 #333335
+  box 5.88 6 3 3.12 0 .1 #e4e4e0
+
+# ---- white and long, a shop behind a striped awning, a small tiled hood over the windows
+front branca2 11.22 top=7.05 foot=8 wear=.24
+  stone granite#c4bcaa
+  joinery #eceeed
+  irons #eeeee8
+  skin 0 11.22 0 7.05 0 plaster#eff1f1
+  box 0 11.22 0 2.95 0 .04 concrete#c3c2bd cut
+  box 0 11.22 2.95 3.05 0 .09 concrete#b2b1ab
+  box 0 11.22 3.05 3.28 0 .02 concrete#c9c8c3
+  # upstairs: shutters, three of them down
+  window 1.73 2.8 4.25 5.35 in=.14 blind=1 blindc=#eef0ef fw=.05 look=1 sill=.05,.06,.05
+  window 4.8 5.84 4.25 5.35 in=.14 blind=.58 blindc=#eef0ef cols=2 fw=.05 look=1 sill=.05,.06,.05
+  window 6.78 7.79 3.28 5.35 in=.14 blind=.3 blindc=#eef0ef cols=2 fw=.055 rail=.75 look=1 nosill
+  window 8.7 9.66 4.25 5.35 in=.14 blind=1 blindc=#eef0ef fw=.05 look=1 sill=.05,.06,.05
+  box 1.63 2.9 5.35 5.84 0 .1 plaster#e9ebeb
+  box 4.7 5.96 5.35 5.84 0 .1 plaster#e9ebeb
+  box 6.65 7.92 5.35 5.84 0 .1 plaster#e9ebeb
+  box 8.55 9.81 5.35 5.84 0 .1 plaster#e9ebeb
+  balcony 6.3 8.05 3.27 .55 .23 h=.9 rail=ogee inset=.03 concrete#b8b4a7 floor=concrete#a7a397 under=concrete#99958a : 0,-.23 .03,-.12 .05,-.04 .05,0
+  # hood, wall above it, gutter
+  mould 0 11.22 5.86 plaster#eceeee : 0,0 .04,.02 .05,.08 .14,.14 .24,.19 .3,.25 .3,.31 0,.31
+  tiles 0 11.22 6.22 .36 #b96f45
+  gutter 0 11.22 7.05 o=.22 r=.07 #4a5d50
+  tiles 0 11.22 7.14 .24 #8a5a48
+  # entrance that stands back, the front of aluminium with curtains, the shop
+  void 1.14 2.02 .08 2.52 .9 concrete#b9b8b3 ceiling=plaster#dcdcd8 floor=concrete#a9a69c
+  box 1.14 2.02 0 .08 0 .02 granite#b7ae9b
+  shop 2.4 4.5 .2 2.5 in=.1 cols=3 rail=.97,1.93 fw=.05 kind=2 look=3 #b7bcbe
+  box 2.45 3.06 1.2 2.1 -.12 -.112 #d9d2c2
+  box 3.84 4.45 1.2 2.1 -.12 -.112 #d9d2c2
+  shop 4.65 5.6 .2 2.15 in=.12 cols=1 fw=.05 kind=4 look=10 #b7bcbe
+  shop 6.6 7.48 .04 2.2 in=.5 cols=1 fw=.05 kind=4 look=21 #b7bcbe
+  shop 7.64 9.76 .58 2.1 in=.12 cols=1 fw=.05 kind=4 look=11 #b7bcbe
+  box 4.65 9.76 2.2 2.55 .04 .08 #c43a4a
+  awning 4.85 10.35 2.72 .62 1.35 valance=.15 #f2efe8 edge=#efe9de stripes=11 stripe=#ddd3c3
+  # what hangs and stands at the southern end
+  box 10.3 11.3 0 .78 .04 .48 concrete#b1aea4
+  box 10.26 11.34 .78 .85 .04 .53 concrete#bdbab0
+  box 10.91 11.29 .85 1.3 .04 .24 #eceeec
+  box .37 .91 .64 .96 .04 .07 #cfd2d0
+  plate .06 .12 #1f2022 : @11.1,3.14,.25,0,180 @11.1,3.14,.14,180,0
+  plate .06 .12 #1f2022 : @11.1,3.14,.25,180,360 @11.1,3.14,.14,360,180
+  plate .06 .12 #1f2022 : @11.1,2.62,.25,0,180 @11.1,2.62,.14,180,0
+  plate .06 .12 #1f2022 : @11.1,2.62,.25,180,360 @11.1,2.62,.14,360,180
+  pipe .06 .05 6.95 o=.11 r=.05 #4f6b58
+  pipe 11.16 .05 6.95 o=.11 r=.05 #4f6b58
+  wire 0 3.2 5.6 2.92 o=.12 sag=.05 #242426
+  wire 5.6 2.92 10.9 3.24 o=.14 sag=.05 #242426
+  wire .1 3.1 6.2 2.86 o=.1 sag=.1 #333335
+  plane -.9
+  door 1.2 1.96 .1 2.42 in=.05 leaves=1 panels=1.1 glazed=1 #3d2d26
+  skin 1.14 2.02 .08 2.52 0 concrete#c3c2bd
+
+# ---- the corner of Beco da Oliveira: three storeys with frames of granite, a shop with green boards round the corner
+front canto 7.41 top=9.72 foot=2.93 wear=.2
+  stone granite#b5a992
+  joinery #f3f4f3
+  irons #e6e4d6
+  skin 0 7.41 0 9.72 0 plaster#eff0ee
+  box 0 7.41 0 .3 0 .04 granite#aa9e88 cut
+  box -.02 .38 0 9.4 0 .05 granite#b5a992 joint=.62
+  box 7.1 7.41 0 9.4 0 .05 granite#b5a992 joint=.62
+  box 0 7.41 6.3 6.5 0 .06 granite#b0a48d joint=.4,1.2
+  box 0 7.41 3.2 3.42 0 .06 granite#b0a48d joint=.4,1.2
+  # second floor
+  again 3 du=2.475 {
+    window .88 1.83 7.4 8.65 trim=.18 lintel=.2 proud=.05 joint=.6 sill=.09,.07,0 in=.12 cols=2 rows=2 fw=.055 look=1
+    box .7 .88 6.88 7.4 0 .05 granite#b5a992
+    box 1.83 2.01 6.88 7.4 0 .05 granite#b5a992
+  }
+  # first floor: a door with a flat arch and a balcony between two windows
+  again 2 du=4.92 {
+    window .88 1.79 4.38 5.92 trim=.18 lintel=.14 proud=.05 joint=.6 sill=.09,.07,0 in=.12 cols=2 over=.48 fw=.06 look=1
+    box .7 .88 3.95 4.38 0 .05 granite#b5a992
+    box 1.79 1.97 3.95 4.38 0 .05 granite#b5a992
+  }
+  window 3.26 4.25 3.42 6.02 rise=.16 trim=.2 lintel=.2 proud=.05 joint=.6 in=.14 cols=2 over=.62 fw=.06 nosill sillless look=1
+  plate 0 .12 : 3,6.08 3,5.99 3.3,6.02 3.75,6.2 4.2,6.02 4.52,5.99 4.52,6.08 4.2,6.12 3.75,6.36 3.3,6.12
+  balcony 2.64 4.73 3.43 .45 .22 h=.86 rail=cream inset=.02 granite#a89c86 floor=granite#9e927c under=granite#7e735f : 0,-.22 .03,-.16 .05,-.08 .1,-.03 .1,0
+  cooler 3.35 3.47
+  # letters of metal that stand off the wall, two lamps and two bare plates
+  letters .43 6.14 .36 "CONSTRUÇÕES" wide=2.95 o=.17 thick=.05 #9ea2a4
+  letters 4.18 6.17 .36 "VILAVERDENSE" wide=3.04 o=.17 thick=.05 #9ea2a4
+  again 2 du=2.52 {
+    pipe 2.48 5.62 6.14 o=.22 r=.085 #b9bdbf
+    box 2.44 2.52 5.82 5.94 0 .2 #a9adaf
+  }
+  box 2.14 2.78 4.76 5.4 .03 .07 #a7abae
+  box 4.56 5.22 4.76 5.4 .03 .07 #a7abae
+  # the shop
+  box .28 5.33 2.57 3.17 0 .16 #66b33a
+  box .26 5.35 3.17 3.23 0 .2 #2f6b3a
+  letters 3.5 2.7 .3 "Meireles" wide=1.6 o=.165 thick=.01 #1f5130
+  awning .57 5.05 2.56 .5 1.1 valance=.16 #6fbd4b edge=#a9d68e
+  shop .8 1.81 .12 2.5 in=.2 cols=1 fw=.05 kind=4 look=13 #c9cdce trim=.0
+  shop 2.68 4.05 .12 2.5 in=.2 cols=1 fw=.05 kind=4 look=18 #c9cdce trim=.0
+  box .3 .8 .3 2.57 0 .04 granite#b5a992 joint=.6
+  box 1.81 2.68 .12 2.57 0 .04 granite#b5a992 joint=.6
+  box 4.05 5.3 .3 2.57 0 .04 granite#b5a992 joint=.6
+  box 1.98 2.5 1.42 2.3 .04 .06 #e8e3da
+  box 1.98 2.5 .5 1.36 .04 .06 #dfe4dc
+  # the way to the flats
+  shop 5.61 6.76 .06 2.76 trim=.19 lintel=.2 proud=.05 joint=.6 in=.26 split=.2 rail=2.2 fw=.05 kind=4 look=5 pull=.32 #c9cdce
+  box 6.96 7.1 1.2 2.1 0 .04 #c9cdce
+  # what stands before it
+  box 7.2 7.84 0 .94 .03 .36 #bfc1bc
+  box -.07 .55 0 .5 .34 .9 concrete#a7a197
+  box 4.95 5.45 0 .46 .3 .8 concrete#a7a197
+  lamp 7.36 3.98 .56 o=.8 #2f4a40
+  lamp .06 3.88 .5 o=.78 #2f4a40
+  box 1.02 1.14 3.6 3.82 .02 .1 #eceeec
+  wire 5.4 3.12 7.41 3.26 o=.1 sag=.05 #242426
+  wire .1 3.24 2.6 3.28 o=.1 sag=.05 #242426
+  mould 0 7.41 9.34 l=.3 r=0 granite#b0a48d : .05,0 .08,.04 .09,.12 .17,.18 .28,.24 .36,.3 .38,.38 .36,.4 0,.4
+  tiles -.55 7.41 9.8 .56 #b9552f
+
+# its side in the lane, counted from the far end; the lane rises, so the shop windows stand on a wall
+front cantoside 13.98 top=9.72 wear=.2
+  stone granite#b5a992
+  joinery #f3f4f3
+  irons #e6e4d6
+  skin 0 13.98 0 9.72 0 plaster#eff0ee
+  box 13.6 14 0 9.4 0 .05 granite#b5a992 joint=.62
+  box 0 13.98 6.3 6.5 0 .06 granite#b0a48d joint=.4,1.2
+  again 3 du=3.75 {
+    window 2.5 3.55 7.4 8.68 trim=.18 lintel=.2 proud=.05 joint=.6 sill=.09,.07,0 in=.12 cols=2 rows=2 fw=.055 look=1
+    box 2.32 2.5 6.94 7.4 0 .05 granite#b5a992
+    box 3.55 3.73 6.94 7.4 0 .05 granite#b5a992
+    window 2.55 3.6 4.38 5.92 trim=.18 lintel=.18 proud=.05 joint=.6 sill=.09,.07,0 in=.12 cols=2 over=.46 fw=.06 look=1
+    box 2.37 2.55 3.98 4.38 0 .05 granite#b5a992
+    box 3.6 3.78 3.98 4.38 0 .05 granite#b5a992
+  }
+  box .42 13.66 3.12 3.84 0 .16 #66b33a
+  box .4 13.68 3.84 3.9 0 .2 #2f6b3a
+  letters 10.6 3.26 .42 "Meireles" wide=2.3 o=.165 thick=.01 #1f5130
+  letters 1.1 3.26 .42 "Meireles" wide=2.3 o=.165 thick=.01 #1f5130
+  again 5 du=1.15 {
+    box 4.4 4.86 3.36 3.7 .16 .165 #e9f3e2
+  }
+  shop .74 5.41 .95 2.84 in=.14 cols=3 fw=.045 kind=4 look=19 #cfd3d3
+  shop 6.13 11.6 .84 2.84 in=.14 cols=3 fw=.045 kind=4 look=16 #cfd3d3
+  shop 12.04 13.5 .84 2.84 in=.14 cols=1 fw=.045 kind=4 look=20 #cfd3d3
+  box 5.41 6.13 0 3.12 0 .05 granite#b5a992 joint=.62
+  box 11.6 12.04 0 3.12 0 .05 granite#b5a992 joint=.62
+  box .3 .74 0 3.12 0 .05 granite#b5a992 joint=.62
+  box .74 5.41 .87 .95 0 .08 granite#b5a992
+  box 6.13 13.5 .76 .84 0 .08 granite#b5a992
+  pipe 13.4 .3 9.3 o=.1 r=.045 #e4e6e4
+  mould 0 13.98 9.34 granite#b0a48d : .05,0 .08,.04 .09,.12 .17,.18 .28,.24 .36,.3 .38,.38 .36,.4 0,.4
+  tiles 0 14.53 9.8 .56 #b9552f
+
+# the storey that stands back above it
+front cantotop 5.9 top=12.75 wear=.15
+  joinery #f3f4f3
+  skin 0 5.9 9.7 12.75 0 plaster#eceeec
+  window .7 1.6 10.75 11.75 in=.1 cols=2 fw=.05 look=1
+  window 3.4 4.8 10.75 11.75 in=.1 cols=2 fw=.05 look=1
+  box -.03 5.93 12.68 12.78 -.1 .05 plaster#dfe1de
+front cantotopside 11.3 top=12.75 wear=.15
+  joinery #f3f4f3
+  skin 0 11.3 9.7 12.75 0 plaster#eceeec
+  again 3 du=3.8 {
+    window 1.9 3 10.62 11.7 in=.1 cols=2 rows=2 fw=.05 look=1
+  }
+  box -.03 11.33 12.68 12.78 -.1 .05 plaster#dfe1de
+
+# ---- at the top of the stair between the two houses: a landing under a slab, a white door with bars
+front porch 2.22 top=6.35 wear=.5
+  stone granite#b3a78f
+  joinery #e9ebea
+  irons #e4e6e4
+  skin 0 2.22 0 6.35 0 plaster#cbc4b4
+  void .2 2.04 3.2 5.92 4.2 plaster#cfc7b6 ceiling=plaster#bdb6a6 floor=granite#a89d88
+  box -.1 2.32 5.92 6.35 0 .12 granite#b0a591
+  box 0 .2 3.2 5.92 0 .06 granite#a89c86
+  plane -4.2
+  door .7 1.62 3.2 5.35 trim=.1 proud=.03 in=.08 leaves=2 panels=.8 glazed=2 #eceeec
+  rail .7 1.16 4.05 1.2 kind=upright o=-.02 #f2f4f2
+  rail 1.16 1.62 4.05 1.2 kind=upright o=-.02 #f2f4f2
+  skin .2 2.04 3.2 5.92 0 plaster#cfc7b6

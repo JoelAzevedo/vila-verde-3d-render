@@ -209,7 +209,7 @@ void whiteHouse(const World& w, Mesh& m, bool fine) {
         }
         const Wall f = part(s, 0, s.L, face);
         recess(m, f, 1.8f, 4.52f, 89.28f, 92.1f, .16f, M_PLAIN, Color(206, 200, 172), GREY);
-        f.rect(m, 1.84f, 4.48f, 89.32f, 90.8f, -.13f, M_GLASS, Color(173, 94, 4 << 5 | 3 << 3 | 2, 128));
+        f.rect(m, 1.84f, 4.48f, 89.32f, 90.8f, -.13f, M_PLAIN, Color(158, 62, 58));  // a sheet with a picture of fruit
         if (fine) f.slab(m, 3.13f, 3.19f, 89.28f, 92.1f, -.15f, -.09f, M_STEEL, LIP);
         recess(m, f, 5.45f, 6.22f, 89.28f, 92.1f, .16f, M_PLAIN, BLACK_, GREY);
         f.rect(m, 5.49f, 6.18f, 89.3f, 92.06f, -.13f, M_GLASS, Color(44, 176, 3 << 5 | 1 << 3 | 3, 0));
@@ -264,7 +264,9 @@ void whiteHouse(const World& w, Mesh& m, bool fine) {
                 shop(m, part(q, 0, q.L, -2.38f), f.u0 + .1f, f.u1 - .1f, z0, z1, .02f, 40, true, fine);
                 m.quad(q.P(f.u0, z0, 0), q.P(f.u1, z0, 0), q.P(f.u1, z0, -2.4f), q.P(f.u0, z0, -2.4f), {0, 1, 0},
                        M_CONCRETE, Color(188, 184, 174), {0, 0}, {2, 2.4f});
-            } else shop(m, q, f.u0, f.u1, z0, z1, f.kind ? .5f : .1f, int(f.u0 * 11) & 255, f.kind == 1, fine);
+            } else
+                shop(m, q, f.u0, f.u1, z0, z1, f.kind ? .5f : .1f, f.u0 > 21 ? 4 << 5 | 9 : int(f.u0 * 11) & 255,
+                     f.kind == 1, fine);
             q.rect(m, f.u0, f.u1, foot, z0, 0, M_CONCRETE, Color(196, 192, 182));
             u = f.u1;
         }
@@ -275,15 +277,27 @@ void whiteHouse(const World& w, Mesh& m, bool fine) {
                 q.rect(m, x - .008f, x + .008f, z1, 93.4f, .005f, M_PLAIN, Color(120, 124, 128));
         q.slab(m, 13.5f, 17.8f, 91.85f, 92.5f, 0, .09f, M_PLAIN, Color(30, 33, 42));  // boards over two of the shops
         q.slab(m, 18.1f, 22.5f, 92.0f, 92.5f, 0, .4f, M_CLOTH, Color(74, 150, 62));
+        q.rect(m, 18.22f, 20.92f, z0 + .06f, z0 + .74f, -.072f, M_PLAIN, Color(52, 118, 64));
+        q.rect(m, 18.22f, 20.92f, z0 + .74f, z0 + .86f, -.072f, M_PLAIN, Color(206, 92, 42));
+        if (fine) {
+            const Color pale(240, 243, 238);
+            plainLetters(m, "DO POMAR PARA A SUA MESA", q.P(18.62f, 92.17f, .406f), q.D(), {0, 1, 0}, .17f, pale);
+            plainLetters(m, "ÓPTICA DIAS", q.P(13.85f, 92.08f, .096f), q.D(), {0, 1, 0}, .2f, pale);
+        }
         q.slab(m, 7.5f, 8.42f, 91.75f, 92.35f, 0, .05f, M_PLAIN, Color(226, 238, 246));
     }
     ribbon(m, g[5], g[6], foot, 89.6f, 93.4f, {{.3f, 4.8f}}, 1.6f, fine);  // milky glass beside the way in
     {  // towards the lane: dark tiles, low windows under the ledge
         const Wall q(g[1], g[2]);
-        q.rect(m, 0, q.L, foot, 92.5f, 0, M_GTILE, Color(92, 84, 78));
+        q.rect(m, 0, q.L, foot, 92.5f, 0, M_GTILE, Color(120, 118, 116));
         ribbon(m, g[1], g[2], 92.5f, 92.55f, 93.2f, {{.5f, 5.2f}, {5.8f, 10.f}, {10.6f, 14.8f}, {15.4f, 19.6f}}, 1.9f,
                fine);
         q.rect(m, 0, q.L, 93.2f, 93.4f, 0, M_PLASTER, WHITE_);
+        q.slab(m, -.05f, .9f, foot, 93.4f, 0, .55f, M_STEEL, LIP);  // a pier of metal panels at the corner
+        if (fine)
+            for (float z = 89.f; z < 93.3f; z += .74f) {
+                q.slab(m, -.052f, .902f, z, z + .012f, 0, .552f, M_PLAIN, Color(112, 115, 118));
+            }
     }
     walls(m, {g[2], g[3], g[4], g[5]}, foot, 93.4f, M_PLASTER, WHITE_);
     // the terrace under the point of the roof, with the one column that holds it
@@ -460,24 +474,37 @@ void arcade(const World& w, Mesh& m, bool fine) {
 }
 }  // namespace
 
+// The plans above were drawn from the places the pictures give for themselves. Paint on the road that is also in the
+// aerial photo shows that these lie a metre and a half too far north-west. The backs come from that photo, where walls
+// lean by a metre at the height of the roofs.
+static vec2 settled(vec2 p, int part) {
+    const vec2 o = part ? YS : SW, in = part ? vec2(.8206f, -.5716f) : vec2(.9184f, -.3955f);
+    return p + mix(vec2(1.f, -1.5f), vec2(.5f, -.9f), clampv((dot(p - o, in) - 11.f) / 5.f, 0.f, 1.f));
+}
+
 Ring avenueOutline(int part) {
-    if (part == 0) return floorOf(0);
+    Ring r = floorOf(0);
     const Line l;
-    return {l.at(0, -3.55f),
-            B0,
-            E0,
-            {197.6f, 406.2f},
-            {203.8f, 412.1f},
-            {211.4f, 420.6f},
-            {219.1f, 429.f},
-            {214.2f, 434.6f},
-            {217.6f, 440.9f},
-            {205.6f, 450.8f},
-            l.at(l.one * BAYS, -3.55f)};
+    if (part)
+        r = {l.at(0, -3.55f),
+             B0,
+             E0,
+             {197.6f, 406.2f},
+             {203.8f, 412.1f},
+             {211.4f, 420.6f},
+             {219.1f, 429.f},
+             {214.2f, 434.6f},
+             {217.6f, 440.9f},
+             {205.6f, 450.8f},
+             l.at(l.one * BAYS, -3.55f)};
+    for (vec2& p : r) p = settled(p, part);
+    return r;
 }
 void meshAvenue(const World& w, const Building&, Mesh& m, int part) {
+    const size_t first = m.v.size();
     if (part == 0) whiteHouse(w, m, true);
     else arcade(w, m, true);
+    for (size_t k = first; k < m.v.size(); k++) m.v[k].p = toWorld(settled(toMap(m.v[k].p), part), m.v[k].p.y);
 }
 
 }  // namespace vv

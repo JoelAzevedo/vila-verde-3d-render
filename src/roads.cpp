@@ -714,7 +714,16 @@ void World::surfaces() {
     Paths walk = collect(WALK);
     walk = unite(subtract(inflate(inflate(walk, 1.2f), -1.2f), pRedo), side);
     walk = subtract(subtract(subtract(walk, hard), ringsInside), pBuild);
-    walk = inflate(inflate(walk, -.3f), .3f);                               // drop slivers
+    const Paths whole = walk;
+    walk = inflate(inflate(walk, -.3f), .3f);  // drop slivers
+    {  // corners which that takes off beside a bay, and hairlines between two pieces of road or road and pavement
+        const Paths all = unite(unite(unite(asphalt, sett), bays), walk);
+        const Paths gaps = subtract(inflate(inflate(all, .06f), -.06f), all);
+        const Paths off = intersect(subtract(whole, walk), inflate(bays, .4f));
+        const Paths bits = subtract(subtract(unite(off, gaps), unite(hard, walk)), pBuild);
+        sett = unite(sett, bits);
+        hard = unite(hard, bits);
+    }
     const Paths own = intersect(intersect(walk, {toPath(plaza)}), circle);  // paved like the square behind it
     walk = subtract(walk, own);
     Paths verge;

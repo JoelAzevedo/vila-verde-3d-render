@@ -40,6 +40,7 @@ struct RoofSpec {
     Mat gable = M_PLASTER;
 };
 void meshRoof(const Building& b, Mesh& m, bool detail, float ze, const RoofSpec& rs);
+void roofQuad(Mesh& m, vec3 a, vec3 b, vec3 c, vec3 d, Color col);       // a sloping face of tiles
 void meshHome(const World& w, const Building& b, Mesh& m, bool detail);  // front.cpp
 void balcony(Mesh& m, const Wall& w, float u0, float u1, float z, float depth, int style, Color slab, Color rail);
 void railing(Mesh& m, vec3 a, vec3 b, float h, Color c);
@@ -141,9 +142,12 @@ Ring avenueOutline(int part);
 Ring fireOutline(int part);
 // elevation.cpp: fronts that were measured piece by piece, data/fronts.txt
 struct Elevation;
+const Elevation* elevationOf(const Building& b, const std::string& side);  // its number, or A for the last storey
 const Elevation* elevationOf(const Building& b, int side);
-float elevationTop(const World& w, const Building& b);  // where its walls end, above the sea; 0 if nothing says so
-void meshElevation(const World& w, const Building& b, Mesh& m, const Wall& q, const Elevation& e, bool detail);
+float elevationFoot(const World& w, const Building& b);  // where the heights of the front at the street begin
+float elevationTop(const World& w, const Building& b);   // where its walls end, above the sea; 0 if nothing says so
+void meshElevation(const World& w, const Building& b, Mesh& m, const Wall& q, const Elevation& e, bool detail,
+                   float foot = 1e9f);  // foot: where its heights begin, else the ground before it
 void elevationLights(const World& w, std::vector<vec4>& out);  // the lanterns on them, for the night
 
 // parish.cpp

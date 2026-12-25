@@ -99,13 +99,17 @@ void shift(Piece& p, float du, float dz) {  // which numbers of a piece are plac
         {"skin", "uuzz"}, {"void", "uuzz"},    {"hole", "uuzz"}, {"window", "uuzz"}, {"door", "uuzz"},
         {"leaf", "uuzz"}, {"shutter", "uuzz"}, {"shop", "uuzz"}, {"vent", "uuzz"},   {"box", "uuzz"},
         {"mould", "uuz"}, {"balcony", "uuz"},  {"rail", "uuz"},  {"awning", "uuz"},  {"gutter", "uuz"},
-        {"tiles", "uuz"}, {"letters", "uz"},   {"lamp", "uz"},   {"cooler", "uz"},   {"pipe", "uzz"},
-        {"wire", "uzuz"}};
+        {"tiles", "uuz"}, {"letters", "uz"},   {"lamp", "uz"},   {"knob", "uz"},     {"cooler", "uz"},
+        {"pipe", "uzz"},  {"wire", "uzuz"}};
     const auto a = AXES.find(p.kind);
     if (a != AXES.end())
         for (size_t i = 0; i < a->second.size() && i < p.n.size(); i++) p.n[i] += a->second[i] == 'u' ? du : dz;
     if (p.kind == "plate")
         for (vec2& q : p.line) q = q + vec2(du, dz);
+    if (p.kind == "course") {
+        for (vec2& q : p.line) q = q + vec2(du, du);
+        for (float& z : p.n) z += dz;
+    }
 }
 // "again 3 dz=2.9 {" ... "}" draws what stands between three times, each time 2.9 m higher
 void gather(const std::vector<Piece>& all, size_t& i, float du, float dz, std::vector<Piece>& out) {
@@ -193,11 +197,23 @@ class Draft {
     std::map<int, Paths> cuts;  // the openings of each plane, by its depth in millimetres
 
 public:
-    Draft(const World& W, const Building& B, Mesh& M, const Wall& Q, const Elevation& E, bool detail)
-        : w(W), b(B), m(M), e(E), q(Q), fine(detail), s(Q.L / E.length), foot(footOf(W, Q, E)), wear(E.wear) {
+    Draft(const World& W, const Building& B, Mesh& M, const Wall& Q, const Elevation& E, bool detail, float zero)
+        : w(W),
+          b(B),
+          m(M),
+          e(E),
+          q(Q),
+          fine(detail),
+          s(Q.L / E.length),
+          foot(zero < 9e8f ? zero : footOf(W, B, Q, E)),
+          wear(E.wear) {
         N = q.N(), D = q.D();
     }
-    static float footOf(const World& w, const Wall& q, const Elevation& e) {
+    static float footOf(const World& w, const Building& b, const Wall& q, const Elevation& e) {
+        vec2 p;  // `level="E,N"`: all fronts of a house count from the ground at one place
+        if (const auto i = b.notes.find("level");
+            i != b.notes.end() && std::sscanf(i->second.c_str(), "%f,%f", &p.x, &p.y) == 2)
+            return w.ter.at(p);
         return w.ter.at(q.at(e.foot < 0 ? q.L / 2 : e.foot * q.L / e.length, .25f));
     }
     void draw() {
@@ -222,7 +238,9 @@ private:
         return {toPath(Ring{{u0, z0}, {u1, z0}, {u1, z1}, {u0, z1}})};
     }
     Color tone(const Face& f) const {
-        return f.mat < MAT_TEXTURED || f.mat == M_SQUARES || f.mat == M_SLABS ? f.c.withA(255 - int(wear * 205)) : f.c;
+        return f.mat < MAT_TEXTURED || f.mat == M_SQUARES || f.mat == M_SLABS || f.mat == M_DOTTED
+                   ? f.c.withA(255 - int(wear * 205))
+                   : f.c;
     }
     Face face(const Piece& p, size_t i, const Face& d) const { return i < p.f.size() ? p.f[i] : d; }
     Face named(const Piece& p, const char* k, const Face& d) const { return p.has(k) ? faced(p.str(k)) : d; }
@@ -347,6 +365,20 @@ private:
                 m.tri(k + ix[i], k + ix[turn ? i + 2 : i + 1], k + ix[turn ? i + 1 : i + 2]);
             }
         }
+    }
+    Ring ragged(const std::vector<vec2>& line, float much) const {  // an outline torn as plaster tears
+        Ring r;
+        for (size_t i = 0; i < line.size(); i++) {
+            const vec2 a = line[i], c = line[(i + 1) % line.size()], n = perpL(normalize(c - a));
+            const int parts = std::max(1, int(length(c - a) / .05f));
+            for (int k = 0; k < parts; k++) {
+                const vec2 q = mix(a, c, float(k) / float(parts));
+                const float u = q.x * 9 + q.y * 5, v = q.y * 11 - q.x * 3;
+                r.push_back(q + n * (much * (.5f * std::sin(u + 1.7f * std::sin(v)) + .3f * std::sin(2.7f * u - v) +
+                                             .25f * std::sin(5.3f * v + 2 * u))));
+            }
+        }
+        return r;
     }
     void level(const Ring& plan, float z, bool up, const Face& f) {  // a horizontal face
         Poly p;
@@ -741,9 +773,30 @@ private:
                     sl = p.num("slant", 0), h = p.num("h", 1), solid = p.num("solid", 0), bow = p.num("bow", 0);
         const Face f = face(p, 0, stone), under = named(p, "under", f),
                    floor = named(p, "floor", {M_CONCRETE, {190, 186, 176}, 1, 1}), para = named(p, "para", f);
-        // its outline `o` metres outside the given one; the front may bulge
+        const float R = p.num("round", 0), horn = p.num("horn", 0);
+        const int arc = R > 0 ? (fine ? 7 : 3) : 0;
+        // its outline `o` metres outside the given one; the front may bulge, the ends may be quarters of a circle
         auto outline = [&](float o, float back) {
-            std::vector<vec2> r = {{u0 - o, back}};
+            std::vector<vec2> r;
+            for (int side = 0; side < 2 && arc; side++)
+                for (int k = 0; k <= arc; k++) {
+                    const float t = PI / 2 * float(k) / float(arc), a = side ? PI / 2 - t : PI - t;
+                    r.push_back(
+                        {(side ? u1 - R : u0 + R) + (R + o) * std::cos(a), back + (out + o - back) * std::sin(a)});
+                }
+            if (arc) return r;
+            r.push_back({u0 - o, back});
+            if (const auto w = p.nums("swell", {0, 0, 0}); w[1] > 0) {  // it comes further out round one place
+                r.push_back({u0 - o, out + o});
+                const int n = fine ? 14 : 6;
+                for (int k = 0; k <= n; k++) {
+                    const float t = 2 * float(k) / float(n) - 1;
+                    r.push_back({w[0] + w[1] * t, out + o + w[2] * (.5f + .5f * std::cos(PI * t))});
+                }
+                r.push_back({u1 + o, out + o});
+                r.push_back({u1 + o, back});
+                return r;
+            }
             const int n = bow > 0 ? (fine ? 8 : 4) : 1;
             for (int k = 0; k <= n; k++) {
                 const float t = 2 * float(k) / float(n) - 1;
@@ -765,6 +818,12 @@ private:
         if (solid > 0) {
             const float t = p.num("thick", .1f), low = p.num("skirt", 0);
             mould(way, {{0, -low}, {0, solid}, {-t, solid}, {-t, 0}}, z, para, false);
+            if (horn > 0 && arc)  // the parapet is higher where it is round
+                for (int side = 0; side < 2; side++) {
+                    const auto from = side ? way.end() - arc - 1 : way.begin();
+                    mould({from, from + arc + 1}, {{0, solid}, {0, solid + horn}, {-t, solid + horn}, {-t, solid}}, z,
+                          para, true);
+                }
             at += solid;
         }
         const std::string kind = p.str("rail", solid > 0 ? "" : "bars");
@@ -799,7 +858,13 @@ private:
         const Color c = f.c, c2 = named(p, "edge", f).c;
         const vec3 A = P(u0, z, .06f), B = P(u1, z, .06f), C = P(u1 - in, z - drop, out), E = P(u0 + in, z - drop, out),
                    d(0, v, 0), n = normalize(cross(B - A, A - E));
-        m.quad(E, C, B, A, n, M_CLOTH, c, {0, 0}, {u1 - u0, 1.3f});
+        const int parts = fine ? 2 * int(p.num("stripes", 0)) + 1 : 1;  // stripes of a second colour from front to back
+        const Color c3 = named(p, "stripe", f).c;
+        for (int k = 0; k < parts; k++) {
+            const float a = float(k) / float(parts), e_ = float(k + 1) / float(parts);
+            m.quad(E + (C - E) * a, E + (C - E) * e_, A + (B - A) * e_, A + (B - A) * a, n, M_CLOTH, k & 1 ? c3 : c,
+                   {(u1 - u0) * a, 0}, {(u1 - u0) * e_, 1.3f});
+        }
         m.quad(A - d * .06f, B - d * .06f, C - d * .06f, E - d * .06f, -n, M_CLOTH, c.scale(.8f), {0, 0},
                {u1 - u0, 1.3f});
         m.quad(E - d, C - d, C, E, N, M_CLOTH, c2, {0, 0}, {u1 - u0, v});
@@ -894,9 +959,32 @@ private:
                 joints(p.at(0), p.at(1), std::max(0.f, p.at(2)), p.at(3), p.at(5) + .0015f, a[0], a[1]);
             }
         } else if (k == "plate") {
-            Paths r = {toPath(p.line)};
+            Paths r = {toPath(p.has("rag") ? ragged(p.line, p.num("rag", .05f)) : p.line)};
             if (p.has("cut")) r = subtract(r, cuts[level()]);
             sheet(unite(r), p.at(0), p.at(1), face(p, 0, stone));
+        } else if (k == "course") {  // a row of stones: a shade and slightly uneven edges for each
+            const Face f = face(p, 0, stone);
+            const float gap = p.num("gap", .03f) / 2, out = p.num("out", .012f);
+            for (size_t i = 0; i < p.line.size(); i++) {
+                const float a = p.line[i].x, c = p.line[i].y, z0 = p.at(0), z1 = p.at(1);
+                auto dice = [&](int n) { return h01(b.seed, 211 + n, int(a * 50), int(z0 * 50)); };
+                Ring r;
+                const vec2 at[4] = {{a, z0}, {c, z0}, {c, z1}, {a, z1}};
+                for (int e_ = 0; e_ < 4; e_++) {  // corners cut off a little, a bend in the middle of long edges
+                    const vec2 q = at[e_], to = at[(e_ + 1) % 4], d = normalize(to - q), in = perpL(d);
+                    const float l = length(to - q), r0 = std::min(.03f + .03f * dice(e_), l * .2f),
+                                r1 = std::min(.03f + .03f * dice((e_ + 1) % 4), l * .2f);
+                    r.push_back(q + d * (gap + r0) + in * (gap + .008f * dice(e_ + 4)));
+                    if (l > .4f) r.push_back(q + d * (l * (.35f + .3f * dice(e_ + 8))) + in * (gap - .008f));
+                    r.push_back(q + d * (l - gap - r1) + in * (gap + .008f * dice(e_ + 12)));
+                }
+                Face g = f;
+                const float shade = .86f + .24f * dice(17), warm = .05f * (dice(18) - .5f);
+                g.c = Color(int(clampv(float(f.c.r) * shade * (1 + warm), 0.f, 255.f)),
+                            int(clampv(float(f.c.g) * shade, 0.f, 255.f)),
+                            int(clampv(float(f.c.b) * shade * (1 - warm * 1.6f), 0.f, 255.f)));
+                sheet(fine ? subtract({toPath(r)}, cuts[level()]) : Paths{toPath(r)}, 0, out, g);
+            }
         } else if (k == "mould") {
             std::vector<vec2> way = {{p.at(0), 0}, {p.at(1), 0}};
             const float l = p.num("l", 0), r = p.num("r", 0);  // it goes round the corner of the house
@@ -935,7 +1023,14 @@ private:
                           face(p, 0, {M_BRICK, {176, 108, 82}, 1, 1}).c, p.num("step", .21f));
         } else if (k == "cooler") cooler(p.at(0), p.at(1));
         else if (k == "leaf") louvred(p);
-        else if (k == "wire" && fine) {
+        else if (k == "knob") {  // a cone of iron on the corner of a railing
+            const float r = p.at(2, .05f), o = p.num("o", .4f), at[] = {0, .6f, 1.5f, 2.4f, 3.3f},
+                        w1[] = {.45f, .5f, 1, .75f, .08f};
+            const Color c = face(p, 0, {M_STEEL, iron, 1, 1}).c;
+            for (int i = 0; i < 4; i++)
+                m.tube(P(p.at(0), p.at(1) + at[i] * r, o), P(p.at(0), p.at(1) + at[i + 1] * r, o), w1[i] * r,
+                       w1[i + 1] * r, fine ? 8 : 4, M_STEEL, c);
+        } else if (k == "wire" && fine) {
             const float sag = p.num("sag", .08f), o = p.num("o", .05f);
             vec3 last = P(p.at(0), p.at(1), o);
             for (int i = 1; i <= 8; i++) {
@@ -949,9 +1044,10 @@ private:
 };
 }  // namespace
 
-const Elevation* elevationOf(const Building& b, int side) {
+const Elevation* elevationOf(const Building& b, int side) { return elevationOf(b, std::to_string(side)); }
+const Elevation* elevationOf(const Building& b, const std::string& side) {
     if (b.notes.empty()) return nullptr;
-    const auto i = b.notes.find("drawn" + std::to_string(side));
+    const auto i = b.notes.find("drawn" + side);
     if (i == b.notes.end()) return nullptr;
     const auto f = book().fronts.find(i->second);
     return f == book().fronts.end() ? nullptr : &f->second;
@@ -959,11 +1055,17 @@ const Elevation* elevationOf(const Building& b, int side) {
 float elevationTop(const World& w, const Building& b) {
     for (size_t i = 0; i < b.fp.size(); i++)
         if (const Elevation* e = elevationOf(b, int(i)); e && e->top > 0)
-            return Draft::footOf(w, Wall(b.fp[i], b.fp[(i + 1) % b.fp.size()]), *e) + e->top;
+            return Draft::footOf(w, b, Wall(b.fp[i], b.fp[(i + 1) % b.fp.size()]), *e) + e->top;
     return 0;
 }
-void meshElevation(const World& w, const Building& b, Mesh& m, const Wall& q, const Elevation& e, bool detail) {
-    Draft(w, b, m, q, e, detail).draw();
+float elevationFoot(const World& w, const Building& b) {
+    const Elevation* e = elevationOf(b, b.front);
+    const Wall q(b.fp[size_t(b.front)], b.fp[size_t(b.front + 1) % b.fp.size()]);
+    return e ? Draft::footOf(w, b, q, *e) : w.ter.at(q.at(q.L / 2, .25f));
+}
+void meshElevation(const World& w, const Building& b, Mesh& m, const Wall& q, const Elevation& e, bool detail,
+                   float foot) {
+    Draft(w, b, m, q, e, detail, foot).draw();
 }
 void elevationLights(const World& w, std::vector<vec4>& out) {
     for (auto& b : w.buildings)
@@ -974,7 +1076,7 @@ void elevationLights(const World& w, std::vector<vec4>& out) {
                     if (p.kind == "lamp") {
                         const bool hangs = p.has("hangs");
                         const vec3 a =
-                            q.P(p.at(0) * q.L / e->length, Draft::footOf(w, q, *e) + p.at(1) + (hangs ? -.2f : .3f),
+                            q.P(p.at(0) * q.L / e->length, Draft::footOf(w, b, q, *e) + p.at(1) + (hangs ? -.2f : .3f),
                                 p.num("o", .5f) + .3f);
                         out.push_back({a.x, a.y, a.z, 7.f});
                     }

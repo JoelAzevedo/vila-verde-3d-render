@@ -230,7 +230,7 @@ void roofTri(Mesh& m, vec3 a, vec3 b, vec3 c, Color col) {  // tile courses foll
     uint32_t i = V(a), j = V(b), l = V(c);
     m.tri(i, j, l);
 }
-static void roofQuad(Mesh& m, vec3 a, vec3 b, vec3 c, vec3 d, Color col) {
+void roofQuad(Mesh& m, vec3 a, vec3 b, vec3 c, vec3 d, Color col) {
     roofTri(m, a, b, c, col);
     roofTri(m, a, c, d, col);
 }
@@ -476,6 +476,9 @@ void World::styleBuilding(Building& b) const {
     b.door = r.pick(doors);
     b.trim = Color(198, 191, 180);
     b.pitch = r.range(.42f, .54f);
+    const auto told = [&](const char* k) { return b.notes.count(k) ? std::atof(b.notes.at(k).c_str()) : 0.; };
+    const float slope = float(told("pitch"));  // known from pictures
+    if (slope > 0) b.pitch = slope;
     if (b.kind == BK::House || b.kind == BK::Row) {
         float k = r.f();
         if (b.flags & BF_OLD) {
@@ -827,7 +830,7 @@ void meshRoof(const Building& b, Mesh& m, bool detail, float ze, const RoofSpec&
                       wm == M_METAL ? M_PLASTER : wm, hipped);
         } else if (rect) hipRect(m, o.c, o.u, o.hu, o.hv, over, ze, pitch, b.roofCol, sof, detail);
         else hipRoof(m, b.fp, over, ze, pitch, b.boxes.empty() ? 4.2f : 1.9f, b.roofCol, sof);
-        if ((b.flags & BF_CHIMNEY) && rect) {
+        if ((b.flags & BF_CHIMNEY) && rect && !b.notes.count("chimney")) {
             vec2 c = o.c + o.u * (o.hu * .45f * (h01(b.seed, 31) < .5f ? -1 : 1)) + o.v * (o.hv * .35f);
             float z = ze + o.hv * .5f * pitch;
             m.box(c, o.u, .42f, .3f, z - .6f, z + 1.55f, h01(b.seed, 32) < .3f ? M_BRICK : M_PLASTER,

@@ -45,11 +45,13 @@ struct Look {  // what all the fronts of a house share
          dim = false, hung = false,
          awnFront = false;  // hung: balconies are baskets of bars without a floor of their own
     Color blind{236, 235, 230}, leaf{47, 81, 64}, door{96, 62, 40}, railC{52, 55, 57}, slab{234, 232, 226},
-        signC{62, 64, 68}, awnC{230, 224, 208}, louvreC{74, 77, 80}, pipe{160, 164, 166}, eaveC{232, 230, 224},
-        attic{232, 230, 224};
+        signC{62, 64, 68}, awnC{230, 224, 208}, louvreC{74, 77, 80}, pipe{160, 164, 166}, eaveC{232, 230, 224};
     std::vector<Color> tints;  // colours of the balcony fronts, floor by floor
     float atticIn = 0, atticH = 0;
+    Face attic{M_PLASTER, {232, 230, 224}, 1, 1};
     bool atticFront = false;  // it stands back on the side of the street only
+    bool atticBlind = false;  // no windows in it
+    float atticSlope = -1;    // how far the tiles before it reach; the rest is a terrace
     const Face& wall(int lv) const { return walls[size_t(std::min(lv, int(walls.size()) - 1))]; }
     float top() const {
         float s = 0;

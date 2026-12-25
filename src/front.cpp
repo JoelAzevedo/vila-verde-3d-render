@@ -33,6 +33,7 @@ static bool faceNamed(const std::string& n, Face& f) {
         {"rough", {M_PLASTER, {214, 208, 196}, 3.4f, 3.4f}},
         {"tile15", {M_SQUARES, {236, 234, 229}, 1.333f, .8f}},
         {"tile", {M_GTILE, {236, 234, 229}, 1, 1}},
+        {"dotted", {M_DOTTED, {255, 255, 255}, 1.429f, .857f}},
         {"slabs", {M_SLABS, {206, 200, 190}, 1, 1}},
         {"glazedbrick", {M_GTILE, {236, 234, 229}, .91f, 1.72f}},
         {"mosaic", {M_GTILE, {150, 130, 110}, 7, 4.2f}},
@@ -41,6 +42,7 @@ static bool faceNamed(const std::string& n, Face& f) {
         {"rosette", {M_ROSETTE, {232, 230, 224}, 1, 1}},
         {"roughcast", {M_CAST, {238, 236, 230}, 1, 1}},
         {"blocks", {M_BLOCKS, {226, 222, 212}, 1, 1}},
+        {"bigblocks", {M_BLOCKS, {226, 222, 212}, .7f, .7f}},
         {"brick", {M_BRICK, {190, 130, 104}, 1, 1}},
         {"ashlar", {M_ASHLAR, {214, 206, 192}, 1, 1}},
         {"rubble", {M_RUBBLE, {238, 232, 220}, 1, 1}},
@@ -175,7 +177,10 @@ static Look noted(const Building& b) {  // from the survey
         int i = 0;
         for (auto& w : words(get("attic"), ' '))
             if (w == "front") k.atticFront = true;
-            else if (!isColour(w, k.attic) && isNumber(w, v)) (i++ ? k.atticH : k.atticIn) = v;
+            else if (w == "blind") k.atticBlind = true;
+            else if (isColour(w, c)) tint(k.attic, c);
+            else if (!isNumber(w, v)) faceNamed(w, k.attic);
+            else (i == 0 ? k.atticIn : i == 1 ? k.atticH : k.atticSlope) = v, i++;
     }
     if (!get("arcade").empty()) {
         k.column = {M_CONCRETE, {200, 196, 186}, 1, 1};
@@ -1303,7 +1308,54 @@ static Ring footOf(const Building& b, const Look& k) {
 static float riseOf(const Look& k) {  // how far the walls go on above the last storey
     return k.eave == E_PARAPET ? .62f : k.eave == E_STONE ? .7f : 0.f;
 }
+// Chimneys whose place is known: `chimney="U BACK WIDE DEEP TOP #wall #cap; ..."`, in metres along the front from its
+// left end, behind it, and above the pavement like a drawn front. `flared` has a hood that opens upwards and a small
+// dome on it.
+static void chimneysOf(const World& w, const Building& b, Mesh& m) {
+    const auto n = b.notes.find("chimney");
+    if (n == b.notes.end() || b.front < 0) return;
+    const Wall s(b.fp[size_t(b.front)], b.fp[size_t(b.front + 1) % b.fp.size()]);
+    const float zero = elevationFoot(w, b);
+    for (auto& one : words(n->second, ';')) {
+        std::vector<float> v;
+        std::vector<Color> c;
+        bool flared = false;
+        for (auto& t : words(one, ' ')) {
+            Color q;
+            float x;
+            if (t == "flared") flared = true;
+            else if (isColour(t, q)) c.push_back(q);
+            else if (isNumber(t, x)) v.push_back(x);
+        }
+        if (v.size() < 5) continue;
+        if (c.empty()) c.push_back({214, 208, 198});
+        if (c.size() < 2) c.push_back(c[0].scale(.8f));
+        const vec2 p = s.at(v[0], -v[1]);
+        const float a = v[2] / 2, d = v[3] / 2, z = zero + v[4];
+        const bool brick = c[0].r > c[0].b + 60;
+        if (!flared) {
+            m.box(p, s.d, a, d, z - 2.4f, z - .2f, brick ? M_BRICK : M_PLASTER, c[0]);
+            m.box(p, s.d, a + .02f, d + .02f, z - .2f, z, M_PLAIN, c[1]);
+            continue;
+        }
+        m.box(p, s.d, a * .38f, d * .38f, z - 1.6f, z - .62f, M_PLASTER, c[0]);
+        const vec2 q[4] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+        const vec2 out = perpL(s.d);
+        auto P = [&](vec2 k, float r, float h) { return toWorld(p + s.d * (k.x * a * r) + out * (k.y * d * r), h); };
+        for (int i = 0; i < 4; i++) {
+            const vec2 k = q[i], l = q[(i + 1) % 4];
+            const vec3 A = P(k, .62f, z - .66f), B = P(l, .62f, z - .66f), C = P(l, 1, z - .34f), E = P(k, 1, z - .34f);
+            const vec3 away = (A + B) * .5f - P({0, 0}, 1, z - .66f);
+            if (dot(cross(B - A, E - A), away) > 0) m.quad(A, B, C, E, M_PLASTER, c[0]);
+            else m.quad(B, A, E, C, M_PLASTER, c[0]);
+        }
+        m.box(p, s.d, a, d, z - .36f, z - .3f, M_PLASTER, c[0]);
+        m.box(p, s.d, a * .4f, d * .4f, z - .3f, z - .12f, M_PLASTER, c[1]);
+        m.box(p, s.d, a * .26f, d * .26f, z - .12f, z, M_PLASTER, c[1]);
+    }
+}
 void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
+    chimneysOf(w, b, m);
     const Look k = [&] {
         Look q = lookOf(b);
         if (const float top = elevationTop(w, b); top > 0) q.h.back() += top - b.base - q.top() - riseOf(q);
@@ -1504,20 +1556,54 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
         meshRoof(all, m, detail, to, rs);
     };
     if (k.atticIn > 0) {  // a last storey that stands back, and a terrace round it
-        flatRoof(m, b.fp, top + .02f, 0, white, Color(176, 168, 158));
+        const Wall street_(b.fp[size_t(b.front)], b.fp[size_t(b.front + 1) % b.fp.size()]);
+        if (k.atticFront && b.roof != RK::Flat) {  // tiles slope up to it from the street
+            const float T = .14f, deep = k.atticSlope >= 0 ? std::min(k.atticSlope, k.atticIn) : k.atticIn,
+                        lo = ze - rs.over * rs.pitch, hi = ze + deep * rs.pitch, L = street_.L;
+            auto P = [&](float u, float z, float o) { return street_.P(u, z, o); };
+            if (deep < k.atticIn) {
+                const float z = deep > .1f ? hi + T - .02f : top + .02f;
+                m.quad(P(0, z, -deep), P(L, z, -deep), P(L, z, -k.atticIn), P(0, z, -k.atticIn), {0, 1, 0}, M_CONCRETE,
+                       Color(182, 174, 164), {0, 0}, {L / 3, (k.atticIn - deep) / 3});
+            }
+            if (deep > .1f) {
+                roofQuad(m, P(0, lo + T, rs.over), P(L, lo + T, rs.over), P(L, hi + T, -deep), P(0, hi + T, -deep),
+                         b.roofCol);
+                m.quad(P(0, lo, rs.over), P(L, lo, rs.over), P(L, lo + T, rs.over), P(0, lo + T, rs.over), street_.N(),
+                       M_PLASTER, rs.soffit, {0, 0}, {L, T});
+                m.quad(P(L, lo, rs.over), P(0, lo, rs.over), P(0, ze, 0), P(L, ze, 0), {0, -1, 0}, M_PLASTER,
+                       rs.soffit.scale(.82f), {0, 0}, {L, rs.over});
+                const Face& f = k.wall(floors - 1);
+                for (float u : {0.f, L}) {
+                    const vec3 n = street_.D() * (u > 0 ? 1.f : -1.f);
+                    m.quad(P(u, top, 0), P(u, top, -deep), P(u, hi + T, -deep), P(u, ze + T, 0), n, f.mat, f.c, {0, 0},
+                           {deep, hi - top});
+                }
+            }
+        } else flatRoof(m, b.fp, top + .02f, 0, white, Color(176, 168, 158));
         const Ring in = atticOf(b, k);
         if (!in.empty()) {
             Building a = b;
+            const auto along = b.notes.find("ridge");
+            const std::string way = along == b.notes.end() ? "" : along->second;
             a.notes.clear();
+            if (!way.empty()) a.notes["ridge"] = way;
             a.fp = in;
+            for (size_t i = 0; i < in.size(); i++)
+                if (dot(normalize(in[(i + 1) % in.size()] - in[i]), street_.d) > .9f) a.front = int(i);
             a.boxes.clear();
             a.solar.clear();
-            const Face f{M_PLASTER, k.attic, 1, 1};
+            const Face f = k.attic;
+            a.wall = f.c;
             for (size_t i = 0; i < a.fp.size(); i++) {
                 const Wall wl(a.fp[i], a.fp[(i + 1) % a.fp.size()]);
                 if (wl.L < .05f) continue;
+                if (const Elevation* own = int(i) == a.front ? elevationOf(b, "A") : nullptr) {
+                    meshElevation(w, b, m, wl, *own, detail, elevationFoot(w, b));
+                    continue;
+                }
                 std::vector<Hole> h;
-                if (wl.L > 2.4f && !partyWall(w, b, wl))
+                if (wl.L > 2.4f && !k.atticBlind && !partyWall(w, b, wl))
                     for (int c = 0, q2 = std::max(1, int(wl.L / 3.6f)); c < q2; c++) {
                         const float u = wl.L * (float(c) + .5f) / float(q2);
                         h.push_back({u - .8f, u + .8f, top + .1f, top + k.atticH - .3f, 'f', false, false, false, 0,
@@ -1533,6 +1619,7 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
             }
             rs.over = .35f;
             rs.parapet = b.roof == RK::Flat ? .2f : 0;
+            rs.gable = f.mat;
             crown(a, top + k.atticH, f);
             return;
         }

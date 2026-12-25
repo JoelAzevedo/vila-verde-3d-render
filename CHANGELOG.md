@@ -11,6 +11,40 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.13.0
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.13.0/vila-verde-2.13.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.13.0/vila-verde-2.13.0-windows.exe)
+
+**Português**
+
+- As 15 casas do lado nascente da Praça 5 de Outubro, desde a esquina em frente ao posto de combustível até ao Beco da Oliveira, estão
+  desenhadas peça a peça, a partir de medidas tiradas em imagens da rua, com um erro de cerca de 10 cm. Estavam até 2 metros fora do sítio.
+- Vê-se a praça como estava em junho de 2026. Os números 84 a 90 já aparecem restaurados, com os azulejos verdes e o piso novo por cima. A
+  casa da esquina, que nesse mês tinha andaimes, está como era antes das obras.
+- A estrada nacional em frente às casas passou para o sítio certo: estava até 2 metros ao lado. Com ela foram corrigidos os lugares de
+  estacionamento, os lancis, os canteiros e a entrada do Beco da Oliveira.
+- A escada de granito entre duas das casas, a cabine telefónica, os parquímetros, as placas e os contentores estão onde estão na rua.
+- O prédio branco e o das arcadas da Avenida Dr. Bernardo Brito Ferreira estavam quase 2 metros avançados sobre a rua. Foram recuados e o
+  passeio e os lugares de estacionamento à frente deles foram refeitos.
+- Nos cantos dos canteiros relvados e nas pontas dos lugares de estacionamento já não aparecem falhas no chão. A pé, já não se cai numa
+  fenda no cimo da rampa da igreja matriz.
+
+**English**
+
+- The 15 houses on the east side of Praça 5 de Outubro, from the corner opposite the filling station to Beco da Oliveira, are drawn
+  piece by piece from measurements on street pictures, to about 10 cm. They stood up to 2 metres out of place.
+- The square is shown as it was in June 2026. Numbers 84 to 90 already appear restored, with their green tiles and the new storey above. The
+  corner house, which stood behind scaffolding that month, is as it was before the works.
+- The main road before the houses has moved to its right place: it was up to 2 metres off. The parking bays, the kerbs, the green strips and
+  the mouth of Beco da Oliveira were corrected with it.
+- The granite stair between two of the houses, the phone box, the ticket machines, the signs and the containers stand where they do in the street.
+- The white building and the one with the arcade on Avenida Dr. Bernardo Brito Ferreira stood almost 2 metres too far out into the street. They
+  were set back, and the pavement and the bays before them were made anew.
+- The corners of the green strips and the ends of the parking bays no longer show gaps in the ground. On foot, nobody falls into a crack at
+  the top of the ramp to the parish church any more.
+
 ## 2.12.0
 
 2026-12-25 ·
