@@ -16,7 +16,7 @@ static float apron(const Building& b) {
     return b.landmark == LM_LIBRARY  ? 5.5f
            : b.landmark == LM_CHAPEL ? 1.6f
            : b.landmark == LM_MANOR || b.landmark == LM_WAYSIDE || b.landmark == LM_ACADEMY || b.landmark == LM_COURT ||
-                   b.landmark == LM_PAVILION || b.landmark == LM_KNOWLEDGE
+                   b.landmark == LM_PAVILION || b.landmark == LM_KNOWLEDGE || b.landmark >= LM_FIRE_HALL
                ? .05f
                : 4.f;
 }
@@ -41,7 +41,9 @@ void World::landCover() {
     // Which kind of building stands nearest: round houses lie gardens, round shops, flats and halls paved yards.
     Raster<uint8_t> hard(N, MAP_CELL, 0);
     for (auto& b : buildings) {
-        const bool home = b.kind == BK::House || (b.kind == BK::Shed && areaOf(b.fp) < 90) || b.kind == BK::Greenhouse;
+        const float size = areaOf(b.fp);
+        const bool home = b.kind == BK::House || (b.kind == BK::Shed && size < 160) || b.kind == BK::Greenhouse ||
+                          (!b.seen && !b.landmark && size < 260);  // behind the houses few yards are paved
         for (size_t i = 0; i < b.fp.size(); i++)
             hard.stroke(b.fp[i], b.fp[(i + 1) % b.fp.size()], home ? 1.5f : 5.f,
                         [&](uint8_t& c, float, float, int, int) { c |= home ? 1 : 2; });
@@ -53,8 +55,12 @@ void World::landCover() {
     };
     auto yard = [&](vec2 p, size_t q, uint8_t green) -> uint8_t {
         if (hard.d[q] & 2) return G_PAVED;
-        if (hard.d[q] & 1) return vnoise(p.x / 7, p.y / 7, 91) < .62f ? G_PAVED : green;
-        if (nearHouse.d[q] & 2) return vnoise(p.x / 9, p.y / 9, 92) < .3f ? G_PAVED : green;
+        if (green == G_LAWN && !(nearHouse.d[q] & 2)) {  // the back of a plot is seldom mown
+            const float wild = vnoise(p.x / 17, p.y / 17, 94);
+            green = wild < .42f ? G_LAWN : wild < .74f ? G_MEADOW : G_DRY;
+        }
+        if (hard.d[q] & 1) return vnoise(p.x / 7, p.y / 7, 91) < .5f ? G_PAVED : green;
+        if (nearHouse.d[q] & 2) return vnoise(p.x / 9, p.y / 9, 92) < .2f ? G_PAVED : green;
         return byStreet(p) && !(nearHouse.d[q] & 1) ? uint8_t(G_PAVED) : green;
     };
     for (int j = 0; j < N; j++)
@@ -140,6 +146,8 @@ void World::landCover() {
                 Poly p;
                 p.outer = d.r;
                 const bool plots = d.kind == "garden", worn = d.f->is("look", "worn");
+                const uint16_t earth = worn ? uint16_t(serial++) : id;
+                if (worn) tints[earth] = Color(126, 110, 86);
                 cls.fill(p, [&](uint8_t& v, int i, int j) {
                     size_t q = size_t(j) * N + size_t(i);
                     v = g;
@@ -149,7 +157,7 @@ void World::landCover() {
                         const vec2 z = cls.centre(i, j);
                         const float r =
                             .62f * vnoise(z.x * .55f, z.y * .55f, 77) + .38f * vnoise(z.x * 1.5f, z.y * 1.5f, 78);
-                        v = r < .5f ? G_SOIL : G_LAWN;
+                        if (r < .5f) v = G_GRAVEL, pid[q] = earth;  // trodden, without the furrows of a field
                     }
                     if (!plots) return;
                     vec2 z = cls.centre(i, j) - o.c;  // kitchen garden: beds, grass and bushes in small plots
@@ -213,7 +221,11 @@ void World::landCover() {
             if (pid[q] && c == G_MEADOW) k = mix(k, Color(132, 128, 72), hash2(pid[q], 8) * .7f);
             if (c == G_FOREST) k = mix(k, Color(116, 98, 62), vnoise(p.x / 9, p.y / 9, 43) * .5f);
             if (pid[q] >= 40000)
-                if (auto t = tints.find(pid[q]); t != tints.end()) k = t->second;
+                if (auto t = tints.find(pid[q]); t != tints.end()) {
+                    k = t->second;
+                    // the straw drawn over dry ground is yellower than the ground itself, which is what the photo shows
+                    if (c == G_DRY) k = Color(int(float(k.r) * .77f), int(float(k.g) * .7f), int(float(k.b) * .84f));
+                }
             k = k.scale(s);
             float ao = 1 - .62f * std::min(1.f, built[q] * 1.6f);
             if (c == G_FOREST) ao *= .8f;
@@ -521,6 +533,7 @@ void World::vegetation() {
             else if (d.f->is("species", "shrub")) t = I_SHRUB;
             else if (d.f->is("species", "oak")) t = I_OAK;
             else if (d.f->is("species", "pine")) t = I_PINE;
+            else if (d.f->is("species", "sweetgum")) t = w < 5.5f ? I_LIME : I_PLANE;
             else if (planes) t = w < 4.6f ? I_ORANGE : w < 7 ? I_LIME : I_PLANE;  // small round ones line the avenue
             else if (w < 2.6f) t = I_SHRUB;
             else if (w < 4.4f) t = r < .5f ? I_ORANGE : r < .8f ? I_OLIVE : I_LIME;
@@ -635,8 +648,19 @@ void World::props() {
     for (vec2 p : posts) lamp(p, normalize(vec2(.29f, .957f)), I_LAMP2);
     for (int k : {0, 2, 3}) add(I_LITTER, posts[k] + vec2(-.5f, 1.3f), 1, .4f * float(k), 0, 0, 0, .02f);
     // cars: mapped car parks half full, some along residential kerbs
+    auto glazed = [&](vec2 p) {  // the glass room of a restaurant takes the bays before it
+        for (auto& d : drawn)
+            if (d.kind == "monument" && d.f->is("model", "glass terrace")) {
+                const float t = d.f->num("turn", 0) * PI / 180;
+                const vec2 f(std::sin(t), std::cos(t)), o = p - d.c;
+                if (std::fabs(dot(o, f)) < d.f->num("depth", 3.4f) / 2 + 1.1f &&
+                    std::fabs(cross(o, f)) < d.f->num("length", 8) / 2 + 2.3f)
+                    return true;
+            }
+        return false;
+    };
     auto car = [&](vec2 p, float yaw) {
-        if (!in(p, 2)) return;
+        if (!in(p, 2) || glazed(p)) return;
         const CarChoice c = anyCar(g, true);
         const vec3 n = ter.normal(p);
         add(IT(I_CARS + c.type), p, 1 + g.range(0, 6.28f), yaw, c.tint, n.x, n.z, .01f);  // the wheels stand anyhow
@@ -711,8 +735,13 @@ void World::props() {
             for (size_t i = 0; i + 1 < d.r.size(); i++) {
                 const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
                 const bool tail = d.f->is("side", "1");
-                for (float s = tail ? 6.2f : 1.7f; s < length(b - a); s += tail ? 14.f : 4.4f) {
-                    const vec2 p = a + e * s, h = tail ? e : perpL(e);
+                for (float s = tail ? 6.2f : 1.7f; s < length(b - a); s += d.f->num("step", tail ? 14.f : 4.4f)) {
+                    vec2 h = tail ? e : perpL(e);
+                    if (!d.f->get("turn").empty()) {  // at an angle to the row
+                        const float t = d.f->num("turn", 0) * PI / 180;
+                        h = vec2(std::sin(t), std::cos(t));
+                    }
+                    const vec2 p = a + e * s;
                     const vec3 n = ter.normal(p);
                     add(I_COACH, p, 1 + g.range(0, 6.28f), std::atan2(h.y, h.x), .03f, n.x, n.z, .01f);
                 }

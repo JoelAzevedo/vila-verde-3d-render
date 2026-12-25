@@ -36,9 +36,14 @@ struct Look {  // what all the fronts of a house share
     float bandLow = 0, bandTop = 0, louvre = 0;  // ... and how far flat sunshades stand out over the windows
     float trim = 0, baseH = .4f, paraH = 0, depth = 1.2f, over = .35f, wear = .25f, down = .4f, awn = 0, awnD = 1.15f,
           arcade = 0;
+    float jetty = 0,
+          jettyDrop = .4f;  // the upper storeys stand out over the street, and hang down so far below their floor
+    Color jettyC{104, 62, 42};
+    std::vector<int> jettied;  // these sides; none: the front only
     int trimTo = 99, courseTo = 99, frame = 0, pane = 0, rail = 0, eave = 0;
     bool quoins = false, course = false, leaves = false, sign = false, panels = false, old = false, raised = false,
-         dim = false;
+         dim = false, hung = false,
+         awnFront = false;  // hung: balconies are baskets of bars without a floor of their own
     Color blind{236, 235, 230}, leaf{47, 81, 64}, door{96, 62, 40}, railC{52, 55, 57}, slab{234, 232, 226},
         signC{62, 64, 68}, awnC{230, 224, 208}, louvreC{74, 77, 80}, pipe{160, 164, 166}, eaveC{232, 230, 224},
         attic{232, 230, 224};

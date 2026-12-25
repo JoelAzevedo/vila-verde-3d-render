@@ -127,6 +127,7 @@ static Look noted(const Building& b) {  // from the survey
             else if (w == "flat") k.rail = R_FLAT;
             else if (w == "tubes") k.rail = R_TUBES;
             else if (w == "glass") k.rail = R_GLASS;
+            else if (w == "hung") k.hung = true;
             else if (w == "solid" || w == "low") {
                 k.paraH = w == "solid" ? .95f : .5f;
                 to = &k.para.c;
@@ -162,7 +163,8 @@ static Look noted(const Building& b) {  // from the survey
     isNumber(get("wear"), k.wear);
     k.sign = isColour(get("signs"), k.signC);
     for (auto& w : words(get("awnings"), ' '))
-        if (!isColour(w, k.awnC)) isNumber(w, k.awn);
+        if (w == "front") k.awnFront = true;
+        else if (!isColour(w, k.awnC)) isNumber(w, k.awn);
     if (k.awn > 1) k.awnD = k.awn;  // more than all of them: how far they come out
     isColour(get("pipes"), k.pipe);
     if (!get("attic").empty()) {
@@ -179,6 +181,14 @@ static Look noted(const Building& b) {  // from the survey
             else if (isColour(w, c)) tint(k.column, c);
             else faceNamed(w, k.column);
         }
+    }
+    if (!get("jetty")
+             .empty()) {  // "0.55 0.5 #6e3e2a s0 s1": how far out, how far down, the boards underneath, which sides
+        int i = 0;
+        for (auto& w : words(get("jetty"), ' '))
+            if (w.size() > 1 && w[0] == 's' && std::isdigit(uint8_t(w[1])))
+                k.jettied.push_back(std::atoi(w.c_str() + 1));
+            else if (!isColour(w, k.jettyC) && isNumber(w, v)) (i++ ? k.jettyDrop : k.jetty) = v;
     }
     if (!get("panels").empty()) k.panels = true, k.panel = faceOf(get("panels"));
     k.patch = faceOf(get("accent2"), k.wall(1));
@@ -753,6 +763,16 @@ static void fence(Mesh& m, const Wall& q, float u0, float u1, float z, float d, 
 static void veranda(Mesh& m, const Wall& q, float u0, float u1, float z, const Look& k, int lv, bool detail) {
     u0 = std::max(u0, .02f), u1 = std::min(u1, q.L - .02f);
     const float d = k.depth;
+    if (k.hung) {
+        fence(m, q, u0, u1, z + .04f, d, k, lv, detail);
+        if (detail)
+            for (float u : {u0 + .04f, u1 - .04f})
+                m.tube(q.P(u, z + .1f, 0), q.P(u, z + .1f, d - .04f), .016f, .016f, 4, M_STEEL, k.railC);
+        if (detail)
+            m.tube(q.P(u0 + .04f, z + .1f, d - .04f), q.P(u1 - .04f, z + .1f, d - .04f), .018f, .018f, 4, M_STEEL,
+                   k.railC);
+        return;
+    }
     if (k.old && k.paraH <= 0) {  // a stone plate on brackets
         const Mat t = k.trim > 0 ? k.stone.mat : M_CONCRETE;
         const Color c = k.trim > 0 ? k.stone.c : k.slab;
@@ -964,7 +984,8 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
             behind(in2, 0, back.L, a, e - a + .3f, o.h, k.down, true);
             around(m, back, a, e, in2, in, k.wear * .5f, 1);
             for (auto& q : in2) open(m, back, q, k, in, false);
-            fence(m, wl, o.u0, o.u1, a + .02f, 0, k, lv, true, false);
+            if (k.hung) veranda(m, wl, o.u0 - .12f, o.u1 + .12f, a, k, lv, true);
+            else fence(m, wl, o.u0, o.u1, a + .02f, 0, k, lv, true, false);
         }
     } else {
         const float a = std::max(0.f, from), e = to;
@@ -1006,7 +1027,14 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
             case 'R': roundOne(m, wl, c.u0, c.u1, z, k, j.detail); break;
             case 'F':
                 if (!shared)
-                    veranda(m, wl, c.u0 - (k.old ? .38f : .55f), c.u1 + (k.old ? .38f : .55f), z, k, lv, j.detail);
+                    veranda(m, wl,
+                            c.u0 - (k.hung  ? .26f
+                                    : k.old ? .38f
+                                            : .55f),
+                            c.u1 + (k.hung  ? .26f
+                                    : k.old ? .38f
+                                            : .55f),
+                            z, k, lv, j.detail);
                 break;
             case 'f':
                 if (!shared) {
@@ -1073,6 +1101,18 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
             }
             case 'J': {
                 const float a = z + .06f, e = z + H - .06f;
+                if (k.patch.mat == M_WOOD) {  // boards of timber on steel posts, a little way before the glass
+                    wl.rect(m, c.u0, c.u1, a, e, .012f, M_GLASS, paneCode(k, c.u1 - c.u0, e - a, 0, h, 1));
+                    const float step = j.detail ? .27f : .54f;
+                    for (float y = a + .1f; y < e; y += step) {
+                        const Color own = k.patch.c.scale(.86f + .24f * h01(h, 71, int(y * 37)));
+                        if (j.detail) wl.slab(m, c.u0, c.u1, y, y + .15f, .3f, .34f, M_WOOD, own);
+                        else wl.rect(m, c.u0, c.u1, y, y + .3f, .32f, M_WOOD, own);
+                    }
+                    for (float u : {c.u0 + .04f, c.u1 - .04f})
+                        wl.slab(m, u - .04f, u + .04f, z, z + H, .02f, .3f, M_STEEL, Color(112, 116, 118));
+                    break;
+                }
                 m.quad(wl.P(c.u0, a, .05f), wl.P(c.u1, a, .05f), wl.P(c.u1, e, .05f), wl.P(c.u0, e, .05f), wl.N(),
                        M_SLATS, Color(138, 141, 143, 20), {0, 0}, {c.u1 - c.u0, e - a});
                 if (j.detail)
@@ -1130,7 +1170,7 @@ static void storey(const Job& j, const Wall& wl, const Row& row, int side, int l
     for (size_t i = 0; i < row.c.size(); i++) {
         const Cell& c = row.c[i];
         if (!std::strchr("SZ", c.k)) continue;
-        if (h01(j.b.seed, side + 60, int(i)) < k.awn) {
+        if (h01(j.b.seed, side + 60, int(i)) < k.awn && (!k.awnFront || side == j.b.front)) {
             const float a = c.u0 - .14f, e = c.u1 + .14f, y = z + c.z + c.h + .1f, out = k.awnD, dy = .32f + .17f * out;
             const vec3 A = wl.P(a, y, .06f), B = wl.P(e, y, .06f), C = wl.P(e, y - dy, out), D = wl.P(a, y - dy, out),
                        v(0, .22f, 0);
@@ -1198,6 +1238,64 @@ static void footing(const Job& j, const Wall& wl, int side, bool party, float sk
     } else if (k.baseH > .05f) piece(m, wl, skip0, wl.L - skip1, b.base, b.base + k.baseH, .008f, k.base, .7f, k.wear);
 }
 
+// The outline of a last storey that stands back, on every side or only from the street.
+static Ring atticOf(const Building& b, const Look& k) {
+    if (k.atticIn <= 0) return b.fp;
+    Paths in = inflate({toPath(b.fp)}, k.atticFront ? -.12f : -k.atticIn, true);
+    if (k.atticFront && b.front >= 0) {
+        const Wall f(b.fp[size_t(b.front)], b.fp[size_t(b.front + 1) % b.fp.size()]);
+        Ring strip = {f.at(-40, 5), f.at(f.L + 40, 5), f.at(f.L + 40, -k.atticIn), f.at(-40, -k.atticIn)};
+        makeCCW(strip);
+        in = subtract(in, {toPath(strip)});
+    }
+    Polys q = toPolys(in);
+    if (q.empty()) return {};
+    makeCCW(q[0].outer);
+    return q[0].outer;
+}
+// Houses that share one roof, told by the same `row` in their notes: it lies on the highest of them, and the first one
+// carries it.
+struct Terrace {
+    float top = -1e9f;
+    Ring outline;  // only for the first
+    bool first = false;
+};
+static Terrace terraceOf(const World& w, const Building& b) {
+    Terrace t;
+    const auto i = b.notes.find("row");
+    if (i == b.notes.end()) return t;
+    Paths all;
+    for (const Building& o : w.buildings) {
+        const auto n = o.notes.find("row");
+        if (n == o.notes.end() || n->second != i->second) continue;
+        if (all.empty()) t.first = &o == &b;
+        const Look k = lookOf(o);
+        t.top = std::max(t.top, o.base + k.top() + (k.atticIn > 0 ? k.atticH : 0));
+        all.push_back(toPath(atticOf(o, k)));
+    }
+    const Polys q = toPolys(inflate(inflate(all, .3f, true), -.3f, true));
+    if (t.first && !q.empty()) t.outline = simplify(q[0].outer, .4f);
+    return t;
+}
+// The outline of the ground floor where the storeys above stand out over the street.
+static bool jettied(const Building& b, const Look& k, int side) {
+    if (k.jetty <= 0) return false;
+    return k.jettied.empty() ? side == b.front : std::find(k.jettied.begin(), k.jettied.end(), side) != k.jettied.end();
+}
+static Ring footOf(const Building& b, const Look& k) {
+    Ring r = b.fp;
+    const int n = int(b.fp.size());
+    for (int i = 0; i < n; i++) {
+        const int before = (i + n - 1) % n;
+        const vec2 p = b.fp[size_t(i)], a = perpR(normalize(p - b.fp[size_t(before)])),
+                   c = perpR(normalize(b.fp[size_t((i + 1) % n)] - p));
+        const float da = jettied(b, k, before) ? k.jetty : 0, dc = jettied(b, k, i) ? k.jetty : 0,
+                    det = a.x * c.y - a.y * c.x;
+        if (std::abs(det) < .1f) r[size_t(i)] = p - c * std::max(da, dc);
+        else r[size_t(i)] = p + vec2(-da * c.y + dc * a.y, da * c.x - dc * a.x) * (1 / det);
+    }
+    return r;
+}
 void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
     const Look k = lookOf(b);
     const Job j{w, b, k, m, detail};
@@ -1209,9 +1307,11 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
     if (k.eave == E_PARAPET) rise = .62f;
     if (k.eave == E_STONE) rise = .7f;
     const Look& all = k;
+    const Ring foot = k.jetty > 0 ? footOf(b, k) : b.fp;
     for (int i = 0; i < n; i++) {
         const Wall wl(b.fp[size_t(i)], b.fp[size_t(i + 1) % b.fp.size()]);
         if (wl.L < .05f) continue;
+        const Wall low(foot[size_t(i)], foot[size_t(i + 1) % foot.size()]);
         Look own;  // a side may be faced differently from the front
         const auto other = b.notes.empty() ? b.notes.end() : b.notes.find("walls" + std::to_string(i));
         if (other != b.notes.end()) {
@@ -1225,7 +1325,7 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
                    street = front || (((b.flags & BF_SHOPS) || b.kind == BK::Apartment) && !party && atStreet(w, wl));
         const float in = k.arcade > 0 && !front ? k.arcade : 0,  // the neighbours of an arcade are open at that end
             skip0 = in > 0 && i == (b.front + 1) % n ? in : 0, skip1 = in > 0 && (i + 1) % n == b.front ? in : 0;
-        footing(j, wl, i, party, 0, 0);
+        footing(j, low, i, party, 0, 0);
         const std::string pattern = sideOf(w, b, k, i);
         const std::vector<std::string> rows = rowsOf(pattern);
         float z = b.base;
@@ -1273,6 +1373,17 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
                                 m.tube(wl.P(u, z + up + y, -.22f), wl.P(v, z + up + y, -.22f), .035f, .035f, 6, M_STEEL,
                                        Color(186, 192, 194));
                         }
+                    }
+                } else if (lv == 0 && k.jetty > 0) {  // the storeys above begin further out
+                    const float up = z + H - k.jettyDrop, d = k.jetty;
+                    storey(j, low, layOut(rows[0], k, H - k.jettyDrop, low.L), i, 0, z, H - k.jettyDrop, street);
+                    piece(m, wl, 0, wl.L, up, z + H, 0, k.wall(1), k.wear, k.wear);
+                    if (jettied(b, k, i)) {
+                        m.quad(low.P(0, up), low.P(low.L, up), wl.P(wl.L, up), wl.P(0, up), {0, -1, 0}, M_WOOD,
+                               k.jettyC, {0, 0}, {wl.L, d});
+                        if (!b.notes.count("under"))
+                            wl.slab(m, 0, wl.L, b.zmin - .4f, b.base - .1f, -d - .02f, .02f, M_CONCRETE,
+                                    Color(196, 190, 178));
                     }
                 } else {
                     const float rest = wl.L - skip0 - skip1;
@@ -1341,8 +1452,13 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
             m.tube(wl.P(u, zg, over), wl.P(u, top - .45f, .08f), .04f, .04f, 5, M_STEEL, k.pipe);
             m.tube(wl.P(u, top - .45f, .08f), wl.P(u, b.base + .1f, .08f), .04f, .04f, 5, M_STEEL, k.pipe);
         } else if (detail && !party && front && k.eave == E_PARAPET && !b.notes.empty()) {
-            const float u = wl.L - .14f;
-            m.tube(wl.P(u, top + .1f, .08f), wl.P(u, b.base + .1f, .08f), .045f, .045f, 6, M_STEEL, k.pipe);
+            const float u = wl.L - .14f, y = jettied(b, k, i) ? b.base + k.h[0] - k.jettyDrop + .1f : b.base + .1f;
+            m.tube(wl.P(u, top + .1f, .08f), wl.P(u, y, .08f), .045f, .045f, 6, M_STEEL, k.pipe);
+            if (jettied(b, k, i)) {  // back to the wall of the ground floor, and down
+                const vec3 q = low.P(low.L - .2f, y - .32f, .08f);
+                m.tube(wl.P(u, y, .08f), q, .045f, .045f, 6, M_STEEL, k.pipe);
+                m.tube(q, low.P(low.L - .2f, b.base + .05f, .08f), .045f, .045f, 6, M_STEEL, k.pipe);
+            }
         }
         if (detail && k.old && front && wl.L > 4) {  // cables run from house to house over the ground floor
             const float y = b.base + k.h[0] - .3f;
@@ -1361,21 +1477,26 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
     rs.soffit = k.eave == E_WOOD ? k.eaveC : white;
     rs.gable = k.wall(floors - 1).mat;
     float ze = top + (k.eave == E_SLAB ? .17f + k.over * rs.pitch * (b.roof == RK::Flat ? 0.f : 1.f) : 0.f);
+    const Terrace row = terraceOf(w, b);
+    auto crown = [&](const Building& a, float z, const Face& f) {  // the roof, or its part of a roof over a whole row
+        if (row.top < 0) return meshRoof(a, m, detail, z, rs);
+        const float to = row.top + (z - top - (k.atticIn > 0 ? k.atticH : 0));
+        for (size_t i = 0; i < a.fp.size() && to > z + .02f; i++) {
+            const Wall wl(a.fp[i], a.fp[(i + 1) % a.fp.size()]);
+            if (wl.L > .05f) piece(m, wl, 0, wl.L, z, to, 0, f, k.wear, k.wear);
+        }
+        if (!row.first || row.outline.size() < 3) return;
+        Building all = a;
+        all.fp = row.outline;
+        meshRoof(all, m, detail, to, rs);
+    };
     if (k.atticIn > 0) {  // a last storey that stands back, and a terrace round it
         flatRoof(m, b.fp, top + .02f, 0, white, Color(176, 168, 158));
-        Paths in = inflate({toPath(b.fp)}, k.atticFront ? -.12f : -k.atticIn, true);
-        if (k.atticFront && b.front >= 0) {  // only from the street
-            const Wall f(b.fp[size_t(b.front)], b.fp[size_t(b.front + 1) % b.fp.size()]);
-            Ring strip = {f.at(-40, 5), f.at(f.L + 40, 5), f.at(f.L + 40, -k.atticIn), f.at(-40, -k.atticIn)};
-            makeCCW(strip);
-            in = subtract(in, {toPath(strip)});
-        }
-        Polys q = toPolys(in);
-        if (!q.empty()) {
+        const Ring in = atticOf(b, k);
+        if (!in.empty()) {
             Building a = b;
             a.notes.clear();
-            a.fp = q[0].outer;
-            makeCCW(a.fp);
+            a.fp = in;
             a.boxes.clear();
             a.solar.clear();
             const Face f{M_PLASTER, k.attic, 1, 1};
@@ -1399,13 +1520,13 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
             }
             rs.over = .35f;
             rs.parapet = b.roof == RK::Flat ? .2f : 0;
-            meshRoof(a, m, detail, top + k.atticH, rs);
+            crown(a, top + k.atticH, f);
             return;
         }
     }
     if (k.eave == E_PARAPET && b.roof != RK::Flat) rs.over = -.2f;
     if (b.roof == RK::Flat) rs.parapet = rise;
-    meshRoof(b, m, detail, ze, rs);
+    crown(b, ze, k.wall(floors - 1));
 }
 
 // ---------------------------------------------------------------- for the rest of the town

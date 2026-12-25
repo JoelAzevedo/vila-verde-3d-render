@@ -200,12 +200,20 @@ void World::drawnBuildings() {
             b.levels = std::max(1, int(f.num("floors", 2)));
         }
         if (!f.get("landmark").empty()) {  // it has a model of its own
-            b.landmark = f.is("landmark", "wayside")     ? LM_WAYSIDE
-                         : f.is("landmark", "pavilion")  ? LM_PAVILION
-                         : f.is("landmark", "knowledge") ? LM_KNOWLEDGE
-                                                         : LM_ACADEMY;
+            static const std::map<std::string, int> KNOWN = {
+                {"wayside", LM_WAYSIDE},           {"pavilion", LM_PAVILION},
+                {"knowledge", LM_KNOWLEDGE},       {"academy", LM_ACADEMY},
+                {"fire hall", LM_FIRE_HALL},       {"fire entrance", LM_FIRE_ENTRANCE},
+                {"fire new hall", LM_FIRE_NEW},    {"fire tower", LM_FIRE_TOWER},
+                {"avenue white", LM_AVENUE_WHITE}, {"avenue arcade", LM_AVENUE_ARCADE}};
+            const auto known = KNOWN.find(f.get("landmark"));
+            b.landmark = known == KNOWN.end() ? LM_ACADEMY : known->second;
             if (b.landmark == LM_PAVILION) b.fp = pavilionOutline();
             if (b.landmark == LM_KNOWLEDGE) b.fp = knowledgeOutline();
+            const bool fire = b.landmark >= LM_FIRE_HALL && b.landmark <= LM_FIRE_TOWER;
+            if (fire) b.fp = fireOutline(b.landmark - LM_FIRE_HALL);
+            if (b.landmark == LM_AVENUE_WHITE || b.landmark == LM_AVENUE_ARCADE)
+                b.fp = avenueOutline(b.landmark - LM_AVENUE_WHITE);
             b.kind = f.is("landmark", "wayside") ? BK::Church : BK::Public;
         }
         b.seen = b.landmark || b.frontSet ? !f.is("unseen", "1")
@@ -230,7 +238,9 @@ void World::drawnBuildings() {
             taken.push_back({toPath(d.r)});
             continue;
         }
-        b.fp = b.notes.empty() ? squareUp(d.r) : d.r;
+        const bool own =
+            b.landmark >= LM_FIRE_HALL && b.landmark <= LM_AVENUE_ARCADE;  // it keeps the outline of its model
+        if (!own) b.fp = b.notes.empty() ? squareUp(d.r) : d.r;
         const float A = areaOf(b.fp);
         bool twice = false;  // seen in two neighbouring views
         for (auto& t : taken) twice |= std::fabs(Clipper2Lib::Area(intersect(t, {toPath(b.fp)}))) > A * .45e6;

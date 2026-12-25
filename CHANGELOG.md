@@ -11,6 +11,50 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.10.0
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.10.0/vila-verde-2.10.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.10.0/vila-verde-2.10.0-windows.exe)
+
+**Português**
+
+- **O centro inteiro foi visto quadrado a quadrado**, ao lado da fotografia aérea de 2025. O programa inventava o que havia nos
+  quintais; agora está lá o que se vê do ar: hortas, relvados, acessos, muros, estufas, piscinas e painéis solares. Há mais 142
+  edifícios, quase todos anexos e armazéns, e 2098 árvores postas no seu sítio uma a uma, quando eram 1458.
+- **O quartel dos bombeiros foi feito de raiz**, com medidas tiradas de trinta imagens da rua: os sete portões entre pilares de
+  betão, as janelas por cima, o bloco da entrada com a varanda, a torre de treino com a escada à vista e o pavilhão novo com os
+  painéis vermelhos, laranja e cor de vinho.
+- **Em frente ao hospital**, o prédio branco com a parede do topo inclinada e as três caixas de metal escuro, e a arcada de vidro
+  fumado ao lado, foram modelados um a um. O hospital tem os seus quatro blocos, cada um com a sua altura, e a central de
+  camionagem tem a pala comprida sobre colunas redondas.
+- **Faltavam casas**: um prédio de 39 m no Beco da Oliveira, a casa da esquina com os andares salientes sobre a rua e, na Praça da
+  República, a casa da esquina com a esplanada envidraçada. O beco tem as escadas exteriores e sobe como na realidade.
+- **Campo da Feira**: o desenho do chão em cubos claros, a casa de pedra com o seu pátio e os postes altos de iluminação.
+- **Mais 108 altitudes** estimadas em imagens da rua, à volta do quartel e no Beco da Oliveira.
+
+Várias fachadas ainda são mais simples do que as verdadeiras, como a da farmácia a norte da praça da biblioteca. São as próximas.
+
+**English**
+
+- **The whole centre was gone through square by square**, beside the aerial photo of 2025. The program used to make up what stood
+  in the gardens; now they hold what is seen from the air: kitchen gardens, lawns, drives, walls, greenhouses, pools and solar
+  panels. There are 142 more buildings, most of them annexes and sheds, and 2,098 trees, each put in its place by hand, where there
+  used to be 1,458.
+- **The fire station was made anew**, with measures taken from thirty street pictures: the seven gates between fins of concrete, the
+  windows above them, the entrance block with its balcony, the training tower with its open stair and the new hall with its red,
+  orange and wine-coloured panels.
+- **Opposite the hospital**, the white building with its leaning end wall and three boxes of dark metal, and the arcade of smoked
+  glass beside it, were modelled one by one. The hospital has its four blocks, each with its own height, and the bus station its long
+  canopy on round columns.
+- **Houses were missing**: a building of 39 m in Beco da Oliveira, the corner house whose upper storeys stand out over the street
+  and, on Praça da República, the corner house with the glass terrace. The lane has its outside stairs and climbs as it does in
+  reality.
+- **Fairground**: the pattern of light cubes on the ground, the stone house with its yard and the tall light masts.
+- **108 more heights** judged on street pictures, round the fire station and in Beco da Oliveira.
+
+Several fronts are still simpler than the real ones, such as the pharmacy north of the library square. They come next.
+
 ## 2.9.0
 
 2026-12-24 ·

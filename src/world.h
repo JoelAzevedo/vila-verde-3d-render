@@ -520,7 +520,7 @@ void meshLot(const World& w, const Lot& l, Mesh& m, bool detail);
 void hipRoof(Mesh& m, const Ring& fp, float overhang, float zEave, float pitch, float maxRise, Color tile,
              Color soffit);
 void gableRoof(Mesh& m, vec2 c, vec2 u, float hu, float hv, float overU, float overV, float zEave, float pitch,
-               Color tile, Color soffit, Color gableWall, Mat gableMat = M_PLASTER);
+               Color tile, Color soffit, Color gableWall, Mat gableMat = M_PLASTER, int hipped = 0);
 void flatRoof(Mesh& m, const Ring& fp, float z, float parapet, Color wall, Color deck);
 
 const Color SLABS(216, 214, 207, 200);  // granite slabs with fine joints: the shader knows them by the alpha value
@@ -541,7 +541,13 @@ enum {
     LM_WAYSIDE,
     LM_ACADEMY,
     LM_PAVILION,
-    LM_KNOWLEDGE
+    LM_KNOWLEDGE,
+    LM_FIRE_HALL,  // the four parts of the fire station: firestation.cpp
+    LM_FIRE_ENTRANCE,
+    LM_FIRE_NEW,
+    LM_FIRE_TOWER,
+    LM_AVENUE_WHITE,  // two buildings opposite the hospital: avenue.cpp
+    LM_AVENUE_ARCADE
 };
 
 }  // namespace vv

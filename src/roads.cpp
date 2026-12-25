@@ -6,7 +6,9 @@
 namespace vv {
 
 // Ground that was laid by hand: concrete, cubes, tiles, the asphalt of a yard.
-static bool isFaced(const Drawn& d) { return (d.kind == "paved" || d.kind == "path") && !d.f->get("look").empty(); }
+static bool isFaced(const Drawn& d) {
+    return (d.kind == "paved" || d.kind == "path") && !d.f->get("look").empty() && !d.f->is("surface", "band");
+}
 
 static const Color SETTS(206, 210, 214),  // tint of the granite streets
     CUBES(184, 180, 175);                 // and of the pavements of the town where nothing else is noted
@@ -203,7 +205,7 @@ void World::parseStreams() {
         if (k.empty()) continue;
         Raw r;
         r.s.river = k == "river";
-        r.s.width = r.s.river ? 32 : k == "drain" || k == "ditch" ? 1.6f : 3;
+        r.s.width = r.s.river ? 32 : k == "drain" || k == "ditch" ? 1.4f : 1.9f;
         r.s.culvert = w.tags.has("tunnel");
         r.s.name = w.tags.get("name");
         bool near = false;
@@ -624,11 +626,20 @@ void World::surfaces() {
     asphalt = subtract(asphalt, pIsland);
     sett = subtract(unite(subtract(inflate(inflate(sett, 2.f), -2.f), pRedo), subtract(laneS, pIsland)), asphalt);
     Paths hard = unite(asphalt, sett);
-    Paths park, stony, sandy, slabs, cinder, bands, faced;  // car parks by surface, paved ground, running track
+    Paths park, stony, sandy, slabs, cinder, faced;  // car parks by surface, paved ground, running track
+    std::vector<std::pair<Paths, Color>> ownSetts;   // car parks of setts in a colour of their own
+    struct Strip {
+        Paths p;
+        const GeoFeature* f;
+    };
+    std::vector<Strip> strips;  // slabs and squares of cubes let into a car park
     for (auto& a : areas)
-        if ((a.kind == AK::Parking || a.kind == AK::Forecourt) && !(a.id > 0 && redrawn(a.c)))
+        if ((a.kind == AK::Parking || a.kind == AK::Forecourt) && !(a.id > 0 && redrawn(a.c))) {
+            Color own;
+            if (a.surf == Surf::Sett && isColour(a.tags.get("tint"), own)) ownSetts.push_back({toPaths(a.p), own});
             for (auto& q : toPaths(a.p))
                 (a.surf == Surf::Sett ? stony : a.surf == Surf::Dirt ? sandy : park).push_back(q);
+        }
     Paths noway;  // where the footways of the map are not the ones on the ground
     for (auto& d : drawn)
         if (d.kind == "noway") noway.push_back(toPath(d.r));
@@ -645,9 +656,21 @@ void World::surfaces() {
         else if (d.kind == "paved") slabs.push_back(toPath(d.r));
         else if (d.kind == "sand") cinder.push_back(toPath(d.r));
         else if (d.kind == "road") park.push_back(toPath(d.r));
-        else if (d.kind == "path" && d.f->is("surface", "band"))  // strips of granite in the asphalt
-            for (auto& q : ribbon({d.r}, w)) bands.push_back(q);
-        else if (d.kind == "path")
+        else if (d.kind == "path" && d.f->is("surface", "band")) {
+            strips.push_back({{}, d.f});
+            float on = 0, off = 0;
+            std::sscanf(d.f->get("dash").c_str(), "%f %f", &on, &off);
+            if (on <= 0) strips.back().p = ribbon({d.r}, w);
+            for (size_t i = 0; on > 0 && i + 1 < d.r.size(); i++) {  // one square after the other
+                const vec2 e = normalize(d.r[i + 1] - d.r[i]), n = perpL(e) * w;
+                for (float s = 0; s + on < length(d.r[i + 1] - d.r[i]) + .05f; s += on + off) {
+                    const vec2 a = d.r[i] + e * s, b = a + e * on;
+                    Ring q = {a - n, b - n, b + n, a + n};
+                    makeCCW(q);
+                    strips.back().p.push_back(toPath(q));
+                }
+            }
+        } else if (d.kind == "path")
             for (auto& q : ribbon({d.r}, w)) foot.push_back(q);
         else if (d.kind == "track")
             for (auto& q : ribbon({d.r}, w)) trail.push_back(q);
@@ -665,7 +688,8 @@ void World::surfaces() {
     slabs = subtract(subtract(unite(slabs), hard), pBuild);
     faced = subtract(subtract(unite(faced), hard), pBuild);
     cinder = subtract(subtract(subtract(unite(cinder), hard), pBuild), slabs);
-    bands = intersect(unite(bands), subtract(pPark, asphalt));
+    const Paths laidIn = subtract(unite(pPark, stony), asphalt);
+    for (auto& s : strips) s.p = intersect(unite(s.p), laidIn);
     foot = unite(foot);
     trail = unite(trail);
     Paths walk = collect(WALK);
@@ -708,12 +732,16 @@ void World::surfaces() {
     cut(slabs);
     cut(faced);
     cut(cinder);
-    cut(bands);
+    for (auto& s : strips) cut(s.p);
     cut(pIsland);
     drapeAll(asphalt, cSurf, M_ASPHALT, Color(255, 255, 255));
     pave(sett, cSurf, M_SETT, SETTS, 0, true);
     pave(bays, cSurf, M_SETT, SETTS.scale(.985f), 0, false);
     drapeAll(pPark, cSurf, M_ASPHALT, Color(238, 238, 242));
+    for (auto& s : ownSetts) {
+        pave(intersect(stony, s.first), cSurf, M_SETT, s.second, 0, false);
+        stony = subtract(stony, s.first);
+    }
     pave(stony, cSurf, M_SETT, SETTS.scale(.985f), 0, false);
     drapeAll(sandy, cSurf, M_GRAVEL, Color(240, 224, 200));
     drapeAll(slabs, cSurf, M_PAVER, Color(226, 220, 208), .01f);
@@ -742,7 +770,12 @@ void World::surfaces() {
     }
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
     drapeAll(cinder, cSurf, M_GRAVEL, Color(214, 198, 172), .01f);
-    drapeAll(bands, cOver, M_PAVER, Color(214, 208, 198), .012f);
+    for (auto& s : strips) {
+        Color c(214, 208, 198);
+        isColour(s.f->get("tint"), c);
+        if (s.f->is("look", "cubes")) pave(s.p, cOver, M_CUBES, c, .012f, false);
+        else drapeAll(s.p, cOver, M_PAVER, c, .012f);
+    }
     drapeAll(foot, cSurf, M_PAVER, Color(232, 228, 220), .02f);
     drapeAll(trail, cSurf, M_GRAVEL, Color(214, 196, 166));
     drapeAll(cycle, cSurf, M_ASPHALT, Color(206, 208, 214), .01f);

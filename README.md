@@ -23,6 +23,8 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 | ![A Rua 24 de Outubro, ao lado da câmara / Rua 24 de Outubro beside the town hall](docs/images/flats.jpg) | ![O bombeiro voluntário, de desenho próprio / The volunteer fireman, of our own design](docs/images/fireman.jpg) |
 | ![O solar de granito ao lado da capela / The granite manor beside the chapel](docs/images/manor.jpg) | ![A igreja velha de São Paio / The old church of São Paio](docs/images/oldchurch.jpg) |
 | ![A Casa do Conhecimento, de Eduardo Souto de Moura / The House of Knowledge by Eduardo Souto de Moura](docs/images/knowledge.jpg) | ![A rotunda da escola secundária, com lâminas de aço de desenho próprio / The roundabout by the secondary school, with steel blades of our own design](docs/images/blades.jpg) |
+| ![O quartel dos bombeiros / The fire station](docs/images/firestation.jpg) | ![A Avenida Dr. Bernardo Brito Ferreira, em frente ao hospital / Avenida Dr. Bernardo Brito Ferreira, opposite the hospital](docs/images/avenue2.jpg) |
+| ![O Campo da Feira, com a central de camionagem / The fairground and the bus station](docs/images/fairground.jpg) | ![Quintais e pátios entre as ruas, como se veem do ar / Gardens and yards between the streets, as seen from the air](docs/images/gardens.jpg) |
 | ![O posto de combustível na avenida / The filling station on the avenue](docs/images/station.jpg) | ![O cruzamento junto à capela de Santo António / The junction by the chapel of Santo António](docs/images/junction.jpg) |
 | ![O parque infantil e os plátanos do jardim / The playground and the planes of the park](docs/images/park.jpg) | ![A capela de Santo António no seu adro / The chapel of Santo António in its yard](docs/images/chapel.jpg) |
 | ![A capela do Senhor do Ribeiro / The small chapel of Senhor do Ribeiro](docs/images/ribeiro.jpg) | ![A academia de música, a antiga cadeia / The music academy, once the jail](docs/images/academy.jpg) |
@@ -57,7 +59,7 @@ para cada língua. Enquanto carrega, borda uma videira e conta factos da histór
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 30 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
 | **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 26 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
@@ -83,15 +85,15 @@ Só é contado o que está numa fonte, e quando as fontes não chegam, o texto d
 | Parte do modelo | De onde vem |
 |---|---|
 | Limite do modelo | **Oficial.** A «zona central» do programa estratégico de reabilitação urbana de Vila Verde, de novembro de 2022, lida à vista no mapa da câmara à escala 1:5000. A linha foi alargada até 57,7 hectares para não cortar ao meio as ruas e as casas que estão sobre ela. A igreja velha de São Paio, que fica fora dela mas tem história, está num pedaço de terreno à parte. |
-| Terreno | **Medido por topógrafos.** 889 altitudes lidas nas plantas da câmara: 787 num levantamento à escala 1:1000, com um erro até 40 cm, e 102 num mapa à escala 1:10 000, nas zonas a que o primeiro não chega. Outras 126, em quatro sítios, foram estimadas em imagens da rua. Metade do terreno do modelo fica a menos de 10 cm dos pontos do levantamento e nove em cada dez a menos de 40 cm. Fora do centro vem de dados da NASA, com um ponto a cada 30 m. |
-| Contornos e telhados dos 435 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
-| Fachadas de 318 edifícios | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. Os lados que não se veem da rua são estimados. |
-| Os outros 117 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
-| Biblioteca, câmara municipal, tribunal, solar de granito, igreja matriz, igreja velha, Casa do Conhecimento, academia de música, capelas de Santo António e do Senhor do Ribeiro, portal antigo, café e posto de turismo, posto de combustível, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
+| Terreno | **Medido por topógrafos.** 889 altitudes lidas nas plantas da câmara: 787 num levantamento à escala 1:1000, com um erro até 40 cm, e 102 num mapa à escala 1:10 000, nas zonas a que o primeiro não chega. Outras 234, em seis sítios, foram estimadas em imagens da rua. Metade do terreno do modelo fica a menos de 11 cm dos pontos do levantamento e nove em cada dez a menos de 42 cm. Fora do centro vem de dados da NASA, com um ponto a cada 30 m. |
+| Contornos e telhados dos 577 edifícios | **Vistos um a um** na fotografia aérea oficial de 2025, que tem 25 cm por ponto. |
+| Fachadas de 335 edifícios | **Vistas uma a uma no Street View** e apontadas abertura a abertura: pisos e respetivas alturas, janelas, portas, montras, varandas e o tipo de guarda, molduras de granito, azulejos, cores, beirais, toldos, desgaste. Os lados que não se veem da rua são estimados. |
+| Os outros 242 edifícios | **Só vistos do ar.** Anexos, armazéns e casas que não se veem de nenhuma rua, e duas casas que o Street View tem desfocadas. As paredes ficam lisas. |
+| Biblioteca, câmara municipal, tribunal, solar de granito, igreja matriz, igreja velha, Casa do Conhecimento, academia de música, capelas de Santo António e do Senhor do Ribeiro, portal antigo, café e posto de turismo, posto de combustível, quartel dos bombeiros, os dois prédios em frente ao hospital, Praça do Município, avenida dos plátanos, jardim, monumentos e fontes | **Modelados um a um** a partir de imagens do Street View de 2024 e 2026. As alturas e os pormenores foram medidos à vista, com um erro de cerca de meio metro junto ao chão e de um ou dois metros nas torres. |
 | Obras de artistas vivos ou recentes: o relevo do tribunal, a estátua do Professor Machado Vilela, o monumento aos Lenços de Namorados, o casal em bronze, a boneca do parque infantil com as suas pinturas, a fonte de aço entrançado da rotunda, as lâminas de aço junto à escola secundária, o bombeiro e a imagem do nicho | **De desenho próprio.** Estão no sítio certo, com o tamanho, o material e o tema dos verdadeiros, mas não são cópias. |
 | Ruas, caminhos, ribeiros, paragens de autocarro, nomes | **Do mapa.** OpenStreetMap. A largura das ruas segue o tipo de rua, menos nas que foram medidas na fotografia aérea. |
-| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. Os cruzamentos do centro foram desenhados um a um sobre a fotografia aérea. |
-| Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um. As espécies vêm das imagens da rua onde estas chegam. |
+| Pavimento, passeios, lugares de estacionamento, muros, gradeamentos, sebes, portões e jardins | **Vistos em imagens ao nível da rua** em parte das ruas e colocados sobre a fotografia aérea. Nas outras seguem o que é habitual na região. Os cruzamentos do centro foram desenhados um a um sobre a fotografia aérea, e depois tudo o que há entre as ruas, quadrado a quadrado: quintais, pátios, acessos, anexos. |
+| Árvores, campos e hortas | **Vistos na fotografia aérea**, um a um: 2098 árvores. As espécies vêm das imagens da rua onde estas chegam; nas outras são estimadas pela copa. |
 | Materiais das paredes, dos telhados e do chão | **Digitalizações de materiais iguais**, com a cor de cada casa. Não são fotografias das próprias paredes. |
 | Carros, pessoas, candeeiros, bancos, plantas dos jardins privados | **Estimados.** É o programa que os coloca. Os carros não são de nenhuma marca e as pessoas não são ninguém em particular. |
 
@@ -210,7 +212,7 @@ a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o
 
 Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 4129 pontos do mapa até
 1 km da biblioteca. O maior erro é de 2,7 cm. Compara também o terreno já acabado, com as ruas niveladas, com 614 pontos do
-levantamento topográfico: o desvio típico é de 27 cm. Anda encostado a 1123 fachadas e mede quanto a vista se afasta de uma
+levantamento topográfico: o desvio típico é de 29 cm. Anda encostado a 1138 fachadas e mede quanto a vista se afasta de uma
 linha reta. Por fim, percorre 100 km a pé e 100 km no ar em direções ao acaso, aos saltos e a correr, e confirma que nunca se
 entra num edifício nem se fica preso. `ctest --test-dir build` faz a mesma verificação.
 
@@ -276,6 +278,7 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Câmara municipal e academia de música; Praça do Município; igreja matriz e o seu adro; outras igrejas |
 | `src/chapel.cpp`, `src/park.cpp`, `src/gateway.cpp`, `src/fountain.cpp`, `src/station.cpp`, `src/carve.h` | As duas capelas; monumentos, fontes, parque infantil e canteiros do jardim; o portal antigo; a fonte de aço da rotunda; o posto de combustível e o que está à beira da estrada; o que ajuda a talhar pedra e ferro |
 | `src/manor.cpp`, `src/oldchurch.cpp`, `src/knowledge.cpp`, `src/stonework.cpp` | Solar de granito; igreja velha; Casa do Conhecimento; paredes de pedra, pedra a pedra |
+| `src/firestation.cpp`, `src/avenue.cpp` | Quartel dos bombeiros; os dois prédios em frente ao hospital |
 | `src/street.cpp`, `src/doll.cpp`, `src/blades.cpp`, `src/figures.cpp`, `data/figures.bin` | Candeeiros, sinais, contentores, esplanadas e canteiros à volta da biblioteca; a boneca do parque infantil; as lâminas de aço junto à escola; estátuas e relevos |
 | `src/nature.cpp`, `src/models.cpp` | Campos, bosques, mobiliário urbano e nomes; árvores, candeeiros e bancos |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | Os modelos dos carros, a partir das suas curvas; o trânsito |
@@ -349,7 +352,7 @@ each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 30 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
 | **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 26 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
@@ -375,15 +378,15 @@ Only what a source says is told, and where the sources fall short, the text says
 | Part of the model | Where it comes from |
 |---|---|
 | Edge of the model | **Official.** The "zona central" of the strategic programme for the urban renewal of Vila Verde, November 2022, read by eye from the council's map at 1:5,000. The line was widened to 57.7 hectares, so that it does not cut the streets and houses that lie on it in half. The old church of São Paio, which lies outside it but has a story, stands on a piece of ground of its own. |
-| Ground | **Measured by surveyors.** 889 heights read from the council's plans: 787 in a survey at 1:1,000, good to 40 cm, and 102 on a map at 1:10,000 where the first does not reach. Another 126, in four places, were judged on street pictures. Half of the model's ground is within 10 cm of the survey's points and nine in ten within 40 cm. Outside the centre it comes from NASA data with a point every 30 m. |
-| Outlines and roofs of the 435 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
-| Fronts of 318 buildings | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Sides that cannot be seen from a street are estimated. |
-| The other 117 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
-| Library, town hall, court, granite manor, parish church, old church, House of Knowledge, music academy, chapels of Santo António and Senhor do Ribeiro, old gateway, café and tourist office, filling station, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
+| Ground | **Measured by surveyors.** 889 heights read from the council's plans: 787 in a survey at 1:1,000, good to 40 cm, and 102 on a map at 1:10,000 where the first does not reach. Another 234, in six places, were judged on street pictures. Half of the model's ground is within 11 cm of the survey's points and nine in ten within 42 cm. Outside the centre it comes from NASA data with a point every 30 m. |
+| Outlines and roofs of the 577 buildings | **Looked at one by one** on the official aerial photo of 2025, which has 25 cm per pixel. |
+| Fronts of 335 buildings | **Looked at one by one in Street View** and noted opening by opening: floors and their heights, windows, doors, shop windows, balconies and the kind of railing, granite frames, tiles, colours, eaves, awnings, wear. Sides that cannot be seen from a street are estimated. |
+| The other 242 buildings | **Seen only from the air.** Annexes, sheds and houses that no street has a view of, and two houses that are blurred in Street View. Their walls are left plain. |
+| Library, town hall, court, granite manor, parish church, old church, House of Knowledge, music academy, chapels of Santo António and Senhor do Ribeiro, old gateway, café and tourist office, filling station, fire station, the two buildings opposite the hospital, Praça do Município, plane avenue, park, monuments and fountains | **Modelled one by one** after Street View pictures of 2024 and 2026. Heights and details were measured by eye, good to about half a metre near the ground and one or two metres on the towers. |
 | Works of living or recent artists: the relief on the courthouse, the statue of Professor Machado Vilela, the memorial to the lovers' handkerchiefs, the bronze couple, the doll in the playground with her paintings, the woven steel fountain of the roundabout, the steel blades by the secondary school, the fireman, the picture in the shrine | **Of our own design.** They stand in the right place, with the size, material and subject of the real ones, but they are not copies. |
 | Streets, paths, streams, bus stops, names | **Mapped.** OpenStreetMap. Street widths follow the type of street, except where they were measured on the aerial photo. |
-| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. The junctions of the centre were drawn one by one on the aerial photo. |
-| Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one. Species come from street pictures where these reach. |
+| Road surfaces, pavements, parking bays, walls, railings, hedges, gates and gardens | **Seen on street pictures** in part of the streets and placed on the aerial photo. In the others they follow what is usual in the region. The junctions of the centre were drawn one by one on the aerial photo, and then everything between the streets, square by square: gardens, yards, drives, annexes. |
+| Trees, fields and kitchen gardens | **Seen on the aerial photo**, one by one: 2,098 trees. Species come from street pictures where these reach; elsewhere they are judged by the crown. |
 | Materials of walls, roofs and ground | **Scans of the same kind of material**, in the colour of each house. They are not photos of the walls themselves. |
 | Cars, people, lamps, benches, plants in private gardens | **Estimated.** The program places them. The cars are of no make and the people are nobody in particular. |
 
@@ -501,7 +504,7 @@ República (5), the fairground (6), the fire station (7), the hospital (8) and t
 
 This compares the model with distances on the WGS84 ellipsoid, the one GPS uses, for all 4,129 map points up to 1 km from the
 library. The largest error is 2.7 cm. It also compares the finished ground, with its levelled streets, with 614 points of the
-survey: the typical difference is 27 cm. It walks along 1,123 fronts and measures how far the view strays from a straight line.
+survey: the typical difference is 29 cm. It walks along 1,138 fronts and measures how far the view strays from a straight line.
 Last, it goes 100 km on foot and 100 km through the air in random directions, running and jumping, and makes sure that it never
 ends up inside a building and never gets stuck. `ctest --test-dir build` runs the same check.
 
@@ -567,6 +570,7 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `src/civic.cpp`, `src/square.cpp`, `src/parish.cpp`, `src/landmarks.cpp` | Town hall and music academy; Praça do Município; the parish church with its terrace; other churches |
 | `src/chapel.cpp`, `src/park.cpp`, `src/gateway.cpp`, `src/fountain.cpp`, `src/station.cpp`, `src/carve.h` | The two chapels; monuments, fountains, playground and beds of the park; the old gateway; the steel fountain of the roundabout; the filling station and what stands beside the road; tools for carving stone and iron |
 | `src/manor.cpp`, `src/oldchurch.cpp`, `src/knowledge.cpp`, `src/stonework.cpp` | Granite manor; old church; House of Knowledge; walls laid stone by stone |
+| `src/firestation.cpp`, `src/avenue.cpp` | Fire station; the two buildings opposite the hospital |
 | `src/street.cpp`, `src/doll.cpp`, `src/blades.cpp`, `src/figures.cpp`, `data/figures.bin` | Lanterns, signs, containers, terraces and beds round the library; the doll of the playground; the steel blades by the school; statues and reliefs |
 | `src/nature.cpp`, `src/models.cpp` | Fields, woods, street furniture and names; trees, lamps and benches |
 | `src/cars.cpp`, `src/bodywork.h`, `src/traffic.cpp` | The models of the cars, from their curves; the traffic |

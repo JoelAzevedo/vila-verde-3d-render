@@ -830,7 +830,7 @@ void cable(const World& w, const Drawn& d, Mesh& m, bool detail) {  // slim post
 }  // namespace
 
 bool isStanding(const Drawn& d) {
-    for (const char* k : {"monument", "cable", "shrubs", "lilies", "flowers", "hedge"})
+    for (const char* k : {"monument", "cable", "shrubs", "lilies", "flowers", "hedge", "platform"})
         if (d.kind == k) return true;
     return false;
 }
@@ -872,6 +872,7 @@ void meshStanding(const World& w, const Drawn& d, Mesh& m, bool detail) {
     if (d.kind == "lilies") return lilies(w, d, m, detail);
     if (d.kind == "flowers") return flowers(w, d, m, detail);
     if (d.kind == "hedge") return hedges(w, d, m, detail);
+    if (d.kind == "platform") return platform(w, d, m);
     if (isStation(d)) return meshStation(w, d, m, detail);
     placeModel(m, d.f->get("model"), d.c, d.f->num("turn", 0), w.floorAt(d.c) + d.f->num("lift", 0), detail, d.f);
 }

@@ -455,11 +455,12 @@ void meshLibrary(const World& w, const Building& b, Mesh& m) {
     ledge(top + .48f, .24f, .32f, ST);
     ledge(top + .72f, .28f, .5f, ST.scale(.92f));
     const float pitch = .42f, eave = top + 1.02f + .5f * pitch;
-    hipRoof(m, r, .5f, eave, pitch, 9, TILES, dk);
+    const Color roof(140, 94, 78);  // brown with age
+    hipRoof(m, r, .5f, eave, pitch, 9, roof, dk);
     for (size_t i = 0; i < r.size(); i++) {
         const Wall q(r[i], r[(i + 1) % r.size()]);
         if (dot(q.n, SOUTH) > -.9f)
-            eaveTiles(m, q.P(-.5f, top + 1.07f, .56f), q.P(q.L + .5f, top + 1.07f, .56f), q.N(), TILES, .21f);
+            eaveTiles(m, q.P(-.5f, top + 1.07f, .56f), q.P(q.L + .5f, top + 1.07f, .56f), q.N(), roof, .21f);
     }
     roofLantern(m, r, eave, pitch);
 }

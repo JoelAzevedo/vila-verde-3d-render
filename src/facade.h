@@ -111,6 +111,7 @@ void oldGateway(const Site& s);     // gateway.cpp: the portal on the green and 
 void stoneTrough(const Site& s);
 void boulder(const Site& s, float size);
 void plankBench(const Site& s, float half);
+void platform(const World& w, const Drawn& d, Mesh& m);  // street.cpp
 void greenShelter(const Site& s);
 float plainLetters(Mesh& m, const std::string& text, vec3 o, vec3 along, vec3 up, float h, Color c, float thick = 0,
                    float gap = 0);  // returns how long the word is
@@ -132,7 +133,11 @@ void meshPavilion(const World& w, const Building& b, Mesh& m);  // cafe and tour
 Ring pavilionOutline();
 void meshKnowledge(const World& w, const Building& b, Mesh& m);  // the House of Knowledge: knowledge.cpp
 Ring knowledgeOutline();
-void meshOldChurch(const World& w, const Building& b, Mesh& m);  // oldchurch.cpp
+void meshOldChurch(const World& w, const Building& b, Mesh& m);              // oldchurch.cpp
+void meshFireStation(const World& w, const Building& b, Mesh& m, int part);  // firestation.cpp
+void meshAvenue(const World& w, const Building& b, Mesh& m, int part);       // avenue.cpp
+Ring avenueOutline(int part);
+Ring fireOutline(int part);
 
 // parish.cpp
 void meshParishChurch(const World& w, const Building& b, Mesh& m);

@@ -707,7 +707,7 @@ inline const char* const OBJ_FS = R"GLSL(
                   ss(.62 - .22 * old, .8 - .12 * old, run * .75 + fine * .25) * (.35 + .65 * n1) * (.35 + 1.1 * old),
               foot = ss(.5 + 1. * old, .0, h + (n3 - .5) * 1.1 + (fine - .5) * .5) * (.35 + .75 * old);
         float k = glazed ? .45 : soft ? .8 : 1.;
-        if (soft && old > .7) {  // paint comes off in flakes, first at the foot, and shows render and stone
+        if (vM == 0 && old > .7) {  // paint comes off in flakes, first at the foot, and shows render and stone
             float q = textureLod(uNoise, vec2(u, y) * .13, 0.).g * .55 +
                       textureLod(uNoise, vec2(u, y) * .47 + .2, 0.).r * .3 +
                       textureLod(uNoise, vec2(u, y) * 1.9, 0.).g * .15 + ss(1.6, .1, h) * .16 * old,
@@ -724,6 +724,13 @@ inline const char* const OBJ_FS = R"GLSL(
             alb *= 1. - .5 * old * ss(.013, .003, c) * ss(.5, .62, n2) * ss(26., 9., eye);
         }
         alb *= mix(vec3(1), vec3(.6, .585, .54), streak * k * .66);
+        if (vM == 13 && old > .55) {  // bare concrete out in the rain for decades turns black where water runs
+            float drip = textureLod(uNoise, vec2(u * .31 + .2, y * .009), 0.).g * .5 +
+                         textureLod(uNoise, vec2(u * 1.3, y * .021), 0.).r * .3 +
+                         textureLod(uNoise, vec2(u * 4.1, y * .05), 0.).g * .2,
+                  patch_ = textureLod(uNoise, vec2(u, y) * .037 + .3, 0.).b;
+            alb *= mix(vec3(1), vec3(.36, .355, .33), ss(.46, .66, drip * .8 + patch_ * .2) * ss(.55, .95, old) * .85);
+        }
         alb *= mix(vec3(1), vec3(.55, .54, .46), foot * k);
         float green = ss(.55, .9, old) * ss(.5, .75, n2) * (foot + .4 * streak);  // algae where it stays damp
         alb = mix(alb, alb * vec3(.78, .95, .62), green * .7);

@@ -586,6 +586,47 @@ void saucerLamp(const Site& s) {  // a flat disc of light hangs beside the top o
              s.fine ? 26 : 10, M_STEEL, dark);
     s.turned(.42f, 0, {{0, 4.51f}, {.2f, 4.516f}}, s.fine ? 24 : 10, M_LAMP, Color(255, 244, 226));
 }
+// The glazed room of a restaurant before its house: a dark frame, panes between the posts, a glass parapet on the roof.
+void glassTerrace(const Site& s, float length, float depth) {
+    const Color iron(46, 50, 52), glass(168, 190, 190, 46);
+    const float L = length / 2, D = depth / 2, lo = 2.78f, hi = 3.3f;
+    const int n = std::max(2, int(length / 2.1f + .5f));
+    s.box(0, 0, D - .05f, L - .05f, 0, .05f, M_WOOD, Color(92, 78, 64), true);
+    s.box(0, 0, D - .04f, L - .04f, hi - .22f, hi - .1f, M_STEEL, iron.scale(.8f), true, true);
+    for (float o : {-1.f, 1.f}) {
+        s.box(o * D, 0, .07f, L + .07f, lo, hi, M_STEEL, iron, true, true);
+        s.box(0, o * L, D, .07f, lo, hi, M_STEEL, iron, true, true);
+    }
+    auto pane = [&](vec2 a, vec2 b, float z0, float z1, bool frame) {
+        const vec2 d = normalize(b - a);
+        for (float o : {1.f, -1.f})
+            s.m.quad(s.P(o > 0 ? a.x : b.x, o > 0 ? a.y : b.y, z0), s.P(o > 0 ? b.x : a.x, o > 0 ? b.y : a.y, z0),
+                     s.P(o > 0 ? b.x : a.x, o > 0 ? b.y : a.y, z1), s.P(o > 0 ? a.x : b.x, o > 0 ? a.y : b.y, z1),
+                     s.D(d.y * o, -d.x * o), M_RAIL, glass, {0, 0}, {vv::length(b - a), z1 - z0});
+        if (!frame) return;
+        for (float z : {z0, z1}) s.bar(s.P(a.x, a.y, z), s.P(b.x, b.y, z), .03f, .03f, 6, M_STEEL, iron);
+    };
+    for (int k = 0; k <= n; k++) {
+        const float y = lerp(-L, L, float(k) / float(n));
+        s.box(D, y, .06f, .06f, 0, lo, M_STEEL, iron, false);
+        if (k == 0 || k == n) s.box(-D, y, .06f, .06f, 0, lo, M_STEEL, iron, false);
+        if (k == n) break;
+        pane({D, y}, {D, lerp(-L, L, float(k + 1) / float(n))}, .06f, lo, true);
+    }
+    for (float o : {-1.f, 1.f})
+        pane(o < 0 ? vec2(-D, -L) : vec2(D, L), o < 0 ? vec2(D, -L) : vec2(-D, L), .06f, lo, true);
+    const float e = .12f;  // the parapet
+    pane({D - e, -L + e}, {D - e, L - e}, hi, hi + .92f, false);
+    pane({-D + e, -L + e}, {D - e, -L + e}, hi, hi + .92f, false);
+    pane({D - e, L - e}, {-D + e, L - e}, hi, hi + .92f, false);
+    for (int k = 0; k < n; k++) {
+        const float y = lerp(-L, L, (float(k) + .5f) / float(n));
+        meshTable(s, 0, y, 90);
+        s.bar(s.P(.2f, y, hi - .2f), s.P(.2f, y, 2.32f), .006f, .006f, 4, M_STEEL, iron);
+        s.turned(.2f, y, {{.17f, 2.08f}, {.2f, 2.14f}, {.06f, 2.32f}, {0, 2.34f}}, s.fine ? 12 : 6, M_STEEL, iron);
+        s.turned(.2f, y, {{0, 2.1f}, {.05f, 2.12f}, {.05f, 2.17f}, {0, 2.2f}}, 8, M_LAMP, Color(255, 236, 200));
+    }
+}
 void hoops(const Site& s, float length) {  // hoops for bicycles, side by side on two rails
     const Color c(184, 188, 190);
     const int n = std::max(2, int(length / .36f + .5f));
@@ -603,6 +644,37 @@ void hoops(const Site& s, float length) {  // hoops for bicycles, side by side o
         s.bar(was, s.P(.42f, y, .04f), .016f, .016f, 6, M_STEEL, c);
     }
 }
+// A straight stair outside a house: one climbs towards its front, up to a landing. Rails of steel where the notes ask.
+void flight(const Site& s, const GeoFeature* f) {
+    auto num = [&](const char* k, float v) { return f ? f->num(k, v) : v; };
+    const float W = num("width", 1.4f) / 2, H = num("rise", 1), land = num("landing", 0), below = num("below", .3f);
+    const int n = std::max(1, int(H / .172f + .5f));
+    const float h = H / float(n), t = num("going", .29f * float(n)) / float(n), end = t * float(n);
+    Color c(206, 200, 188), iron(178, 182, 184);
+    if (f) isColour(f->get("colour"), c), isColour(f->get("ink"), iron);
+    const Mat mt = f && f->is("look", "granite") ? M_GRANITE : M_CONCRETE;
+    for (int k = 0; k < n; k++) {
+        s.box(t * (float(k) + .5f), 0, t / 2, W, -below, h * float(k + 1), mt, c, true);
+        if (s.fine)
+            s.box(t * float(k) + .02f, 0, .035f, W + .012f, h * float(k + 1) - .03f, h * float(k + 1) + .002f, mt,
+                  c.scale(1.03f));
+    }
+    if (land > 0) s.box(end + land / 2, 0, land / 2, W, -below, H, mt, c, true);
+    const std::string& rail = f ? f->get("rail") : std::string();
+    for (float side : {1.f, -1.f}) {  // the left hand of whoever climbs, then the right
+        if (rail != "both" && rail != (side > 0 ? "left" : "right")) continue;
+        const float y = side * (W - .05f);
+        auto at = [&](float x) { return std::min(H, h * (std::floor(x / t) + 1)); };
+        for (float up : {.9f, .48f}) {
+            s.bar(s.P(.1f, y, h + up), s.P(end, y, H + up), .022f, .022f, 6, M_STEEL, iron);
+            if (land > 0) s.bar(s.P(end, y, H + up), s.P(end + land, y, H + up), .022f, .022f, 6, M_STEEL, iron);
+        }
+        for (float x = .1f; x < end + land + .01f;
+             x += std::max(.6f, (end + land - .1f) / std::ceil((end + land) / 1.25f)))
+            s.bar(s.P(x, y, x < end ? at(x) - .05f : H - .05f), s.P(x, y, (x < end ? lerp(h, H, x / end) : H) + .9f),
+                  .02f, .02f, 6, M_STEEL, iron);
+    }
+}
 void steelBollard(const Site& s, float h) {
     s.turned(0, 0, {{.075f, -.1f}, {.075f, .02f}, {.052f, .03f}, {.052f, h - .02f}, {.045f, h}, {0, h}},
              s.fine ? 14 : 6, M_ALLOY, Color(190, 194, 196));
@@ -612,8 +684,9 @@ void plate(const Site& s, const GeoFeature* f) {  // an upright panel with a wor
                 up = f ? f->num("up", .5f) : .5f;
     Color c(110, 60, 48), ink(214, 208, 200);
     if (f) isColour(f->get("colour"), c), isColour(f->get("ink"), ink);
-    s.box(-.04f, 0, .04f, w / 2, up, up + h, M_CONCRETE, c, true, true);
-    if (up > .1f) s.box(-.06f, 0, .05f, w / 2, -.2f, up, M_CONCRETE, Color(150, 150, 146), false);
+    const bool bare = f && f->is("colour", "none");  // letters fixed to a wall
+    if (!bare) s.box(-.04f, 0, .04f, w / 2, up, up + h, M_CONCRETE, c, true, true);
+    if (up > .1f && up < 1.5f && !bare) s.box(-.06f, 0, .05f, w / 2, -.2f, up, M_CONCRETE, Color(150, 150, 146), false);
     const std::string word = f ? f->get("text") : "";
     if (word.empty() || !s.fine) return;
     Mesh none;
@@ -630,9 +703,11 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "flagpole") flagpole(s, f ? f->num("height", 8) : 8);
     else if (model == "mast lamp") mastLamp(s, f ? f->num("height", 9.5f) : 9.5f, f ? int(f->num("heads", 5)) : 5);
     else if (model == "saucer lamp") saucerLamp(s);
+    else if (model == "glass terrace") glassTerrace(s, f ? f->num("length", 8) : 8, f ? f->num("depth", 3.4f) : 3.4f);
     else if (model == "hoops") hoops(s, f ? f->num("length", 2.4f) : 2.4f);
     else if (model == "steel bollard") steelBollard(s, f ? f->num("height", .9f) : .9f);
     else if (model == "plate") plate(s, f);
+    else if (model == "flight") flight(s, f);
     else if (model == "parking sign") parkingSign(s);
     else if (model == "bus sign") busSign(s);
     else if (model == "hump sign") triangleSign(s);
@@ -657,6 +732,40 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "steel drum") steelDrum(s);
     else return false;
     return true;
+}
+// Level ground held up by walls, at a height above the sea that the notes give: the pavement before a row of shops on a
+// slope, say.
+void platform(const World& w, const Drawn& d, Mesh& m) {
+    Ring r = d.r;
+    makeCCW(r);
+    float low = 1e9f;
+    for (vec2 p : r) low = std::min(low, w.ter.at(p));
+    const float top = d.f->num("top", low + .3f);
+    Color c(206, 200, 188), side(196, 190, 178);
+    isColour(d.f->get("tint"), c), isColour(d.f->get("edge"), side);
+    const std::string& look = d.f->get("look");
+    const Mat mt = look == "setts" ? M_SETT : look == "cubes" ? M_CUBES : look == "slabs" ? M_PAVER : M_CONCRETE;
+    walls(m, r, low - .5f, top, d.f->is("edges", "granite") ? M_GRANITE : M_CONCRETE, side);
+    Ring v;
+    std::vector<uint32_t> ix;
+    Poly q;
+    q.outer = r;
+    triangulate(q, v, ix);
+    const uint32_t k = uint32_t(m.v.size());
+    for (vec2 p : v) m.vert(toWorld(p, top), {0, 1, 0}, mt, p.x, p.y, c);
+    for (uint32_t i : ix) m.i.push_back(k + i);
+    const Color iron(178, 182, 184);
+    for (auto& w : words(d.f->get("rail"), ' ')) {  // rails of steel tube along these edges
+        const size_t i = size_t(std::atoi(w.c_str())) % r.size();
+        const Wall e(r[i], r[(i + 1) % r.size()]);
+        for (float up : {.9f, .48f})
+            m.tube(e.P(.04f, top + up, -.05f), e.P(e.L - .04f, top + up, -.05f), .022f, .022f, 6, M_STEEL, iron);
+        const int n = std::max(1, int(e.L / 1.3f + .5f));
+        for (int q = 0; q <= n; q++) {
+            const float u = lerp(.04f, e.L - .04f, float(q) / float(n));
+            m.tube(e.P(u, top - .05f, -.05f), e.P(u, top + .9f, -.05f), .02f, .02f, 6, M_STEEL, iron);
+        }
+    }
 }
 // Tables for the terrace of the pavilion, see pavilion.cpp.
 void meshTable(const Site& s, float x, float y, float turn) { tableWithChairs(s, x, y, turn); }

@@ -95,7 +95,7 @@ the changes at the next start. Useful properties of a building:
 
 ### House fronts
 
-420 buildings carry notes, opening by opening. 307 of them come from street pictures; the other 113 stand where no street sees
+593 buildings carry notes, opening by opening. 318 of them come from street pictures; the other 275 stand where no street sees
 them, are marked `unseen` and have plain walls. `src/front.h` explains the notation. An example:
 
 ```json
@@ -113,14 +113,18 @@ share one long balcony of iron scrolls, and another tall window.
 | `walls`, `walls1` … | Material and colour for each floor; with a number, for one side only. `plaster`, `rough`, `tile`, `tile15`, `glazedbrick`, `mosaic`, `azulejo`, `slabs`, `brick`, `ashlar`, `rubble`, `split`, `granite`, `concrete`, `metal`, `panel`, `wood` |
 | `stone`, `base` | Frames of the openings: material, width, `quoins`, `course`; height and material of the plinth |
 | `frames`, `shutters` | Colour and division of the windows; `roller` or `leaves`, colour, share that is closed |
-| `balconies` | `bars`, `lattice`, `scrolls`, `flat`, `tubes`, `glass`, or `solid` and `low` with a material; colour, depth, `rail`, `slab` |
+| `balconies` | `bars`, `lattice`, `scrolls`, `flat`, `tubes`, `glass`, or `solid` and `low` with a material; colour, depth, `rail`, `slab`; `hung` for baskets of bars without a floor of their own |
 | `eaves`, `arcade`, `attic` | `tiles`, `slab`, `stone`, `parapet`, `wood`; depth and columns; top floor that stands back, with `front` only on the side of the street |
-| `signs`, `awnings`, `pipes`, `doors`, `panels`, `accent2` | Colours |
+| `signs`, `awnings`, `pipes`, `doors`, `panels`, `accent2` | Colours; `awnings` with `front` hang on the side of the street only |
+| `jetty` | The upper storeys stand out over the street: how far, how far they hang down below their floor, the colour of the boards underneath, and the sides, such as `.55 .55 #683e2a s0 s1` |
 | `bands` | Material of the strips below and above the windows of the upper floors, with their heights |
 | `louvres` | Flat sunshades over the windows: colour and depth |
 | `unseen` | `1` if no street has a view of the building |
 | `wear` | 0 for a new wall, 1 for one that loses its paint |
 | `lift`, `under`, `low0` … | Metres the ground floor stands higher than the ground before the front; height of a storey below it, on the side where the ground falls away, and its pattern on that side |
+| `ridge`, `hip` | `front` or `deep`: a gabled roof runs along the street or away from it; heading of the one end that slopes |
+| `fall` | A roof with a single slope: heading in which it falls, and by how many metres |
+| `row` | Houses with the same word share one roof |
 
 A balcony written as `B5!` has a tray of concrete above it, the shape of the balcony once more.
 
@@ -139,14 +143,18 @@ A balcony written as `B5!` has a tray of concrete above it, the shape of the bal
 | `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
 | `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box` and others at the end of `src/park.cpp`, `src/street.cpp` and `src/station.cpp` |
+| `platform` | A raised floor at `top` metres above the sea, on a wall of `look`; `rail` lists the edges that have a railing |
+| `roofbox`, `solar`, `pool`, `canopy` | What stands on a roof; solar panels, which lie flat on a sloping roof; swimming pools; roofs on posts |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up), `glass terrace`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp` and `src/station.cpp` |
 | `hedge`, `shrubs`, `lilies`, `flowers` | Clipped hedges, along a line or over a whole area; loose bushes; beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
 | `noway`, `nosign` | No street, or no sign and no bus stop, is put here by the program |
 | `node` | Moves a point of the map |
 
-A building with the property `landmark` is drawn by a model of its own instead of its notes: `wayside` is the chapel of Senhor
-do Ribeiro, `academy` the music academy, `pavilion` the café and tourist office, `knowledge` the House of Knowledge.
+A building with the property `landmark` is drawn by a model of its own instead of its notes: `wayside` is the chapel of
+Senhor do Ribeiro, `academy` the music academy, `pavilion` the café and tourist office, `knowledge` the House of Knowledge.
+`fire hall`, `fire entrance`, `fire tower` and `fire new hall` are the four parts of the fire station, `avenue white` and
+`avenue arcade` the two buildings opposite the hospital.
 
 ### The plane avenue and the park
 
@@ -169,6 +177,13 @@ hide the ground, street pictures of 2024 and 2026 were used. The place where suc
 two metres; it was corrected with kerbs and stripes that the photo from the air shows as well. What is hidden on both was
 continued in line with what can be seen. The error is about 30 cm in the open and up to a metre under the trees.
 
+### Between the streets
+
+The rest of the centre was gone through in squares of 70 to 200 m, each beside the aerial photo of 2025: gardens, yards, drives,
+kitchen gardens, sheds, greenhouses, pools, solar panels and 2,098 trees, one by one. Sheds and annexes of which no street has a
+view stand with the outline and the roof that the photo shows; their height was judged by eye. Species of trees inside
+the plots are guesses after the shape and colour of the crown.
+
 ### The filling station
 
 The canopy measures 15.0 by 7.0 m, with 4.3 m of clear height, and its long side runs to 15.7 degrees east of north. Its four
@@ -177,7 +192,7 @@ price board and the smaller things around them were placed from the same picture
 
 ## Ground
 
-`data/heights.csv` has 1,015 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
+`data/heights.csv` has 1,123 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
 map they come from. 889 were read by eye from the public planning documents of the town council:
 
 - **787 at 1:1,000.** Survey by Infoportugal, approved by the Direção-Geral do Território on 16 June 2017, on the plans of the
@@ -186,17 +201,19 @@ map they come from. 889 were read by eye from the public planning documents of t
 - **102 at 1:10,000**, from the municipal map on page 8 of the same document, for the parts the survey does not reach. Its
   heights are given to half a metre.
 
-The other 126, marked with the scale 5000, were judged on street pictures. 18 lie round the chapel of Santo António, where the
+The other 234, marked with the scale 5000, were judged on street pictures. 18 lie round the chapel of Santo António, where the
 ground rises by a metre and a half between two points of the survey. 49 lie round the green with the old gateway, which the
 survey does not reach: seen from Rua Dr. João Macedo da Cunha, the foot of the gateway is three metres higher than the street.
 38 lie round the old church and its terrace, and 21 on the main street before the granite manor, whose pavement rises 37 cm from
-the kerb to the wall in pictures taken from three places.
+the kerb to the wall in pictures taken from three places. 81 lie round the fire station, whose yard stands more than a metre
+above both streets, and 27 in the lane behind Avenida Dr. Bernardo Brito Ferreira, which climbs two and a half
+metres from the avenue to its upper end.
 
 Around each spot of the ground the program lays a small plane through the nearest points, with less weight for the coarser map.
 A height judged on a picture counts for the ground right beside it, and streets are levelled only as far as their kerbs there.
 Between 60 and 150 m from the nearest point it goes over to the satellite heights. It then levels the streets and pitches a
 little, so that they are not bumpy. `--check` compares the result with the points of the survey: half of them are met within
-10 cm, nine in ten within 39 cm.
+11 cm, nine in ten within 42 cm.
 
 `data/terrain_srtm1.asc` is a 227 by 170 clip of NASA SRTM 1 arc-second tile N41W009, from the public repository
 `U-Shift/Declives-RedeViaria`. It is a plain ESRI grid that any GIS program opens. It gives the relief outside the centre.
@@ -304,6 +321,11 @@ metres on the towers.
 | Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 7.6 m wide, crossings of red and light cubes, promenade of slabs, hedges, lamps, benches | Shape of each single tree |
 | Old church of São Paio | Front of big irregular blocks under a gable edged with round tiles, green panelled door, window with a flat arch, tower with corner piers, belfry with its bell and yoke, stone spire with a weathercock, low chancel, sacristy; the terrace with its wall, lamps and setts; from pictures of May 2024 taken from two places in the lane | The sides that no picture shows; the inside |
 | House of Knowledge | Long skin of dark green glass, zinc band that rises towards the east, vines on wires, doors, courtyard with its tree, from two pictures of May 2024 and the aerial photo | The rear; what stands behind the glass |
+| Fire station | Four parts, measured on thirty pictures of May 2024 taken from fourteen places: old hall with seven gates between fins of concrete, keyhole windows and a heavy edge with seven arches; white and ochre block with the entrance, its balcony and the letters; training tower with its open stair; new hall with a skin of red, orange and wine-coloured panels. Backs from the aerial photo | The crest on the balcony, which is left as a plain ring; what stands behind the gates |
+| Two buildings opposite the hospital | From pictures of June 2026 taken from seven places: the white one with its leaning end wall, three boxes of dark metal, storeys that turn away from each other, canopy on one column and slate stair tower; the arcade with eight bays of dark glass that step back one after the other between black posts | The backs, of which only the aerial photo shows something; what the shops sell |
+| Hospital | Four blocks with heights of their own, worked out from pictures taken on three sides; the white fins before the upper windows, the canopy on the east side and the forecourt | The inner sides |
+| Bus station | Three volumes of raw concrete, the letters on the wall, the long canopy on round columns, the bays; from two pictures and the aerial photo | The inside; the side towards the fairground |
+| Fairground | The pattern of light cubes, the stone house with its yard, the masts and the rows of cars, from the aerial photo and pictures of 2024 | The stalls of the fair, which are not there |
 | Steel blades by the secondary school | Place, height, rusted steel, the idea of tall blades that hold pierced shapes | The shapes themselves, which are our own |
 | Church of Barbudo | White with granite, tower towards the rear with a bulb-shaped top | Height, sides |
 
