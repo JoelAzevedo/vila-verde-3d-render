@@ -452,6 +452,102 @@ def azulejo():
     return c * pick(64, 0.9, 1.05)[ident][..., None], h
 
 
+def lozenge():  # blue and white tiles of 15 cm: medallions in a net of white ribbons. Drawn here, not a scan.
+    x, y = grid()
+    u, v = x * 2, y * 2  # the pattern repeats every 30 cm; its medallions stand like the pips of a five
+    a, b = u - np.round(u), v - np.round(v)
+    far = np.abs(a) + np.abs(b) > 0.5
+    a, b = np.where(far, u - 0.5 - np.round(u - 0.5), a), np.where(far, v - 0.5 - np.round(v - 0.5), b)
+    hi, lo = np.maximum(np.abs(a), np.abs(b)), np.minimum(np.abs(a), np.abs(b))
+    r = np.hypot(a, b)
+    p, q = (hi + lo) / 2**0.5, (hi - lo) / 2**0.5  # from the middle of a medallion towards a side, and along the side
+
+    def ink(d, soft=0.004):  # 1 where d < 0
+        return step(soft, -soft, d)
+
+    white, dark, mid, leaf = (lin(np.float32(c) / 255) for c in
+                              ((222, 227, 232), (36, 52, 140), (74, 100, 190), (128, 156, 186)))
+    c = np.ones((N, N, 3), np.float32) * white
+    body = ink(np.maximum(p - 0.236 - 0.024 * np.abs(np.cos(np.pi * q / 0.118)), hi - 0.375))
+    petal = np.minimum(np.hypot(p - 0.17, q), np.hypot(p - 0.175, q - 0.115))
+    c = paint(c, mid, body)
+    c = paint(c, dark, body * (0.25 + 0.75 * step(0.35, 0.65, 0.5 + 0.5 * np.cos(petal * 2 * np.pi / 0.041))))
+    seam = np.maximum(np.abs(q - 0.058) - 0.005, 0.115 - p)  # a light line between two petals
+    ray = np.minimum(lo - 0.009, np.minimum(np.hypot(hi - 0.14, lo) - 0.021, np.hypot(hi - 0.23, lo) - 0.019))
+    ray = np.maximum(np.minimum(ray, np.hypot(hi - 0.32, lo) - 0.023), np.maximum(0.076 - r, hi - 0.35))
+    c = paint(c, white, body * np.maximum(ink(seam) * 0.75, ink(ray)))
+    c = paint(c, dark, ink(np.abs(r - 0.05) - 0.013))
+    c = paint(c, dark, ink(r - 0.016))
+    t = np.arctan2(lo, hi - 0.5)
+    k = np.hypot(hi - 0.5, lo)  # the small flower where two ribbons cross
+    flower = ink(k - 0.072 * (0.74 + 0.26 * np.abs(np.cos(2 * t))))
+    c = paint(c, dark, flower * (1 - ink(np.minimum(np.abs(hi - 0.5), lo) - 0.006)))
+    side = 0.5 / 2**0.5 - p  # from the middle of the ribbon; two leaves lie on it near every flower
+    k = np.hypot((q - 0.222) / 0.056, (side - 0.024) / 0.015)
+    c = paint(c, leaf, ink(k - 1, 0.12))
+    c = paint(c, mid, ink(np.abs(k - 0.86) - 0.14, 0.1) * 0.7)
+    ident = (np.floor(y * 4) * 4 + np.floor(x * 4)).astype(np.int32)
+    c = c * (pick(16, 0.95, 1.04)[ident] * (0.96 + 0.08 * noise(12, 4)))[..., None]
+    e = np.minimum(np.minimum((x * 4) % 1, 1 - (x * 4) % 1), np.minimum((y * 4) % 1, 1 - (y * 4) % 1)) * 0.15
+    joint = step(0.0012, 0.0004, e)
+    c = paint(c, lin(np.float32((172, 176, 178)) / 255), joint * 0.7)
+    lean = (rng.random(16) - 0.5)[ident] * ((x * 4) % 1 - 0.5) * 0.3  # none lies quite flat
+    return c, 0.8 * step(0.0, 0.0022, e) + 0.1 * lean + 0.04 * noise(20, 3)
+
+
+def rosette():  # grey-blue and brown tiles of 15 cm: stars, and lozenges between them. Drawn here, not a scan.
+    x, y = grid()
+    a, b = x * 2 - np.round(x * 2), y * 2 - np.round(y * 2)  # from the middle of the nearest star, which repeat every 30 cm
+    r, t = np.hypot(a, b), np.arctan2(b, a)
+
+    def ink(d, soft=0.004):
+        return step(soft, -soft, d)
+
+    white, pale, blue, dark, brown = (lin(np.float32(c) / 255) for c in ((206, 205, 197), (176, 187, 189), (120, 140, 150),
+                                                                         (84, 102, 116), (118, 92, 80)))
+    c = np.ones((N, N, 3), np.float32) * white
+    edge = 0.292 + 0.135 * (1 - np.abs(np.sin(4 * t))) ** 1.3
+    c = paint(c, dark, ink(r - edge))
+    c = paint(c, pale, ink(r - edge + 0.018))
+    c = paint(c, blue, ink(np.abs(r - 0.24 - 0.045 * (1 - np.abs(np.sin(4 * t)))) - 0.014))
+    c = paint(c, dark, ink(r - 0.13 - 0.055 * np.abs(np.cos(4 * t))))
+    c = paint(c, white, ink(r - 0.115 - 0.05 * np.abs(np.cos(4 * t)) ** 1.5))
+    c = paint(c, blue, ink(np.abs(np.sin(4 * t)) * r - 0.014) * ink(r - 0.135) * ink(0.05 - r))
+    c = paint(c, dark, ink(np.abs(r - 0.042) - 0.01))
+    p, q = 0.5 - np.abs(a), 0.5 - np.abs(b)  # from the corner between four stars: four brown lozenges round a small one
+    for m, n, s in ((0.142, 0, 0.1), (0, 0.142, 0.1), (0, 0, 0.034)):
+        c = paint(c, brown, ink(np.abs(p - m) + np.abs(q - n) - s))
+    for m, n in ((0.5, 0.0), (0.0, 0.5)):  # and one more where two stars come close
+        k = np.abs(p - m) + np.abs(q - n)
+        c = paint(c, brown, ink(k - 0.056))
+    c = paint(c, blue, ink(np.abs(np.abs(p - q) - 0.0) - 0.007) * ink(0.2 - p - q) * ink(p + q - 0.3))
+    ident = (np.floor(y * 4) * 4 + np.floor(x * 4)).astype(np.int32)
+    c = c * (pick(16, 0.93, 1.05)[ident] * (0.92 + 0.16 * noise(10, 4)))[..., None]
+    e = np.minimum(np.minimum((x * 4) % 1, 1 - (x * 4) % 1), np.minimum((y * 4) % 1, 1 - (y * 4) % 1)) * 0.15
+    c = paint(c, lin(np.float32((150, 146, 136)) / 255), step(0.0013, 0.0004, e) * 0.75)
+    lean = (rng.random(16) - 0.5)[ident] * ((x * 4) % 1 - 0.5) * 0.3
+    return c, 0.8 * step(0.0, 0.0022, e) + 0.1 * lean + 0.04 * noise(20, 3)
+
+
+def roughcast():  # render thrown on by hand: lumps of one to four centimetres. Made here, not a scan.
+    n, metres = 1024, 1.6
+    p = rng.random((9000, 2)) * metres
+    r = (0.006 + 0.013 * rng.random(9000) ** 2.2).astype(np.float32)
+    q = np.concatenate([p + np.array([i, j]) * metres for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    keep = np.all((q > -0.06) & (q < metres + 0.06), 1)
+    big = np.tile(r, 9)[keep]
+    lift = np.tile(rng.random(9000).astype(np.float32) * 0.006, 9)[keep]
+    a = (np.arange(n) + 0.5) / n * metres
+    x, y = np.meshgrid(a, a)
+    d, k = cKDTree(q[keep]).query(np.stack([x.ravel(), y.ravel()], 1), k=9, workers=-1)
+    lump = np.sqrt(np.maximum(big[k] ** 2 - d**2, 0)) * 0.8 + lift[k] * (d < big[k])
+    h = fit(blur(lump.max(1).reshape(n, n).astype(np.float32), 1.1) + 0.003 * noise(60, 3, n))
+    h = unit(h, 0.5, 99.8)
+    pit = np.clip((blur(h, 14) - h) * 1.7, 0, 1)
+    c = (0.8 - 0.42 * pit) * (0.96 + 0.08 * noise(9, 4))
+    return c[..., None] * np.array([1.0, 0.99, 0.965], np.float32), h
+
+
 def glazed():  # white glazed tiles, 20 x 12 cm, in straight rows
     x, y = grid()
     ident = (np.floor(y * 10) * 6 + np.floor(x * 6)).astype(np.int32)
@@ -876,6 +972,9 @@ MATERIALS = {
     "gtile": (glazed, (GREY, GREY, GREY)),
     "rubble": (rubble, (0.46, 0.4, 0.31)),
     "cubes": (cubes, (0.4, 0.375, 0.335)),
+    "lozenge": (lozenge, None),
+    "rosette": (rosette, None),
+    "roughcast": (roughcast, (GREY, GREY, GREY)),
 }
 LEAVES = ["oak", "plane", "pine", "eucalypt", "olive", "cypress", "palm", "vine", "shrub", "lime", "ginkgo"]
 

@@ -598,10 +598,11 @@ inline const char* const OBJ_FS = R"GLSL(
             if (flaky) b.xy = mix(vec2(.5), b.xy, .13);
             alb = t.rgb * col;
             gloss = b.a;
-            if (gGrid) {  // square tiles with wide joints that have gone dark
+            if (gGrid) {  // square tiles with wide joints: gone dark between white tiles, light between dark ones
                 vec2 q = abs(fract(uv * vec2(6., 10.)) - .5), px = (abs(gx) + abs(gy)) * vec2(6., 10.);
                 vec2 l = ss2(.5 - .028 - px * .7, .5 - .028 + px * .7, q);
-                alb *= 1. - .62 * max(l.x, l.y) * min(1., .056 / max(max(px.x, px.y), .056) * 1.25);
+                float seam = max(l.x, l.y) * min(1., .056 / max(max(px.x, px.y), .056) * 1.25);
+                alb = lum(col) < .3 ? mix(alb, vec3(.36, .33, .28), .7 * seam) : alb * (1. - .62 * seam);
             }
             if (slabs) {  // stone facing: each slab a shade of its own, fine open joints that drip
                 vec2 q = vUV * vec2(1., 2.), id = floor(q), e = abs(fract(q) - .5), px = fw * vec2(1., 2.);
@@ -694,11 +695,11 @@ inline const char* const OBJ_FS = R"GLSL(
         alb *= mix(1., .72 + .56 * r, ss(90., 30., eye));
         alb = mix(alb, vec3(.17, .155, .12) * (.6 + t.r * 1.5), old * (.28 + .3 * n2));
     }
-    if (upright && (vM < 4 || is(9, 10) || is(13, 22) || is(23, 24))) {
+    if (upright && (vM < 4 || is(9, 10) || is(13, 22) || is(23, 24) || vM > 27)) {
         // Weather. How worn a wall is comes with it; the rest is where water runs, splashes and stays.
         float old = sat((1. - vC.a) * 1.25), h = overGround(P + gFace * .8), y = P.y,
               u = dot(P, vec3(gFace.z, 0., -gFace.x));
-        bool glazed = vM == 9 || vM == 23, soft = vM == 0 || vM == 13;
+        bool glazed = vM == 9 || vM == 23 || is(28, 29), soft = vM == 0 || is(13, 30);
         float run = textureLod(uNoise, vec2(u * .113, y * .011), 0.).r * .42 +
                     textureLod(uNoise, vec2(u * .37, y * .017), 0.).g * .33 +
                     textureLod(uNoise, vec2(u * .87 + .4, y * .031), 0.).r * .25,

@@ -51,8 +51,7 @@ void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, float hig
     for (float x = -.5f; x < .5f; x += .1111f) R(x, x + .0025f, -.5f, .5f, Color(206, 210, 214), .004f);
 }
 // The old street lantern on a curled bracket.
-void wallLantern(Mesh& m, const Wall& q, float u, float z) {
-    const Color iron(30, 32, 34);
+void wallLantern(Mesh& m, const Wall& q, float u, float z, Color iron) {
     m.tube(q.P(u, z - .55f, .02f), q.P(u, z + .1f, .02f), .018f, .018f, 6, M_STEEL, iron);
     m.tube(q.P(u, z, .02f), q.P(u, z + .06f, .68f), .016f, .014f, 6, M_STEEL, iron);
     vec3 last = q.P(u, z - .5f, .03f);

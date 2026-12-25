@@ -37,6 +37,9 @@ static bool faceNamed(const std::string& n, Face& f) {
         {"glazedbrick", {M_GTILE, {236, 234, 229}, .91f, 1.72f}},
         {"mosaic", {M_GTILE, {150, 130, 110}, 7, 4.2f}},
         {"azulejo", {M_AZULEJO, {238, 241, 246}, 1, 1}},
+        {"lozenge", {M_LOZENGE, {238, 241, 246}, 1, 1}},
+        {"rosette", {M_ROSETTE, {232, 230, 224}, 1, 1}},
+        {"roughcast", {M_CAST, {238, 236, 230}, 1, 1}},
         {"brick", {M_BRICK, {190, 130, 104}, 1, 1}},
         {"ashlar", {M_ASHLAR, {214, 206, 192}, 1, 1}},
         {"rubble", {M_RUBBLE, {238, 232, 220}, 1, 1}},
@@ -1296,21 +1299,30 @@ static Ring footOf(const Building& b, const Look& k) {
     }
     return r;
 }
+static float riseOf(const Look& k) {  // how far the walls go on above the last storey
+    return k.eave == E_PARAPET ? .62f : k.eave == E_STONE ? .7f : 0.f;
+}
 void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
-    const Look k = lookOf(b);
+    const Look k = [&] {
+        Look q = lookOf(b);
+        if (const float top = elevationTop(w, b); top > 0) q.h.back() += top - b.base - q.top() - riseOf(q);
+        return q;
+    }();
     const Job j{w, b, k, m, detail};
     const int n = int(b.fp.size()), floors = int(k.h.size());
     const float top = b.base + k.top();
     const Color white(240, 239, 235);
     const bool far = !detail && b.notes.empty() && length(b.c) > 700;  // the shader paints the windows of these
-    float rise = 0;                                                    // how far the walls go on above the last storey
-    if (k.eave == E_PARAPET) rise = .62f;
-    if (k.eave == E_STONE) rise = .7f;
+    const float rise = riseOf(k);
     const Look& all = k;
     const Ring foot = k.jetty > 0 ? footOf(b, k) : b.fp;
     for (int i = 0; i < n; i++) {
         const Wall wl(b.fp[size_t(i)], b.fp[size_t(i + 1) % b.fp.size()]);
         if (wl.L < .05f) continue;
+        if (const Elevation* e = elevationOf(b, i)) {
+            meshElevation(w, b, m, wl, *e, detail);
+            continue;
+        }
         const Wall low(foot[size_t(i)], foot[size_t(i + 1) % foot.size()]);
         Look own;  // a side may be faced differently from the front
         const auto other = b.notes.empty() ? b.notes.end() : b.notes.find("walls" + std::to_string(i));
@@ -1337,7 +1349,7 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
             }
             const Row row = layOut(rowAt(rows, 1), k, k.h.back(), wl.L);
             const Face& f = k.wall(1);
-            const Color c = f.mat == M_AZULEJO                       ? Color(176, 192, 220)
+            const Color c = f.mat == M_AZULEJO || f.mat == M_LOZENGE ? Color(176, 192, 220)
                             : f.mat == M_RUBBLE || f.mat == M_ASHLAR ? Color(200, 193, 182)
                                                                      : f.c;
             const int lv = floors - (z > b.base ? 1 : 0);
@@ -1531,6 +1543,7 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
 
 // ---------------------------------------------------------------- for the rest of the town
 bool homeSign(const World& w, const Building& b, vec2 near, Sign& s) {
+    if (elevationOf(b, b.front)) return false;  // its letters belong to the drawn front
     const Look k = lookOf(b);
     float best = 1e9f;
     for (int i = 0; i < int(b.fp.size()); i++) {

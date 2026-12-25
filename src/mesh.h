@@ -35,6 +35,9 @@ enum Mat : uint8_t {
     M_CUBES,     // granite cubes of the pavements
     M_DOLL,      // paint of the doll in the playground: her front and everything small;
     M_DOLLBACK,  // her back. Alpha tells how open to the sky each point is, see figures.h
+    M_LOZENGE,   // blue and white wall tiles with a pattern of lozenges
+    M_ROSETTE,   // grey-blue and brown ones with stars
+    M_CAST,      // rough-cast: render with lumps the size of a hazelnut
     MAT_TEXTURED,
     M_PLAIN = 32,
     M_GLASS,

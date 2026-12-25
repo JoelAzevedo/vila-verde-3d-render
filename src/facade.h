@@ -76,7 +76,7 @@ void eaveTiles(Mesh& m, vec3 a, vec3 b, vec3 out, Color c, float step = .21f);
 void tilePicture(Mesh& m, const Wall& q, float u, float z, float wide, float high);
 void roofLantern(Mesh& m, const Ring& r, float eave, float pitch);
 void meshLibrary(const World& w, const Building& b, Mesh& m);  // library.cpp
-void wallLantern(Mesh& m, const Wall& q, float u, float z);
+void wallLantern(Mesh& m, const Wall& q, float u, float z, Color iron = {30, 32, 34});
 void meshCourt(const World& w, const Building& b, Mesh& m);  // court.cpp
 Ring courtOutline();
 Ring courtTerrace();  // the level pavement beside it
@@ -104,10 +104,11 @@ void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out);
 bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
 // street.cpp
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f);
-void dollSlide(const Site& s);      // doll.cpp
-void wovenFountain(const Site& s);  // fountain.cpp
-void steelBlades(const Site& s);    // blades.cpp
-void oldGateway(const Site& s);     // gateway.cpp: the portal on the green and what stands round it
+bool kerbside(const Site& s, const std::string& model, const GeoFeature* f);  // kerbside.cpp
+void dollSlide(const Site& s);                                                // doll.cpp
+void wovenFountain(const Site& s);                                            // fountain.cpp
+void steelBlades(const Site& s);                                              // blades.cpp
+void oldGateway(const Site& s);  // gateway.cpp: the portal on the green and what stands round it
 void stoneTrough(const Site& s);
 void boulder(const Site& s, float size);
 void plankBench(const Site& s, float half);
@@ -138,6 +139,12 @@ void meshFireStation(const World& w, const Building& b, Mesh& m, int part);  // 
 void meshAvenue(const World& w, const Building& b, Mesh& m, int part);       // avenue.cpp
 Ring avenueOutline(int part);
 Ring fireOutline(int part);
+// elevation.cpp: fronts that were measured piece by piece, data/fronts.txt
+struct Elevation;
+const Elevation* elevationOf(const Building& b, int side);
+float elevationTop(const World& w, const Building& b);  // where its walls end, above the sea; 0 if nothing says so
+void meshElevation(const World& w, const Building& b, Mesh& m, const Wall& q, const Elevation& e, bool detail);
+void elevationLights(const World& w, std::vector<vec4>& out);  // the lanterns on them, for the night
 
 // parish.cpp
 void meshParishChurch(const World& w, const Building& b, Mesh& m);

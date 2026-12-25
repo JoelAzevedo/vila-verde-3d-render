@@ -781,12 +781,19 @@ void World::props() {
     }
     for (auto& r : roads)
         for (auto& b : r.bays)
-            for (float s = b.from + (b.depth < 3 ? 3.1f : 1.5f); s < std::min(b.to, r.len) - 1.2f;
-                 s += b.depth < 3 ? 5.6f : 2.45f) {
+            for (float room = std::min(b.to, r.len) - b.from,
+                       step = b.lean > 0 ? room / std::max(1.f, std::round(room / b.step())) : b.step(),
+                       s = b.from + (b.lean > 0    ? step / 2
+                                     : b.depth < 3 ? 3.1f
+                                                   : 1.5f);
+                 s < b.from + room - 1.2f; s += step) {
                 vec2 d;
+                const float out = b.depth < 3 ? 1.05f : 2.45f;
                 const vec2 m = roadPoint(r, s, &d), n = perpL(d) * b.side,
-                           p = m + n * (r.hw + (b.depth < 3 ? 1.05f : 2.45f));
-                const vec2 h = b.depth < 3 ? d : n * (g.chance(.75f) ? 1.f : -1.f);
+                           p = m + n * (r.hw + out) + d * (b.lean * out);
+                const vec2 h = b.depth < 3  ? d
+                               : b.lean > 0 ? n + d * b.lean  // nobody turns round to back into a slanting bay
+                                            : n * (g.chance(.75f) ? 1.f : -1.f);
                 bool clear = !(occ.get(p) & OC_BUILD) && (occ.get(p) & OC_ROAD);
                 for (auto& t : drawn) clear &= t.kind != "tree" || length(t.c - p) > 2.1f;
                 if (clear && g.chance(.66f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));

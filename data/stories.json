@@ -197,7 +197,7 @@
     "name": {"en": "Praça da República", "pt": "Praça da República"},
     "line": {"en": "Where the town grew", "pt": "Onde a vila cresceu"},
     "at": [66, 236], "up": 3.6,
-    "view": [48.5, 203, 2.2, 78, 262, 4.5],
+    "view": [50.7, 201.9, 1.85, 79.5, 256, 4.5],
     "events": [
       {
         "when": "1855",

@@ -48,6 +48,9 @@ struct Road {
     std::vector<float> w;             // half width at each vertex, less where a building stands close
     struct Bay {
         float side, depth, from, to;  // 1 left, -1 right; metres, the last two along the street
+        float lean = 0;               // slanting bays: metres along the street for each metre away from it
+        float each = 0;               // from one bay to the next, where it was measured
+        float step() const { return each > 0 ? each : depth < 3 ? 5.6f : 2.45f * std::sqrt(1 + lean * lean); }
     };
     std::vector<Bay> bays;  // parking between the carriageway and the pavement
     bool across = false;    // setts laid straight across the street, not in a herringbone

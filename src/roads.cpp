@@ -164,10 +164,17 @@ void World::parseRoads() {
                 gone = d.f->is("drop", "1");
                 r.hw = d.f->num("width", 2 * r.hw) / 2;
                 r.walk = d.f->num("walk", r.walk);
-                std::istringstream list(d.f->get("bays"));  // "left 5 212 327 right 2 0 400"
-                std::string side;
-                for (Road::Bay b{}; list >> side >> b.depth >> b.from >> b.to;) {
+                std::istringstream list(d.f->get("bays"));  // "left 5 212 327 right 2 0 400"; "left 5/33@2.6" slants
+                std::string side, deep;
+                for (Road::Bay b{}; list >> side >> deep >> b.from >> b.to;) {
                     b.side = side == "left" ? 1.f : -1.f;
+                    b.depth = std::strtof(deep.c_str(), nullptr);
+                    const size_t slash = deep.find('/');
+                    b.lean = slash == std::string::npos
+                                 ? 0
+                                 : std::tan(std::strtof(deep.c_str() + slash + 1, nullptr) * PI / 180);
+                    const size_t pitch = deep.find('@');
+                    b.each = pitch == std::string::npos ? 0 : std::strtof(deep.c_str() + pitch + 1, nullptr);
                     r.bays.push_back(b);
                 }
                 r.across = d.f->is("laid", "across");
@@ -543,7 +550,18 @@ void World::surfaces() {
             for (float s = b.from; s < b.to - .5f; s += 6) l.push_back(roadPoint(r, s));
             l.push_back(roadPoint(r, std::min(b.to, r.len)));
             if (l.size() < 2) continue;
-            bays.push_back(beside(l, 0, b.side * (r.hw + b.depth)));
+            if (b.lean > 0) {  // both ends slant like the bays do
+                Ring q, far;
+                for (float s = b.from; s < b.to + 5.9f; s += 6) {
+                    vec2 d;
+                    const vec2 a = roadPoint(r, std::min(s, b.to), &d), n = perpL(d) * b.side;
+                    q.push_back(a + n * (r.hw - .05f));
+                    far.push_back(a + n * (r.hw + b.depth) + d * (b.lean * b.depth));
+                }
+                q.insert(q.end(), far.rbegin(), far.rend());
+                makeCCW(q);
+                bays.push_back(toPath(q));
+            } else bays.push_back(beside(l, 0, b.side * (r.hw + b.depth)));
             if (r.walk > 0) wedges[WALK].push_back(beside(l, 0, b.side * (r.hw + b.depth + r.walk), r.walk));
         }
         if (r.roundabout && r.closed) {
@@ -780,7 +798,7 @@ void World::surfaces() {
     }
     drapeAll(foot, cSurf, M_PAVER, Color(232, 228, 220), .02f);
     drapeAll(trail, cSurf, M_GRAVEL, Color(214, 196, 166));
-    drapeAll(cycle, cSurf, M_ASPHALT, Color(206, 208, 214), .01f);
+    drapeAll(cycle, cSurf, M_ASPHALT, Color(182, 184, 190), .01f);
     const float KERB = .13f;
     const Color kerb(205, 202, 196);
     const Paths town = circlePath(900, 90);  // granite cubes in the town, slabs outside it
@@ -794,7 +812,7 @@ void World::surfaces() {
     paveCubes(intersect(plain, town), KERB);
     drapeAll(subtract(plain, town), cSurf, M_PAVER, Color(222, 219, 212), KERB);
     layDeck(deck(), own, cSurf, M_GRANITE, SLABS, KERB);
-    drapeAll(intersect(ride, circle), cOver, M_ASPHALT, Color(206, 208, 214), KERB + .008f);
+    drapeAll(intersect(ride, circle), cOver, M_ASPHALT, Color(182, 184, 190), KERB + .008f);
     pRide = ride;
     // kerbstones: a strip of pale granite where the pavement meets the carriageway
     drapeAll(intersect(intersect(inflate(intersect(hard, circlePath(1050, 60)), .17f), unite(walk, own)), circle),
@@ -816,9 +834,10 @@ void World::surfaces() {
                     std::vector<float> t;
                     ter.splitLine(e[0], e[1], t);
                     vec2 n = perpR(normalize(e[1] - e[0]));
-                    Mesh& o = cSurf[size_t(chunkOf(m))];
                     for (size_t s = 0; s + 1 < t.size(); s++) {
                         vec2 a = mix(e[0], e[1], t[s]), b = mix(e[0], e[1], t[s + 1]);
+                        // each piece belongs to the square it lies in, or a long kerb would go when its middle does
+                        Mesh& o = cSurf[size_t(chunkOf(mix(a, b, .5f)))];
                         float ha = ter.at(a), hb = ter.at(b);
                         o.quad(toWorld(a, ha - .06f), toWorld(b, hb - .06f), toWorld(b, hb + h), toWorld(a, ha + h),
                                {n.x, 0, -n.y}, M_GRANITE, c, {0, 0}, {length(b - a), h});
@@ -829,6 +848,7 @@ void World::surfaces() {
                             const vec2 a = mix(e[0], e[1], u / L), d = normalize(e[1] - e[0]), in = -n;
                             const float z = ter.at(a) + h + .0105f;
                             const Color j(96, 92, 84);
+                            Mesh& o = cSurf[size_t(chunkOf(a))];
                             o.quad(toWorld(a - d * .004f, z), toWorld(a + d * .004f, z),
                                    toWorld(a + d * .004f + in * .17f, z), toWorld(a - d * .004f + in * .17f, z),
                                    {0, 1, 0}, M_PLAIN, j, {0, 0}, {1, 1});
@@ -848,9 +868,25 @@ void World::surfaces() {
     edges(rim, KERB, kerb);
     edges(pIsland, .22f, kerb);
     edges(ring, .05f, kerb);
-    drapeAll(subtract(pBed, inflate(subtract(circle, pBed), .09f)), cSurf, M_GRASS, Color(150, 166, 108), .12f);
-    drapeAll(subtract(soilBed, inflate(subtract(circle, soilBed), .09f)), cSurf, M_SOIL, Color(178, 172, 160), .12f);
-    drapeAll(intersect(inflate(subtract(circle, beds), .09f), beds), cSurf, M_CONCRETE, Color(196, 193, 186), .15f);
+    // Beds with kerbstones of their own, as wide as the notes say, round pale trodden earth or grass.
+    Paths stones, trodden, turf;
+    for (auto& d : drawn) {
+        const float rim = d.kind == "bed" ? d.f->num("rim", 0) : 0;
+        if (rim <= 0) continue;
+        const Paths own = intersect({toPath(d.r)}, beds), in = intersect(inflate(own, -rim), own);
+        for (auto& q : subtract(own, in)) stones.push_back(q);
+        for (auto& q : in) (d.f->is("look", "soil") ? trodden : turf).push_back(q);
+    }
+    const Paths wide = unite(unite(stones, trodden), turf);
+    drapeAll(unite(trodden), cSurf, M_CONCRETE, Color(206, 182, 150), .115f);
+    drapeAll(unite(turf), cSurf, M_GRASS, Color(150, 166, 108), .115f);
+    drapeAll(unite(stones), cSurf, M_GRANITE, Color(208, 205, 198), .15f);
+    drapeAll(subtract(subtract(pBed, inflate(subtract(circle, pBed), .09f)), wide), cSurf, M_GRASS,
+             Color(150, 166, 108), .12f);
+    drapeAll(subtract(subtract(soilBed, inflate(subtract(circle, soilBed), .09f)), wide), cSurf, M_SOIL,
+             Color(178, 172, 160), .12f);
+    drapeAll(subtract(intersect(inflate(subtract(circle, beds), .09f), beds), wide), cSurf, M_CONCRETE,
+             Color(196, 193, 186), .15f);
     edges(beds, .15f, Color(190, 187, 180));
     pBed = beds;
     pCarriage = asphalt;
@@ -892,11 +928,15 @@ void World::surfaces() {
                 put(q, cOver, M_GRANITE,
                     Color(222, 219, 211).scale(.92f + .12f * hash2(int(t * 7), int(r.id & 1023), 1)), .004f, d, 1);
             }
-            for (float t = y.from + .3f; t < end; t += w < 3 ? 5.6f : 2.45f) {
+            // Whole bays between one tree and the next; a line where one bay ends and another begins.
+            const float room = end - y.from,
+                        step = y.lean > 0 ? room / std::max(1.f, std::round(room / y.step())) : y.step();
+            for (float t = y.from + (y.lean > 0 ? step : .3f); t < end - (y.lean > 0 ? .6f : 0.f); t += step) {
                 vec2 d;
-                const vec2 a = roadPoint(r, t, &d), n = perpL(d) * side;
-                Ring q = {a + n * (r.hw + .18f) - d * .055f, a + n * (r.hw + .18f) + d * .055f,
-                          a + n * (r.hw + w - .05f) + d * .055f, a + n * (r.hw + w - .05f) - d * .055f};
+                const vec2 a = roadPoint(r, t, &d), n = perpL(d) * side, far = d * (y.lean * w),
+                           half = d * (.055f * std::sqrt(1 + y.lean * y.lean));
+                Ring q = {a + n * (r.hw + .18f) - half, a + n * (r.hw + .18f) + half,
+                          a + n * (r.hw + w - .05f) + far + half, a + n * (r.hw + w - .05f) + far - half};
                 makeCCW(q);
                 put(q, cOver, M_CALCADA, Color(255, 253, 246), .004f, n, .48f);
             }

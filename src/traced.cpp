@@ -39,17 +39,52 @@ void World::drawnAreas() {
         if (d.kind == "street" && d.f->is("moved", "1"))  // drawn along the middle of the lane as the photo shows it
             for (auto& w : osm.ways) {
                 if (w.id != std::atoll(d.f->get("way").c_str())) continue;
+                Ring to = d.r;
+                std::vector<float> run = {0};  // how far along that line each of its corners lies
+                auto measure = [&] {
+                    run.resize(1);
+                    for (size_t k = 1; k < to.size(); k++) run.push_back(run[k - 1] + length(to[k] - to[k - 1]));
+                };
+                auto along = [&](vec2 p) {
+                    float best = 1e9f, s = 0;
+                    for (size_t k = 0; k + 1 < to.size(); k++) {
+                        float t = 0;
+                        const float q = distToSegment(p, to[k], to[k + 1], &t);
+                        if (q < best) best = q, s = lerp(run[k], run[k + 1], t);
+                    }
+                    return s;
+                };
+                measure();
+                if (along(osm.nodes[w.refs[0]].p) > along(osm.nodes[w.refs.back()].p)) {
+                    std::reverse(to.begin(), to.end());
+                    measure();
+                }
+                // The points of the map between both ends move onto the line; its corners become points of the way.
+                std::vector<std::pair<float, int64_t>> on;
+                const float s0 = along(osm.nodes[w.refs[0]].p), s1 = along(osm.nodes[w.refs.back()].p);
                 for (size_t i = 1; i + 1 < w.refs.size(); i++) {
                     vec2& p = osm.nodes[w.refs[i]].p;
-                    vec2 to = p;
-                    float best = 1e9f;
-                    for (size_t k = 0; k + 1 < d.r.size(); k++) {
-                        float t = 0;
-                        const float q = distToSegment(p, d.r[k], d.r[k + 1], &t);
-                        if (q < best) best = q, to = mix(d.r[k], d.r[k + 1], t);
-                    }
-                    p = to;
+                    const float s = along(p);
+                    size_t k = 0;
+                    while (k + 2 < run.size() && run[k + 1] < s) k++;
+                    p = mix(to[k], to[k + 1], (s - run[k]) / std::max(1e-3f, run[k + 1] - run[k]));
+                    on.push_back({s, w.refs[i]});
                 }
+                static int64_t fresh = -5000000;
+                for (size_t k = 0; k < to.size(); k++) {
+                    if (run[k] < s0 + 1.5f || run[k] > s1 - 1.5f) continue;
+                    if (std::any_of(on.begin(), on.end(), [&](auto& q) { return std::fabs(q.first - run[k]) < 1; }))
+                        continue;
+                    OsmNode n;
+                    n.p = to[k];
+                    osm.nodes[--fresh] = n;
+                    on.push_back({run[k], fresh});
+                }
+                std::stable_sort(on.begin(), on.end(), [](auto& a, auto& b) { return a.first < b.first; });
+                const int64_t head = w.refs[0], tail = w.refs.back();
+                w.refs = {head};
+                for (auto& q : on) w.refs.push_back(q.second);
+                w.refs.push_back(tail);
             }
         drawn.push_back(std::move(d));
     }

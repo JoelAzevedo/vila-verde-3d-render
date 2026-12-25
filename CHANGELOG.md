@@ -11,6 +11,38 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.11.0
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.11.0/vila-verde-2.11.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.11.0/vila-verde-2.11.0-windows.exe)
+
+**Português**
+
+- **Treze casas da Praça da República, medidas e desenhadas peça a peça**, da farmácia à pastelaria da esquina norte. Cada moldura,
+  porta, guarda de varanda, caleira, degrau, toldo e lanterna está no seu sítio, com um erro de cerca de 10 cm: os azulejos azuis
+  da farmácia, a frente de ripas de madeira, o azulejo laranja, as varandas vermelhas, os beirais de madeira.
+- **A rua em frente a elas estava até quatro metros ao lado.** Foi medida de novo: a faixa entre duas linhas de granito, o
+  estacionamento em fila junto às casas e em espinha do lado do jardim, os plátanos nos seus canteiros de terra, o passeio de
+  cubos e a ciclovia.
+- **O que lá está na rua**: a sala de vidro do restaurante, a esplanada da pastelaria com cordas e iucas, os canteiros com sebes
+  à entrada da Rua Professor Elísio Moura, parquímetros, sinais, a passadeira e a curva do topo norte.
+- As ruas desenhadas sobre a fotografia aérea seguem agora todas as curvas da linha traçada, e os carros também.
+- Os lancis compridos deixavam de se ver de lado quando o meio deles saía da imagem. Já não acontece.
+
+**English**
+
+- **Thirteen houses of Praça da República, measured and drawn piece by piece**, from the pharmacy to the pastry shop at the northern
+  corner. Every frame, door, balcony railing, gutter, step, awning and lantern is in its place, to about 10 cm: the blue tiles of
+  the pharmacy, the front of wooden slats, the orange tiles, the red balconies, the wooden eaves.
+- **The street before them stood up to four metres to one side.** It was measured again: the carriageway between two lines of
+  granite, cars in a row beside the houses and in slanting bays beside the park, the planes in their beds of earth, the pavement of
+  small cubes and the cycle path.
+- **What stands in that street**: the glass room of the restaurant, the deck of the pastry shop with its ropes and yuccas, the beds
+  with clipped hedges at the mouth of Rua Professor Elísio Moura, ticket machines, signs, the crossing and the bend at the northern end.
+- Streets drawn on the aerial photo now follow every bend of the traced line, and so do the cars.
+- Long kerbs used to lose their side when their middle left the picture. They no longer do.
+
 ## 2.10.1
 
 2026-12-25 ·

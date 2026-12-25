@@ -538,11 +538,21 @@ void ticketMachine(const Site& s) {
     plate(t, .04f, oblong(0, 2.35f, .24f, .22f, .02f), .012f, M_STEEL, SIGN_BLUE);
     plainLetters(t.m, "P", t.P(.043f, -.11f, 2.2f), t.D(0, 1), {0, 1, 0}, .28f, PLATE);
 }
-void steelDrum(const Site& s) {  // a waste bin sunk into the ground
-    s.box(0, 0, .6f, .6f, -.1f, .06f, M_CONCRETE, Color(176, 172, 164));
-    s.turned(0, 0, {{.33f, .06f}, {.33f, .92f}, {.35f, .94f}, {.35f, 1.0f}, {.2f, 1.06f}, {0, 1.07f}}, s.fine ? 28 : 12,
-             M_ALLOY, Color(176, 180, 182));
-    s.box(.33f, 0, .02f, .16f, .66f, .84f, M_PLAIN, Color(30, 31, 33));
+void steelDrum(const Site& s, float big) {  // a waste bin sunk into the ground; the large ones stand on a dark lid
+    if (big > 1.1f) {
+        s.box(0, 0, .95f, .95f, -.1f, .15f, M_CONCRETE, Color(168, 166, 160));
+        s.box(0, 0, .9f, .9f, .15f, .162f, M_METAL, Color(66, 68, 72));
+    } else s.box(0, 0, .6f, .6f, -.1f, .06f, M_CONCRETE, Color(176, 172, 164));
+    const float r = .33f * big, z = big > 1.1f ? .15f : 0, tall = big > 1.1f ? 1.16f : 1;
+    s.turned(0, 0,
+             {{r, z + .06f},
+              {r, z + .92f * tall},
+              {r + .02f, z + .94f * tall},
+              {r + .02f, z + 1.0f * tall},
+              {r * .6f, z + 1.06f * tall},
+              {0, z + 1.07f * tall}},
+             s.fine ? 28 : 12, M_STEEL, Color(170, 174, 176));
+    s.box(r, 0, .02f, .16f, z + .66f, z + .84f, M_PLAIN, Color(30, 31, 33));
 }
 
 // ---------------------------------------------------------------- before the secondary school, in car parks and
@@ -729,8 +739,8 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "fireman") fireman(s);
     else if (model == "advert board") advertBoard(s);
     else if (model == "ticket machine") ticketMachine(s);
-    else if (model == "steel drum") steelDrum(s);
-    else return false;
+    else if (model == "steel drum") steelDrum(s, f ? f->num("size", 1) : 1);
+    else return kerbside(s, model, f);
     return true;
 }
 // Level ground held up by walls, at a height above the sea that the notes give: the pavement before a row of shops on a

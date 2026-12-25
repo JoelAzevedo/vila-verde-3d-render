@@ -78,8 +78,8 @@ Outside the model the areas are only painted onto the relief, one colour for eac
 
 ## Traced by eye on the aerial photo of 2025
 
-`data/traced.geojson` has 5,934 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
-Direção-Geral do Território publishes under CC BY 4.0: 1,118 building outlines with their roofs, 1,417 single trees, car
+`data/traced.geojson` has 8,249 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,304 building outlines with their roofs, 2,091 single trees, car
 parks, lawns, fields, vineyards, pools, solar panels, garden walls, and the beds, walls and paving strips of Praça do
 Município. The photo itself was not copied into the repository.
 
@@ -128,13 +128,42 @@ share one long balcony of iron scrolls, and another tall window.
 
 A balcony written as `B5!` has a tray of concrete above it, the shape of the balcony once more.
 
+### Fronts drawn piece by piece
+
+Thirteen houses on the west side of Praça da República, from the pharmacy to the pastry shop at the northern corner, follow
+`data/fronts.txt` instead of such notes. There every frame, leaf, railing, step, gutter and lantern has its own place in metres:
+first along the front from its left end, then above the pavement. A building takes a front with the property `drawn0` = its name,
+for the first side of its outline; the other sides and the roof keep their notes. `src/elevation.cpp` draws it.
+
+The sizes come from street pictures of May 2024. Edges that are known to be level or upright, or to repeat, gave the place, the
+direction and the height of the camera, and with those a point of the picture becomes metres on the wall. Two or three pictures of
+each front agree to about 10 cm. What the shops show behind the glass is made up, posters are plain sheets of colour, and
+shop names are set in plain letters, without logos.
+
+| Word | What it makes |
+|---|---|
+| `front NAME LENGTH` | Begins a front: `top`, the height of its walls; `foot`, how far it reaches below the pavement; `wear` |
+| `skin u0 u1 z0 z1 o FACE` | A wall: from where to where, how high, how far it stands out. Openings are cut out of it by themselves |
+| `window`, `door`, `shop`, `shutter`, `vent`, `void`, `hole` | An opening `u0 u1 z0 z1`. `in` is how deep it sits, `trim` the width of its frame of stone, `proud` how far that stands out; `rise` makes an arch, `cols`, `rows`, `fan`, `bars` divide it, `blind` closes part of it, `leaves` and `panels` belong to doors, `look` and `kind` choose what is behind the glass |
+| `box`, `plate`, `mould` | A block; a flat piece with a free outline; a profile that runs along the front, such as a cornice |
+| `balcony`, `rail` | A slab with its profile and railing; a railing alone |
+| `iron NAME`, `stroke` | The pattern of a railing, one cell of it, as strokes of flat iron |
+| `letters`, `awning`, `lamp`, `leaf`, `cooler` | Words in plain letters; awnings; lanterns on a bracket; louvred shutters that stand open; air conditioners |
+| `pipe`, `gutter`, `tiles`, `wire` | Downpipes; gutters; a row of roof tiles; cables from one point to another |
+| `stone`, `joinery`, `doors`, `irons`, `pointing`, `wear` | What the pieces after them are made of |
+| `plane` | Moves the pieces after it in or out |
+| `again N du= dz= { … }` | Repeats what stands in the braces, one step further each time |
+
+A FACE is a material and a colour, such as `granite#c0bbb0`. The materials are those of `walls`, and besides them `rosette`,
+`lozenge` (two patterns of old wall tiles) and `roughcast`.
+
 ### Streets and gardens
 
 | Kind | What it does |
 |---|---|
-| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way), `surface`, `laid` for the direction of the setts, `moved` if the line itself replaces the mapped one |
+| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way; `5.4/33` lets the bays slant by 33 degrees, `@2.8` sets the distance from one to the next), `surface`, `laid` for the direction of the setts, `moved` if the line itself, with all its corners, replaces the mapped one |
 | `cubes` | Shade of the granite cubes on the pavements inside it |
-| `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge; traffic islands; painted lines with a `dash` |
+| `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge, with `rim` one of granite as wide as it says, and with `look` = `soil` bare earth; traffic islands; painted lines with a `dash` |
 | `inset`, `sign` | Cubes of another colour let into a street, for crossings, or other paving: `look` is `white`, `concrete`, `slabs`, `asphalt` or `cubes`; the sign beside a crossing |
 | `redo`, `noarea` | Nothing that follows from the map is drawn here: a junction that is drawn by hand instead; the car park or pitch of the map that holds this point is left out |
 | `court` | Playing field with the lines of its game: `sport` is `soccer`, `handball`, `basketball`, `tennis` or `none`; `colour` |
@@ -145,7 +174,7 @@ A balcony written as `B5!` has a tray of concrete above it, the shape of the bal
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
 | `platform` | A raised floor at `top` metres above the sea, on a wall of `look`; `rail` lists the edges that have a railing |
 | `roofbox`, `solar`, `pool`, `canopy` | What stands on a roof; solar panels, which lie flat on a sloping roof; swimming pools; roofs on posts |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up), `glass terrace`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp` and `src/station.cpp` |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up), `glass terrace`, `rope terrace`, `no entry`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp`, `src/kerbside.cpp` and `src/station.cpp` |
 | `hedge`, `shrubs`, `lilies`, `flowers` | Clipped hedges, along a line or over a whole area; loose bushes; beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
 | `noway`, `nosign` | No street, or no sign and no bus stop, is put here by the program |
@@ -165,8 +194,15 @@ the promenade behind it 6.5 m. The trunks of the 61 planes, the crossings, lamps
 were read from the same pictures, to about half a metre.
 
 The crowns and the trees beside the promenade come from close-ups of the aerial photo, one by one. The two agree: three
-trees that the street pictures show clearly stand within a metre of their crowns in the photo. The 17 planes along Praça da República were placed in one
-row with equal steps, between the ends that the photo shows, after two pictures of May 2024.
+trees that the street pictures show clearly stand within a metre of their crowns in the photo.
+
+### Praça da República
+
+The one-way street before the houses was measured on the aerial photo of 2025 and on some twenty street pictures of May 2024, taken
+from nine places along it. The carriageway is 4.8 m wide, between two flush lines of granite slabs. On the side of the houses cars
+stand in a row, on the side of the park nose first in bays that slant by 33 degrees, two to five of them between one tree and the
+next. The eleven planes stand at uneven distances in beds of trodden earth with granite kerbs. The path for bicycles behind them
+runs round the lawn at the northern end. Trunks, beds and lines are within about half a metre.
 
 ### Junctions
 
@@ -180,7 +216,7 @@ continued in line with what can be seen. The error is about 30 cm in the open an
 ### Between the streets
 
 The rest of the centre was gone through in squares of 70 to 200 m, each beside the aerial photo of 2025: gardens, yards, drives,
-kitchen gardens, sheds, greenhouses, pools, solar panels and 2,098 trees, one by one. Sheds and annexes of which no street has a
+kitchen gardens, sheds, greenhouses, pools, solar panels and 2,091 trees, one by one. Sheds and annexes of which no street has a
 view stand with the outline and the roof that the photo shows; their height was judged by eye. Species of trees inside
 the plots are guesses after the shape and colour of the crown.
 
@@ -235,8 +271,9 @@ together with photographs found on the web. They decided:
 - the outline of the chapel of Santo António, its yard and stairs, and that of the granite manor beside it;
 - the monuments, fountains, beds and the playground of the park, and the small chapel of Senhor do Ribeiro.
 
-For the landmarks, the same view was drawn with the program and compared with the street picture side by side. Names on
-shops come from OpenStreetMap, never from pictures.
+For the landmarks and the fronts drawn piece by piece, the same view was drawn with the program and compared with the street
+picture side by side. Names on shops come from OpenStreetMap, but for the houses of Praça da República, where they are those on
+the fronts in May 2024.
 
 Google Maps also gave the positions of five places to check that the model lines up: the library, the town hall, the new
 and the old parish church, and Quinta da Praia Verde. No Google image, map tile or 3D model is in the repository.
@@ -318,6 +355,7 @@ metres on the towers.
 | Handkerchief memorial | Place, size and the idea of the handkerchief | Its embroidery |
 | New parish church | Front with tiles in navy frames, stone portal and triple window; tower with clock stage, gabled belfry and octagonal spire, 31.8 m with the cross; nave with round windows, gabled chapels, lantern; terrace with both stairs, walls, ramp, lawns, lamps and saint | The rear; how far the front stands from the map outline, about 2 m |
 | Praça do Município | Platform, granite slabs, beds and clipped hedges, low walls, seats, ginkgos, lamps with geraniums, flagpoles, letters of the town's name, stacked-stone sculpture, steel palm, car park stairs | Exact species of the plants |
+| Thirteen houses on the west side of Praça da República | Every opening, frame, balcony, railing, gutter, step, awning and lantern, measured on street pictures of May 2024 to about 10 cm: the pharmacy in blue and white tiles, the flats with the bank, the white and the red house, the front of wooden slats, the houses with rough-cast and orange tiles, the flats with red balconies, the shops and the supermarket, the flats at the corner; the glass room of the restaurant and the deck of the pastry shop | What stands behind the glass; the backs |
 | Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 7.6 m wide, crossings of red and light cubes, promenade of slabs, hedges, lamps, benches | Shape of each single tree |
 | Old church of São Paio | Front of big irregular blocks under a gable edged with round tiles, green panelled door, window with a flat arch, tower with corner piers, belfry with its bell and yoke, stone spire with a weathercock, low chancel, sacristy; the terrace with its wall, lamps and setts; from pictures of May 2024 taken from two places in the lane | The sides that no picture shows; the inside |
 | House of Knowledge | Long skin of dark green glass, zinc band that rises towards the east, vines on wires, doors, courtyard with its tree, from two pictures of May 2024 and the aerial photo | The rear; what stands behind the glass |
