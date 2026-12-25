@@ -1,6 +1,8 @@
 // Vila Verde Centro - window, input, camera, on-screen information and offscreen screenshots.
 #include "onfoot.h"
+#include "pace.h"
 #include "renderer.h"
+#include "settings.h"
 #include "start.h"
 #include "stories.h"
 #include "words.h"
@@ -34,7 +36,6 @@ EM_JS(void, pageStage, (const char* name, float from, float to, double seconds),
 EM_JS(void, pageCursor, (int hand), { Module.canvas.style.cursor = hand ? 'pointer' : 'auto'; });
 EM_JS(void, pageSay, (const char* text), { document.getElementById('said').textContent = UTF8ToString(text); });
 EM_JS(void, pageHold, (int on), { Module.hold(on); });
-EM_JS(void, pageKeep, (const char* name, double value), { Module.keep(UTF8ToString(name), value); });
 EM_JS(double, pageTime, (),
       { return (document.timeline && document.timeline.currentTime || performance.now()) / 1000; });
 #endif
@@ -90,7 +91,7 @@ struct App {
     vec3 mA, mB;
     int samples = 24;  // frames averaged into a saved picture
     float live = 0;    // seconds for which the town moves before it is saved, as it does in the window
-    float speed = 1, timeS = 0, toast = 0, fps = 0, still = 0;
+    float speed = 1, timeS = 0, toast = 0, still = 0;
     std::string toastText, street;
     float streetT = 0;
     double mx = 0, my = 0;
@@ -246,9 +247,27 @@ struct App {
     void faster(float by) {
         mouseSpeed = clampv(mouseSpeed * by, .15f, 8.f);
         say(fmt(tr("Mouse speed %.0f %%", "Velocidade do rato: %.0f %%"), double(mouseSpeed) * 100));
-#ifdef __EMSCRIPTEN__
-        pageKeep("mouse", double(mouseSpeed));
+        keep("mouse", double(mouseSpeed));
+    }
+
+    Pace pace;
+    Stories::Box paceBox{-1, -1, -1, -1};  // shows the limit; a click there takes the next one
+    std::string paceText() const {
+        return pace.limit ? fmt(tr("Max %d FPS", "Máx. %d FPS"), pace.limit) : tr("No FPS limit", "Sem limite de FPS");
+    }
+    void limitTo(int fps) {
+        pace.limit = clampv(fps, 0, Pace::MOST);
+        keep("fps", pace.limit);
+#ifndef __EMSCRIPTEN__
+        follow();
 #endif
+        std::string s = paceText();
+        if (pace.beyond()) {
+            s += fmt(tr(". This screen shows %d a second", ". Este ecrã mostra %d por segundo"), pace.screen());
+            if (page > 0 && float(fbW) / ui > 640)
+                s += tr(", and a browser draws no more", ", e um navegador não desenha mais");
+        }
+        say(s, pace.beyond() ? 5.f : 2.6f);
     }
     void use() {  // the story of what one looks at, or else of what is beside one
         if (stories.reading()) return stories.close();
@@ -327,6 +346,7 @@ struct App {
             case GLFW_KEY_F1: help = !help; break;
             case GLFW_KEY_M: mini = !mini; break;
             case GLFW_KEY_G: stats = !stats; break;
+            case GLFW_KEY_X: limitTo(pace.next(sh ? -1 : 1)); break;
             case GLFW_KEY_I: stories.list(); break;
             case GLFW_KEY_ENTER:
             case GLFW_KEY_KP_ENTER:
@@ -394,6 +414,7 @@ struct App {
     void click(vec2 p) {
         int to;
         if (uiOn && stories.click(p, to)) return visit(to);
+        if (uiOn && paceBox.has(p)) return limitTo(pace.next(1));
         if (!measure) return;
         vec3 h;
         if (!pick(p, h)) return;
@@ -538,13 +559,14 @@ struct App {
                     s[i] = ',';
         return s;
     }
+    static constexpr float WIDE = 1900;  // from here on the credit of the map fits beside the bar of the page
     void hud(float dt) {
         Ui& u = r.ui;
         const float S = ui, W = float(fbW), H = float(fbH);
         const Color ink(255, 255, 255), dim(255, 255, 255, 178), panel(16, 24, 26, 176), red(226, 74, 58);
         bool narrow = W / S < 620;
         const bool low = H / S < 520 && !narrow,           // a phone held sideways: the card takes the whole height
-            above_ = page > 0 && W / S < 1480 && !narrow;  // the credit of the map stands under the first panel
+            above_ = page > 0 && W / S < WIDE && !narrow;  // the credit of the map stands under the first panel
         const Stories::View v{world,
                               r.text,
                               r.viewProj,
@@ -565,7 +587,7 @@ struct App {
                               dt,
                               !fly && cam.eye.y - world.land(toMap(cam.eye)) < 9,
                               held && walk};
-        std::vector<Stories::Box> used = {{0, 0, 330 * S, 100 * S}, {W - 220 * S, 0, W, 80 * S}};
+        std::vector<Stories::Box> used = {{0, 0, 330 * S, 100 * S}, {W - 220 * S, 0, W, (page > 0 ? 80 : 114) * S}};
         if (mini && !touch) used.push_back({W - 210 * S, H - 282 * S, W, H});
         stories.panel(u, v, used);
         if (labelMode < 2) stories.markers(u, v, used);
@@ -649,6 +671,17 @@ struct App {
             u.text(x + 24 * S + r.text.width(a, 19 * S), 40 * S, 13 * S, b, dim, 0, 1);
             u.text(x + 14 * S, 59 * S, 12.5f * S, c, dim, 0, 1);
         }
+        // how many pictures a second at most; in a page the bar below tells it
+        if (!page && !narrow) {
+            const std::string t = paceText();
+            const float w = r.text.width(t, 12.5f * S, 1) + 48 * S, x = W - w - 14 * S, y = 78 * S;
+            paceBox = {x, y, x + w, y + 30 * S};
+            const bool on = !held && paceBox.has(mouse);
+            u.box(x, y, w, 30 * S, 10 * S, on ? Color(44, 62, 66, 226) : panel);
+            u.box(x + 8 * S, y + 6 * S, 18 * S, 18 * S, 4 * S, Color(255, 255, 255, 44));
+            u.text(x + 17 * S - r.text.width("X", 11.5f * S) / 2, y + 19.2f * S, 11.5f * S, "X", ink);
+            u.text(x + 35 * S, y + 19.6f * S, 12.5f * S, t, on ? ink : dim, 0, 1);
+        } else paceBox = {-1, -1, -1, -1};
         // what the colours mean while the mapped / estimated view is on
         if (env.source) {
             const char* K[] = {tr("Front seen from the street", "Fachada vista da rua"),
@@ -699,7 +732,7 @@ struct App {
                    "Mapa © colaboradores do OpenStreetMap, Overture Maps, Microsoft; uso do solo © DGT");
             const float size = 11.5f * S;
             const size_t cut = r.text.width(credit, size, 1) > W - 30 * S ? credit.find("; ") : credit.size();
-            float y = !page ? H - 38 * S : W / S >= 1480 ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
+            float y = !page ? H - 38 * S : W / S >= WIDE ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
             u.text(18 * S, y, size, credit.substr(0, cut), Color(255, 255, 255, 200), .3f, 1);
             if (cut < credit.size())
                 u.text(18 * S, y + (page > 0 ? 15 : -15) * S, size, credit.substr(cut + 2), Color(255, 255, 255, 200),
@@ -744,6 +777,8 @@ struct App {
                 {"R", tr("Measure a distance", "Medir uma distância")},
                 {"V", tr("Show what is real", "Mostrar o que é real")},
                 {"M, U", tr("Minimap, hide all panels", "Minimapa, esconder todos os painéis")},
+                {"X, Shift X",
+                 tr("FPS limit: 60, 90, 120, 144, 240, none", "Limite de FPS: 60, 90, 120, 144, 240, nenhum")},
                 {"G", tr("Drawing speed", "Velocidade de desenho")},
                 {"P", tr("Save a picture", "Guardar uma imagem")},
                 {"F11", tr("Full screen", "Ecrã inteiro")},
@@ -940,7 +975,7 @@ struct App {
                                                             : MIX - mix;
         return before + (mixed ? MIX : mix) + card;
     }
-    static double pace(double taken, float work) {  // seconds that this computer takes for one of those
+    static double toll(double taken, float work) {  // seconds that this computer takes for one of those
         return work < .5f ? .7 : clampv(taken / double(work), .02, 20.);
     }
     void welcome() {
@@ -974,7 +1009,7 @@ struct App {
         float all, next;
         const float d = done(all, &next);
         told = stage();
-        pageStage(told, d / all, (d + next) / all, next * pace(glfwGetTime() - begunAt, d));
+        pageStage(told, d / all, (d + next) / all, next * toll(glfwGetTime() - begunAt, d));
     }
     // The page is built in short steps. The next one follows at once and does not wait for the screen, except after a
     // new line of text, which should be seen; and when only the graphics card is still at work.
@@ -1022,7 +1057,7 @@ struct App {
             for (size_t i = 0; i < k; i++) town += steps[i].seconds;
             if (k < steps.size())  // the step at work counts by the time it usually takes
                 d += steps[k].seconds *
-                     float(clampv((now - since) / (steps[k].seconds * pace(since - begunAt, town)), 0., .95));
+                     float(clampv((now - since) / (steps[k].seconds * toll(since - begunAt, town)), 0., .95));
             const float share = clampv(d / all, .001f, 1.f);
             start.loading(r.ui, W, H, ui, stage(), share, float(now - begunAt) * (1 - share) / share, now);
             lightingShown = built() && mixed;
@@ -1037,6 +1072,8 @@ struct App {
         builder.join();
         show();
         welcome();
+        pace.limit = asked;
+        follow();
     }
     bool loadAll() {  // without a window to look at
         begin();
@@ -1065,7 +1102,9 @@ struct App {
             return float(clampv(real, 0., .1));
         }
         beat += (real - beat) * .06;
-        const double step = std::max(0., beat + (now - shownAt - beat) * .15);
+        double usual = beat;
+        if (const double one = pace.between(); one > 0) usual = one * std::max(1., std::round(real / one));
+        const double step = std::max(0., usual + (now - shownAt - usual) * .15);
         shownAt += step;
         return float(step);
     }
@@ -1097,7 +1136,12 @@ struct App {
             return;
         }
         timeS += dt;
-        fps = lerp(fps, 1 / std::max(.001f, dt), .05f);
+        counted++;
+        if (const double since = glfwGetTime() - countFrom; since > .5) {
+            fps = counted / since;
+            countFrom += since;
+            counted = 0;
+        }
         if (clockRun) {
             env.hours += dt / 4;
             if (env.hours >= 24) env.hours -= 24;
@@ -1125,10 +1169,10 @@ struct App {
         if (stories.news()) pageSay(stories.spoken().c_str());  // for those who have the screen read to them
 #endif
         if (stats) {
-            std::string now = fmt(tr("%.0f pictures a second, %d x %d, %.1f million triangles, quality %d",
-                                     "%.0f imagens por segundo, %d x %d, %.1f milhões de triângulos, qualidade %d"),
-                                  double(fps), int(std::lround(float(fbW) * r.sharp)),
-                                  int(std::lround(float(fbH) * r.sharp)), double(r.trisDrawn) * 1e-6, r.q.level);
+            std::string now = fmt(tr("%.0f FPS now, %d x %d, %.1f million triangles, quality %d",
+                                     "%.0f FPS agora, %d x %d, %.1f milhões de triângulos, qualidade %d"),
+                                  fps, int(std::lround(float(fbW) * r.sharp)), int(std::lround(float(fbH) * r.sharp)),
+                                  double(r.trisDrawn) * 1e-6, r.q.level);
             now += fmt(tr(", processor %.1f ms", ", processador %.1f ms"), workMs);
             if (r.cardMs > 0) now += fmt(tr(", graphics card %.1f ms", ", placa gráfica %.1f ms"), double(r.cardMs));
             r.ui.text((float(fbW) - r.text.width(now, 13 * ui)) / 2, 26 * ui, 13 * ui, now, Color(255, 255, 255), .35f);
@@ -1168,6 +1212,8 @@ struct App {
         workMs = lerp(workMs, (glfwGetTime() - begun) * 1000, .05);
     }
     double workMs = 0;  // of this program in a frame, without the graphics card
+    double fps = 0, countFrom = 0;
+    int counted = 0;  // pictures since then
     // Draws fewer pixels when the graphics card cannot keep up, and more again when it can. Where the card tells how
     // long a picture takes, that decides: a window in the background is slow as well, but not for that reason.
     double paceFrom = 0, paceLast = 0;
@@ -1189,11 +1235,18 @@ struct App {
         paceFrom = now;
         paceFrames = 0;
         const bool modest = r.q.level < 1;
+        // Who asks for more pictures than usual gets them, if need be somewhat softer ones.
+        const int asked = page > 0 && pace.screen() ? std::min(pace.limit, pace.screen()) : pace.limit;
+        const float more = std::max(1.f, float(asked) / float(Pace::USUAL));
         if (r.cardMs > 0) {
             const float room = modest ? 24.f : 14.6f, need = r.cardMs;  // milliseconds for a picture
-            if (need > room * 1.18f && v < (modest ? 34 : 52))
+            const double few = modest ? 34 : 52;
+            if (need > room * 1.18f && v < few)
                 share = std::max(.45f, share * clampv(std::sqrt(room / need), .72f, .94f));
-            else if (need < room * .72f) share = std::min(1.f, share * std::min(1.25f, std::sqrt(room * .9f / need)));
+            else if (more > 1 && need * more > room * 1.18f && v < few * double(more))
+                share = std::min(share, std::max(.7f, share * clampv(std::sqrt(room / more / need), .72f, .94f)));
+            else if (need * more < room * .72f)
+                share = std::min(1.f, share * std::min(1.25f, std::sqrt(room / more * .9f / need)));
         } else {
             rate = std::max(rate, v);
             slow = v < std::min(modest ? 24. : 36., rate * .7) ? slow + 1 : 0;
@@ -1214,23 +1267,46 @@ struct App {
     void fullScreen() {
         if (glfwGetWindowMonitor(win)) {
             glfwSetWindowMonitor(win, nullptr, winX, winY, winW, winH, 0);
-            return;
+            return follow();
         }
         glfwGetWindowPos(win, &winX, &winY);
         glfwGetWindowSize(win, &winW, &winH);
+        GLFWmonitor* on = screenHere();
+        if (const GLFWvidmode* m = on ? glfwGetVideoMode(on) : nullptr)
+            glfwSetWindowMonitor(win, on, 0, 0, m->width, m->height, m->refreshRate);
+        follow();
+    }
+    GLFWmonitor* screenHere() const {  // the one that holds the middle of the window
+        if (GLFWmonitor* whole = glfwGetWindowMonitor(win)) return whole;
         int n = 0;
         GLFWmonitor** all = glfwGetMonitors(&n);
-        GLFWmonitor* on = glfwGetPrimaryMonitor();
-        for (int k = 0; k < n; k++) {  // the screen that holds the middle of the window
+        if (n < 2) return glfwGetPrimaryMonitor();
+        int left, top, w, h;
+        glfwGetWindowPos(win, &left, &top);
+        glfwGetWindowSize(win, &w, &h);
+        for (int k = 0; k < n; k++) {
             int x, y;
             glfwGetMonitorPos(all[k], &x, &y);
             const GLFWvidmode* m = glfwGetVideoMode(all[k]);
-            const int cx = winX + winW / 2, cy = winY + winH / 2;
-            if (m && cx >= x && cx < x + m->width && cy >= y && cy < y + m->height) on = all[k];
+            const int cx = left + w / 2, cy = top + h / 2;
+            if (m && cx >= x && cx < x + m->width && cy >= y && cy < y + m->height) return all[k];
         }
-        if (const GLFWvidmode* m = on ? glfwGetVideoMode(on) : nullptr)
-            glfwSetWindowMonitor(win, on, 0, 0, m->width, m->height, m->refreshRate);
-        glfwSwapInterval(1);
+        return glfwGetPrimaryMonitor();
+    }
+    // Keeps the pace on the screen that the window is on.
+    int asked = Pace::USUAL;  // the limit for the town; the start screen never needs more than the usual one
+    int screenRate = 0;
+    int rateHere() const {
+        GLFWmonitor* on = screenHere();
+        const GLFWvidmode* m = on ? glfwGetVideoMode(on) : nullptr;
+        return m ? m->refreshRate : 0;
+    }
+    void follow() {
+        screenRate = rateHere();
+        glfwSwapInterval(pace.interval(screenRate));
+    }
+    void moved() {
+        if (rateHere() != screenRate) follow();
     }
     // Renders one picture of any size, averaged over several frames.
     bool save(const std::string& file, int W, int H, bool withUi) {
@@ -1535,7 +1611,7 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
     }
     if (a == GLFW_PRESS) {
         app.drag = true;
-        app.onCard = app.uiOn && app.stories.covers(app.mouse);
+        app.onCard = app.uiOn && (app.stories.covers(app.mouse) || app.paceBox.has(app.mouse));
         app.mx = x;
         app.my = y;
         app.still = 0;
@@ -1546,7 +1622,7 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
             const vec2 at(float(x * app.fbW / std::max(1, ww)), float(y * app.fbH / std::max(1, wh)));
             // on foot a click into the town takes the mouse again
             if (app.walk && b == GLFW_MOUSE_BUTTON_LEFT && !app.measure && !app.stories.reading() &&
-                !(app.uiOn && app.stories.covers(at)))
+                !(app.uiOn && (app.stories.covers(at) || app.paceBox.has(at))))
                 app.hold(true);
             else app.click(at);
         }
@@ -1573,7 +1649,8 @@ static void onMove(GLFWwindow* w, double x, double y) {
     static GLFWcursor* const hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
     const int language = app.start.choosing ? app.start.under(app.mouse) : -1;
     if (language >= 0) app.start.marked = language;
-    const bool on = language >= 0 || (!app.drag && app.uiOn && app.stories.links(app.mouse));
+    const bool on =
+        language >= 0 || (!app.drag && app.uiOn && (app.stories.links(app.mouse) || app.paceBox.has(app.mouse)));
     if (pointing != on) glfwSetCursor(w, (pointing = on) ? hand : nullptr);
 #endif
     if (app.drag && app.ready && !app.onCard) {
@@ -1622,9 +1699,18 @@ EMSCRIPTEN_KEEPALIVE void vv_turn(float x, float y, int raw) {
     if (app.ready && app.held) app.turn(x, y, raw);
 }
 EMSCRIPTEN_KEEPALIVE void vv_jump() { app.leap = app.walk; }
-EMSCRIPTEN_KEEPALIVE void vv_settings(float mouse, int still) {
+EMSCRIPTEN_KEEPALIVE void vv_settings(float mouse, int still, int fps) {
     app.mouseSpeed = clampv(mouse, .15f, 8.f);
     app.foot.sway = !still;
+    app.pace.limit = clampv(fps, 0, Pace::MOST);
+}
+EMSCRIPTEN_KEEPALIVE void vv_fps(int limit) {
+    if (app.ready) app.limitTo(limit);
+}
+EMSCRIPTEN_KEEPALIVE int vv_limit() { return app.pace.limit; }
+EMSCRIPTEN_KEEPALIVE int vv_choice(int k) {  // the limits one can choose from, 0 for none; -1 after the last one
+    const std::vector<int> all = app.pace.choices();
+    return k >= 0 && k < int(all.size()) ? all[size_t(k)] : -1;
 }
 EMSCRIPTEN_KEEPALIVE void vv_dolly(float s) { onWheel(nullptr, 0, s); }
 EMSCRIPTEN_KEEPALIVE void vv_tap(float x, float y) {
@@ -1643,6 +1729,7 @@ EMSCRIPTEN_KEEPALIVE int vv_state() {
 }
 EM_JS(int, pageHidden, (), { return document.hidden; });
 static void tick() {
+    if (app.ready && !app.pace.wants(pageTime())) return;
     app.frame();
     static int how = EM_TIMING_RAF;
     int now = EM_TIMING_RAF;
@@ -1677,8 +1764,8 @@ static int run(int argc, char** argv) {
 int main(int argc, char** argv) {
 #endif
     std::string shot, view, camArg;
-    int W = 1440, H = 860;
-    bool doCheck = false, noUi = false, full = false, sized = false, picked = false, spoken = false;
+    int W = 1440, H = 860, fps = -1;
+    bool doCheck = false, noUi = false, full = false, sized = false, picked = false, spoken = false, mouse = false;
 #ifndef __EMSCRIPTEN__
     lang = systemLang();
 #endif
@@ -1701,7 +1788,8 @@ int main(int argc, char** argv) {
         else if (a == "--source") app.env.source = true;
         else if (a == "--no-ui") noUi = true, app.env.streetNames = false;
         else if (a == "--fullscreen") full = true;
-        else if (a == "--mouse") app.mouseSpeed = clampv(float(std::atof(next().c_str())), .15f, 8.f);
+        else if (a == "--mouse") app.mouseSpeed = clampv(float(std::atof(next().c_str())), .15f, 8.f), mouse = true;
+        else if (a == "--fps") fps = clampv(std::atoi(next().c_str()), 0, Pace::MOST);
         else if (a == "--quality") app.r.q = Quality::of(std::atoi(next().c_str())), picked = true;
         else if (a == "--lang") spoken = readLang(next(), lang);
         else if (a == "--batch") batch.push_back(next());
@@ -1712,7 +1800,7 @@ int main(int argc, char** argv) {
             return 0;
         } else {
             logf(
-                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --live SECONDS        let the town move for so long before the picture is taken, instead of averaging\n  --fullscreen          fill the screen, like F11\n  --mouse 1.5           speed of the mouse on foot, 1 if left out\n  --version\n");
+                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --live SECONDS        let the town move for so long before the picture is taken, instead of averaging\n  --fullscreen          fill the screen, like F11\n  --fps 144             the most pictures a second, 60 if left out, 0 for no limit\n  --mouse 1.5           speed of the mouse on foot, 1 if left out\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
@@ -1771,7 +1859,6 @@ int main(int argc, char** argv) {
                     "Não foi possível usar o OpenGL. Atualizar o controlador da placa gráfica pode ajudar."));
         return 1;
     }
-    glfwSwapInterval(1);
     const std::string card = (const char*)glGetString(GL_RENDERER);
     logf("OpenGL %s, %s\n", (const char*)glGetString(GL_VERSION), card.c_str());
     if (!picked && !offscreen) app.r.q = Quality::of(Quality::suits(card));
@@ -1829,6 +1916,10 @@ int main(int argc, char** argv) {
         glfwTerminate();
         return 0;
     }
+    app.asked = fps >= 0 ? fps : clampv(int(kept("fps", Pace::USUAL)), 0, Pace::MOST);
+    if (!mouse) app.mouseSpeed = clampv(float(kept("mouse", 1)), .15f, 8.f);
+    app.follow();
+    glfwSetWindowPosCallback(app.win, [](GLFWwindow*, int, int) { app.moved(); });
     app.start.choosing = !spoken;
     app.start.marked = lang == Lang::Portuguese;
     app.start.open(app.r.text, uint64_t(std::time(nullptr)));
@@ -1837,6 +1928,7 @@ int main(int argc, char** argv) {
         glfwSwapBuffers(app.win);
         if (app.ready) app.keepPace(glfwGetTime());
         else app.load();
+        rest(app.pace.wait(glfwGetTime()));
         glfwPollEvents();
     }
     if (app.builder.joinable()) {  // closed while the town was still being built: nothing to keep

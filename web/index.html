@@ -17,9 +17,10 @@ button,select,input{font:inherit;color:inherit}
 .on .bar{opacity:1;visibility:visible}
 .held .bar{opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
 .bar button,.bar select{height:44px;border:0;border-radius:9px;background:none;padding:0 13px;cursor:pointer;white-space:nowrap}
-.bar select{appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:rgba(255,255,255,.09);padding-right:13px}
+.bar select{appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:rgba(255,255,255,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;padding-right:29px}
+#place{width:112px}
 .bar select option{color:#111;background:#fff}
-.bar button:hover,.bar select:hover{background:rgba(255,255,255,.14)}
+.bar button:hover,.bar select:hover{background-color:rgba(255,255,255,.14)}
 .bar button[aria-pressed=true]{background:#fff;color:#142022}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .time{display:flex;align-items:center;gap:9px;padding:0 10px;height:44px}
@@ -65,7 +66,7 @@ html:not(.laid) #start>*,#arms:not(.here){opacity:0}
 @keyframes sew{50%{transform:translate(3%,-10%) rotate(-7deg)}}
 :is(.open,.load,.fail) :is(#languages,#ask){opacity:0;visibility:hidden}
 .fail :is(#progress,#facts){display:none}
-@media(max-width:920px){.bar{gap:2px;overflow-x:auto;justify-content:flex-start}.bar button,.bar select{padding:0 11px;flex:none}.time{flex:none;padding:0 6px}input[type=range]{width:112px}}
+@media(max-width:960px){.bar{gap:2px;overflow-x:auto;justify-content:flex-start}.bar button,.bar select{padding:0 11px;flex:none}.time{flex:none;padding:0 6px}input[type=range]{width:112px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.gone{display:none}}
 </style>
 </head>
@@ -95,6 +96,7 @@ html:not(.laid) #start>*,#arms:not(.here){opacity:0}
   <button id="names" aria-pressed="true" data-pt="Nomes">Names</button>
   <button id="real" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt="O que é real" data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos.">What is real</button>
   <button id="tape" aria-pressed="false" data-pt="Medir">Measure</button>
+  <select id="fps" aria-label="Most frames per second" data-pt-label="Máximo de imagens por segundo" title="The most pictures a second. With more of them movement looks smoother, and the computer works harder." data-pt-title="O máximo de imagens por segundo. Com mais, o movimento fica mais fluido e o computador trabalha mais."></select>
 </div>
 <div id="said" role="status" aria-live="polite"></div>
 <script>
@@ -283,8 +285,8 @@ var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
   onRuntimeInitialized(){
     if(touch){root.classList.add('touch');Module._vv_touch(1)}
     Module._vv_language(portuguese);
-    let mouse=1;try{mouse=+localStorage.mouse||1}catch(e){}
-    Module._vv_settings(mouse,matchMedia('(prefers-reduced-motion:reduce)').matches);
+    let mouse=1,fps=60;try{mouse=+localStorage.mouse||1;fps=+(localStorage.fps||60)}catch(e){}
+    Module._vv_settings(mouse,matchMedia('(prefers-reduced-motion:reduce)').matches,fps>=0?fps:60);
     painted().then(()=>{
       up=true;
       try{focus();Module._vv_start(level,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e,'Não foi possível iniciar a vista 3D: '+e)}
@@ -324,7 +326,12 @@ cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawi
 addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
 const clock=h=>{const m=Math.round(h*60)%1440;$('clock').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
-const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){if(!root.classList.contains('on'))painted().then(painted).then(()=>{root.classList.add('on');cv.focus()});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+// The limit of pictures a second: 60, or what somebody chose here or with X. The program adds what this screen shows to the choices.
+const rates=()=>{const e=$('fps'),all=[];for(let k=0,v;(v=Module._vv_choice(k))>=0;k++)all.push(v);
+  if(e.all!==String(all)){e.all=String(all);e.replaceChildren(...all.map(v=>new Option(v?tr('Max ','Máx. ')+v+' FPS':tr('No FPS limit','Sem limite de FPS'),v)))}
+  if(document.activeElement!==e||e.value==='')e.value=Module._vv_limit()};
+$('fps').onchange=e=>{if(up)Module._vv_fps(+e.target.value);cv.focus()};
+const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){rates();if(!root.classList.contains('on'))painted().then(painted).then(()=>{root.classList.add('on');cv.focus()});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
 const key=k=>up&&Module._vv_key(k,0);
 $('stories').onclick=()=>key(K.I);$('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
 $('place').onchange=e=>{if(up&&e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};

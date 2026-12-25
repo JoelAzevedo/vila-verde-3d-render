@@ -134,6 +134,12 @@ escolhe o nível pela placa gráfica, baixa a resolução quando ela não acompa
 mostra quantas imagens faz por segundo e quanto tempo leva cada parte do trabalho. Para escolher o nível, inicie-o com `--quality 0`,
 `1` ou `2`.
 
+O programa não passa das 60 imagens por segundo (60 FPS), para o movimento ser regular e o computador não aquecer sem razão. O
+limite sobe-se no último botão da barra, na versão para o navegador, e com a tecla `X` ou o botão por baixo do relógio, na do
+Windows: 90, 120, 144 ou 240, o valor do próprio ecrã, ou sem limite. Se a placa gráfica não chegar ao número escolhido, a imagem
+perde um pouco de nitidez. Num navegador nunca há mais imagens do que as que o ecrã mostra. A escolha fica guardada: no navegador, ou
+em `%LOCALAPPDATA%\Vila Verde 3D Render\settings.txt`, com a velocidade do rato.
+
 ### Compilar e executar
 
 Precisa do CMake 3.16 ou mais recente, de um compilador de C++17 e de uma placa gráfica com OpenGL 3.3. A única biblioteca
@@ -177,6 +183,7 @@ testado com o Wine, ainda não num PC com Windows. Em macOS ainda não foi exper
 | `V` | Mostrar o que é real |
 | `M`, `U` | Minimapa; esconder todos os painéis |
 | `P` | Guardar uma imagem |
+| `X`, `Shift` `X` | Limite de FPS: 60, 90, 120, 144, 240 ou nenhum; também com `--fps 120` ao iniciar o programa |
 | `G` | Velocidade do desenho e tempo de cada parte do trabalho |
 | Clique numa marca verde | Ler a história do sítio |
 | `I`, `Enter` | Lista das histórias; ir para a seguinte |
@@ -297,6 +304,7 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 | `src/start.cpp`, `src/words.h`, `data/history.json`, `data/embroidery.json`, `data/arms.png` | Escolha da língua, ecrã de carregamento e factos da história da vila, em português e em inglês; os bordados, ponto por ponto; o brasão |
 | `src/stories.cpp`, `data/stories.json` | Marcas, cartões e textos das histórias dos sítios, em português e em inglês |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Janela, câmara, controlos e painéis; dados e ícone dentro do `.exe` de Windows |
+| `src/pace.cpp`, `src/settings.cpp`, `tests/pace.cpp` | O limite de imagens por segundo; o que fica guardado de uma vez para a outra; um ensaio do limite com ecrãs de muitos tipos |
 | `web/` | Página à volta da versão para o navegador, com o seu próprio ecrã de carregamento |
 | `tools/release.sh`, `tools/standalone.py`, `tools/pack_data.py` | Criam e publicam uma versão; juntam a versão para o navegador num só ficheiro; comprimem os dados maiores |
 | `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_figures.py`, `tools/make_arms.py`, `tools/make_icon.py` | Recortam dados novos do mapa para esta área; criam os materiais a partir das digitalizações; criam as pessoas; esculpem as estátuas; bordam o brasão; desenham o ícone |
@@ -428,6 +436,12 @@ the level by the graphics card, lowers the resolution when the card cannot keep 
 key shows how many pictures it makes per second and how long each part of the work takes. To choose the level, start the
 program with `--quality 0`, `1` or `2`.
 
+The program never goes beyond 60 pictures a second (60 FPS), so that movement stays even and the computer does not run hot for
+nothing. The limit is raised with the last button of the bar in the browser version, and with the `X` key or the button below the
+clock in the one for Windows: 90, 120, 144 or 240, the rate of your own screen, or no limit. If the graphics card cannot reach the
+number you chose, the picture gets a little softer. In a browser there are never more pictures than the screen shows. The choice is
+remembered: by the browser, or in `%LOCALAPPDATA%\Vila Verde 3D Render\settings.txt`, together with the speed of the mouse.
+
 ### Build and run
 
 You need CMake 3.16 or newer, a C++17 compiler and a graphics card with OpenGL 3.3. The only outside library is GLFW, which
@@ -471,6 +485,7 @@ Windows PC yet. It has not been tried on macOS.
 | `V` | Show what is real |
 | `M`, `U` | Minimap; hide all panels |
 | `P` | Save a picture |
+| `X`, `Shift` `X` | FPS limit: 60, 90, 120, 144, 240 or none; also with `--fps 120` when starting the program |
 | `G` | Drawing speed, and the time that each part of the work takes |
 | Click a green marker | Read the story of the place |
 | `I`, `Enter` | List of the stories; go to the next one |
@@ -591,6 +606,7 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `src/start.cpp`, `src/words.h`, `data/history.json`, `data/embroidery.json`, `data/arms.png` | Choice of the language, loading screen and facts from the history of the town, in English and Portuguese; the embroidery, stitch by stitch; the coat of arms |
 | `src/stories.cpp`, `data/stories.json` | Markers, cards and texts of the stories of the places, in English and in Portuguese |
 | `src/main.cpp`, `src/windows.cpp`, `windows/` | Window, camera, controls and panels; data and icon inside the Windows `.exe` |
+| `src/pace.cpp`, `src/settings.cpp`, `tests/pace.cpp` | The limit of pictures a second; what is remembered from one time to the next; a trial of the limit with screens of many kinds |
 | `web/` | The page around the browser version, with a loading screen of its own |
 | `tools/release.sh`, `tools/standalone.py`, `tools/pack_data.py` | Make and publish a version; pack the browser version into one file; squeeze the larger data |
 | `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_figures.py`, `tools/make_arms.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; make the people; sculpt the statues; embroider the coat of arms; draw the icon |

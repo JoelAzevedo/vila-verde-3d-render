@@ -4,6 +4,10 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#ifndef __EMSCRIPTEN__
+#include <chrono>
+#include <thread>
+#endif
 #include "stb_image.h"
 
 namespace vv {
@@ -20,6 +24,11 @@ void logf(const char* fmt, ...) {
 bool packedFile(const std::string&, std::string*) { return false; }
 void useConsole() {}
 void complain(const std::string& text) { std::fprintf(stderr, "%s\n", text.c_str()); }
+#ifndef __EMSCRIPTEN__
+void rest(double seconds) {
+    if (seconds > 0) std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
+}
+#endif
 #endif
 
 // Files that end in ".z" were squeezed by tools/pack_data.py for the downloads.

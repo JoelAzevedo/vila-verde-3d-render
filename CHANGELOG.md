@@ -11,6 +11,32 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.14.0
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.14.0/vila-verde-2.14.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.14.0/vila-verde-2.14.0-windows.exe)
+
+**Português**
+
+- O programa fica nas 60 imagens por segundo (60 FPS), no Windows e no navegador. Até aqui desenhava tantas quantas o ecrã mostrasse,
+  em alguns 144 ou mais.
+- O limite pode subir para 90, 120, 144 ou 240, para o valor do próprio ecrã, ou desaparecer: no navegador, no último botão da barra; no
+  Windows, com a tecla `X` ou com o botão por baixo do relógio. A escolha fica guardada para a próxima vez.
+- Num navegador nunca há mais imagens por segundo do que as que o ecrã mostra. O programa para Windows pode passar daí.
+- O programa para Windows passa também a lembrar-se da velocidade do rato.
+- No navegador, a linha com os créditos do mapa já não fica atrás da barra.
+
+**English**
+
+- The program stays at 60 pictures a second (60 FPS), on Windows and in the browser. Until now it drew as many as the screen shows, on some
+  144 or more.
+- The limit can be raised to 90, 120, 144 or 240, to the rate of your own screen, or removed: in the browser with the last button of the bar,
+  on Windows with the `X` key or the button below the clock. The choice is remembered for the next time.
+- In a browser there are never more pictures a second than the screen shows. The Windows program can go beyond that.
+- The Windows program now also remembers the speed of the mouse.
+- In the browser, the line with the credit of the map no longer hides behind the bar.
+
 ## 2.13.0
 
 2026-12-25 ·

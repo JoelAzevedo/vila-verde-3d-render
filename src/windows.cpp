@@ -6,6 +6,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <timeapi.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -50,6 +51,25 @@ void useConsole() {
 void complain(const std::string& text) {
     std::fprintf(stderr, "%s\n", text.c_str());
     if (!GetConsoleWindow()) MessageBoxA(nullptr, text.c_str(), "Vila Verde Centro", MB_OK | MB_ICONERROR);
+}
+
+// Sleep() alone is coarse: it may take 15 thousandths of a second longer. Windows 10 has had a finer clock since 2018;
+// before that, the system can be asked to look at its own more often.
+void rest(double seconds) {
+    if (!(seconds > 0)) return;
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 2
+#endif
+    static const HANDLE clock =
+        CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    LARGE_INTEGER t;
+    t.QuadPart = -LONGLONG(seconds * 1e7);
+    if (clock && SetWaitableTimer(clock, &t, 0, nullptr, nullptr, FALSE)) {
+        WaitForSingleObject(clock, 1000);
+        return;
+    }
+    static const bool finer = timeBeginPeriod(1) == TIMERR_NOERROR;
+    Sleep(DWORD(seconds * 1000 + (finer ? .5 : 0)));
 }
 
 }  // namespace vv

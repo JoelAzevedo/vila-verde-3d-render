@@ -73,3 +73,7 @@ endif()
 
 enable_testing()
 add_test(NAME scale_is_one_to_one COMMAND vila_verde --check WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+if(NOT VV_STANDALONE)
+  add_executable(pace_test tests/pace.cpp src/pace.cpp)
+  add_test(NAME pictures_keep_their_pace COMMAND pace_test)
+endif()

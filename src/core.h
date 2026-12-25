@@ -275,5 +275,6 @@ void logf(const char* fmt, ...);
 bool packedFile(const std::string& name, std::string* out);  // a file of data/ inside the program itself, if it has any
 void useConsole();                       // on Windows: text goes to the prompt the program came from
 void complain(const std::string& text);  // something went wrong: tells the person, not only the console
+void rest(double seconds);               // lets the processor sleep, to less than a thousandth of a second
 
 }  // namespace vv

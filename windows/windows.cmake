@@ -31,3 +31,4 @@ string(REPLACE "." "," VV_NUMBERS "${PROJECT_VERSION}.0")
 configure_file(${CMAKE_SOURCE_DIR}/windows/app.rc.in ${CMAKE_BINARY_DIR}/app.rc @ONLY)
 set_source_files_properties(${CMAKE_BINARY_DIR}/app.rc PROPERTIES OBJECT_DEPENDS "${PATHS};${CMAKE_SOURCE_DIR}/windows/icon.ico")
 target_sources(vila_verde PRIVATE ${CMAKE_BINARY_DIR}/app.rc)
+target_link_libraries(vila_verde PRIVATE winmm)  # timeBeginPeriod
