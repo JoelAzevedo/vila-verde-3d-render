@@ -316,6 +316,9 @@ Cada versão ocupa cerca de 50 MB nesse ramo. Para obter só o código, use `git
 
 ### Dados e licenças
 
+O código é livre, com a [licença MIT](LICENSE): pode usá-lo, mudá-lo e partilhá-lo, desde que mantenha o aviso com o nome do autor. Os
+dados mantêm as licenças de quem os fez. [LICENSE-DATA.md](LICENSE-DATA.md) diz qual é a de cada ficheiro.
+
 - Dados do mapa © [colaboradores do OpenStreetMap](https://www.openstreetmap.org/copyright), com a licença
   [Open Database License](https://opendatacommons.org/licenses/odbl/). Se partilhar o modelo ou imagens dele, mantenha
   este crédito.
@@ -622,6 +625,9 @@ Each version takes about 50 MB in that branch. To get the code alone, use `git c
 | `tools/clip_region.py`, `tools/make_textures.py`, `tools/make_people.py`, `tools/make_figures.py`, `tools/make_arms.py`, `tools/make_icon.py` | Cut fresh map data for the area; build the materials from the scans; make the people; sculpt the statues; embroider the coat of arms; draw the icon |
 
 ### Data and licences
+
+The code is free, under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the notice with the author's name.
+The data keeps the licences of those who made it. [LICENSE-DATA.md](LICENSE-DATA.md) tells which one each file has.
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
   [Open Database License](https://opendatacommons.org/licenses/odbl/). If you share the model or pictures of it, keep
