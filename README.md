@@ -1,7 +1,7 @@
 # Vila Verde 3D render
 
-O centro oficial de Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
-The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at real size.
+Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
+Vila Verde, in the district of Braga, Portugal, in 3D at real size.
 
 **[Português](#português)** · **[English](#english)**
 
@@ -38,13 +38,16 @@ The official centre of Vila Verde, in the district of Braga, Portugal, in 3D at 
 
 ## Português
 
-O centro de Vila Verde como modelo 3D à escala real: uma unidade no programa é um metro na vila. O modelo termina na linha
-da «zona central» que a câmara municipal definiu em 2022 no programa de reabilitação urbana da vila, com 56 hectares. Do
-lado de fora dessa linha só há a forma do terreno, com as cores da carta oficial de uso do solo de 2025: campos, bosques e
-terrenos urbanos, sem casas nem ruas.
+Vila Verde como modelo 3D à escala real: uma unidade no programa é um metro na vila.
 
-As versões até à 1.2.0 iam até 2 km da biblioteca. Os dados dessa área continuam neste repositório, para alargar o modelo
-mais tarde: [como se faz](docs/DATA.md#the-edge-of-the-model).
+O modelo está a crescer do centro para um círculo completo com 2,75 km de raio à volta da biblioteca, em todas as direções:
+
+| Versão | Até onde vai |
+|---|---|
+| **3.0.0**, em preparação | 24 km², com cerca de 7450 edifícios e 189 km de ruas: a vila toda e o que cai dentro do círculo em Barbudo, Turiz, Loureira, Sabariz, Gême, Esqueiros e Soutelo, onde está o Santuário de Nossa Senhora do Alívio. À volta, as serras e os vales até ao horizonte. |
+| **2.15.0**, a que se descarrega hoje | A «zona central» que a câmara municipal definiu em 2022 no programa de reabilitação urbana da vila, com 56 hectares. Do lado de fora só há a forma do terreno, com as cores da carta oficial de uso do solo de 2025. |
+
+O resto desta página descreve a versão 2.15.0 e muda com a 3.0.0.
 
 Está escrito em C++17 com OpenGL. Pode sobrevoar a vila ou andar pelas ruas, ler a história dos sítios por onde passa, mudar
 a hora e a data e medir distâncias. Há pessoas nos passeios e nas esplanadas e carros a circular. Tal como na rua, não se
@@ -343,13 +346,16 @@ ponto de interesse.
 
 ## English
 
-The centre of Vila Verde as a 3D model at real size: one unit in the program is one metre in the town. The model ends at the
-line of the "central zone" that the town council set in 2022 in its programme for the renewal of the town, 56 hectares.
-Outside that line there is only the lie of the land, in the colours of the official land-use map of 2025: fields, woods and
-built-up land, without houses or streets.
+Vila Verde as a 3D model at real size: one unit in the program is one metre in the town.
 
-Versions up to 1.2.0 reached 2 km from the library. The data of that area is still in this repository, so that the model can
-grow again later: [how to do it](docs/DATA.md#the-edge-of-the-model).
+The model is growing from the centre to a full circle, 2.75 km around the library in every direction:
+
+| Version | How far it goes |
+|---|---|
+| **3.0.0**, in preparation | 24 km² with about 7,450 buildings and 189 km of streets: the whole town and what the circle takes in of Barbudo, Turiz, Loureira, Sabariz, Gême, Esqueiros and Soutelo, where the sanctuary of Nossa Senhora do Alívio stands. Around it, the hills and valleys as far as the horizon. |
+| **2.15.0**, the one to download today | The "central zone" that the town council set in 2022 in its programme for the renewal of the town, 56 hectares. Outside it there is only the lie of the land, in the colours of the official land-use map of 2025. |
+
+The rest of this page describes version 2.15.0 and changes with 3.0.0.
 
 Written in C++17 with OpenGL. You can fly over the town or walk through its streets, read the story of the places you pass,
 change the time and date, and measure distances. There are people on the pavements and outside the cafés, and cars on the road.
