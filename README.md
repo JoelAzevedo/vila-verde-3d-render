@@ -3,15 +3,18 @@
 Vila Verde, no distrito de Braga, em 3D e à escala real.<br>
 Vila Verde, in the district of Braga, Portugal, in 3D at real size.
 
-**[Português](#português)** · **[English](#english)**
+[![Experimentar no navegador / Try it in the browser](docs/images/try.svg)](https://joelazevedo.github.io/vila-verde-3d-render/)
 
-**[Abrir no navegador, sem instalar nada / Open in the browser, nothing to install](https://joelazevedo.github.io/vila-verde-3d-render/)**
+**<https://joelazevedo.github.io/vila-verde-3d-render/>**<br>
+No computador ou no telemóvel, sem instalar nada. / On a computer or a phone, with nothing to install.
+
+**[Português](#português)** · **[English](#english)**
 
 **Descarregar / Download:** [Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe) ·
 [browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [todas as versões / all versions](CHANGELOG.md)
 
-![A biblioteca e a praça a norte dela / The library and the square to the north of it](docs/images/library.jpg)
+[![A biblioteca e a praça a norte dela / The library and the square to the north of it](docs/images/library.jpg)](https://joelazevedo.github.io/vila-verde-3d-render/)
 
 | | |
 |---|---|
