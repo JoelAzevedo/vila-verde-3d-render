@@ -176,12 +176,19 @@ void Terrain::splitLine(vec2 a, vec2 b, std::vector<float>& t) const {
     std::sort(t.begin(), t.end());
     t.push_back(1);
 }
+const Terrain::Deck* Terrain::deckAt(vec2 p) const {
+    for (auto& d : decks)
+        if (length(p - d.c) < d.rad && inside(d.r, p)) return &d;
+    return nullptr;
+}
 void Terrain::drape(const Poly& p, Mesh& m, Mat mat, Color c, float lift) const {
     vec2 lo, hi;
     if (!decks.empty()) bounds(p.outer, lo, hi);
+    Paths rest;
+    bool cut = false;
     for (auto& d : decks) {
         if (lo.x > d.c.x + d.rad || hi.x < d.c.x - d.rad || lo.y > d.c.y + d.rad || hi.y < d.c.y - d.rad) continue;
-        const Paths all = toPaths(p), ring{toPath(d.r)};
+        const Paths all = cut ? rest : toPaths(p), ring{toPath(d.r)};
         const Polys on = toPolys(intersect(all, ring));
         if (on.empty()) continue;
         for (auto& q : on) {
@@ -192,10 +199,11 @@ void Terrain::drape(const Poly& p, Mesh& m, Mat mat, Color c, float lift) const 
             for (vec2 a : v) m.vert(toWorld(a, d.z + lift), {0, 1, 0}, mat, a.x, a.y, c);
             for (uint32_t k : ix) m.i.push_back(f + k);
         }
-        for (auto& q : toPolys(subtract(all, ring))) drapeGrid(q, m, mat, c, lift);
-        return;
+        rest = subtract(all, ring);
+        cut = true;
     }
-    drapeGrid(p, m, mat, c, lift);
+    if (!cut) return drapeGrid(p, m, mat, c, lift);
+    for (auto& q : toPolys(rest)) drapeGrid(q, m, mat, c, lift);
 }
 void Terrain::drapeGrid(const Poly& p, Mesh& m, Mat mat, Color c, float lift) const {
     std::unordered_map<uint64_t, uint32_t> seen;

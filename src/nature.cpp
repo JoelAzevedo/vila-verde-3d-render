@@ -738,18 +738,28 @@ void World::props() {
     for (int told = 1; told >= 0; told--)
         for (auto& d : drawn) {
             if (d.kind != "cars" || d.f->get("turn").empty() == (told > 0)) continue;
-            for (size_t i = 0; i + 1 < d.r.size(); i++) {  // rows of parked cars, side by side or nose to tail
-                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
-                const bool tail = d.f->is("side", "1");
-                for (float s = 1.3f; s < length(b - a); s += d.f->num("step", tail ? 5.9f : 2.55f)) {
-                    vec2 h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
-                    if (!d.f->get("turn").empty()) {  // they stand at an angle to the row
-                        const float t = d.f->num("turn", 0) * PI / 180;
-                        h = vec2(std::sin(t), std::cos(t)) * (g.chance(.8f) ? 1.f : -1.f);
-                    }
-                    const vec2 p = a + e * s;
-                    if (!(occ.get(p) & OC_BUILD) && g.chance(.86f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
+            const bool tail = d.f->is("side", "1");  // side by side or nose to tail
+            const float step = d.f->num("step", tail ? 5.9f : 2.55f);
+            auto stand = [&](vec2 p, vec2 e) {
+                vec2 h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
+                if (told) {  // they stand at an angle to the row
+                    const float t = d.f->num("turn", 0) * PI / 180;
+                    h = vec2(std::sin(t), std::cos(t)) * (g.chance(.8f) ? 1.f : -1.f);
                 }
+                if (!(occ.get(p) & OC_BUILD)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
+            };
+            // points no further apart than cars, or a line shorter than one, are the places of single cars
+            bool each = told > 0;
+            for (size_t i = 0; i + 1 < d.r.size(); i++) each &= length(d.r[i + 1] - d.r[i]) < 1.3f + step;
+            if (each) {
+                for (size_t i = 0; i < d.r.size(); i++)
+                    if (!i || length(d.r[i] - d.r[i - 1]) > 1.3f) stand(d.r[i], vec2(1, 0));
+                continue;
+            }
+            for (size_t i = 0; i + 1 < d.r.size(); i++) {
+                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
+                for (float s = 1.3f; s < length(b - a); s += step)
+                    if (g.chance(.86f)) stand(a + e * s, e);
             }
         }
     for (auto& a : areas)
@@ -1569,6 +1579,27 @@ void World::pack() {
             for (vec2 p : q) in += length(p) <= Rin;
             if (length(mid) > R + 5) continue;
             auto& o = idx[size_t(chunkOf(mid))];
+            const Terrain::Deck* pit = nullptr;
+            for (auto& d : ter.decks)
+                if (d.pit && length(mid - d.c) < d.rad + Terrain::CELL) pit = &d;
+            if (in == 4 && pit) {
+                for (const Poly& piece : toPolys(subtract({toPath(Ring(q, q + 4))}, {toPath(pit->r)}))) {
+                    Ring v;
+                    std::vector<uint32_t> ix;
+                    triangulate(piece, v, ix);
+                    for (size_t k = 0; k + 2 < ix.size(); k += 3)
+                        ter.split(v[ix[k]], v[ix[k + 1]], v[ix[k + 2]], [&](const vec2* w, int n) {
+                            const uint32_t f = tvx(w[0]);
+                            uint32_t b = tvx(w[1]);
+                            for (int z = 2; z < n; z++) {
+                                const uint32_t d = tvx(w[z]);
+                                o.insert(o.end(), {f, b, d});
+                                b = d;
+                            }
+                        });
+                }
+                continue;
+            }
             if (in == 4) {
                 uint32_t A = gv(i, j), B = gv(i + 1, j), C = gv(i + 1, j + 1), D = gv(i, j + 1);
                 o.insert(o.end(), {A, B, C, A, C, D});

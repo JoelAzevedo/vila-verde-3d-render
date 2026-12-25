@@ -299,6 +299,14 @@ void stopSign(const Site& s, bool alone) {  // mostly with a second, round one b
         plate(s, .05f, {{.17f, 1.93f}, {.02f, 2.06f}, {.02f, 1.8f}}, .002f, M_PLAIN, PLATE);
     }
 }
+void drumBin(const Site& s) {  // a litter bin: a drum of painted steel that hangs between two posts
+    const Color c(74, 92, 108), dark(24, 26, 28);
+    for (float y : {-.31f, .31f}) s.bar(s.P(0, y, -.2f), s.P(0, y, .78f), .022f, .022f, 6, M_STEEL, c.scale(.8f), true);
+    s.turned(0, 0,
+             {{0, .2f}, {.22f, .2f}, {.265f, .8f}, {.28f, .81f}, {.28f, .85f}, {.25f, .85f}, {.24f, .5f}, {0, .5f}},
+             s.fine ? 20 : 9, M_STEEL, c);
+    s.box(0, 0, .16f, .16f, .5f, .52f, M_PLAIN, dark);
+}
 void wasteDrum(const Site& s) {  // feeds a container under the ground: a steel drum with a lid that slants to its front
     const Color steel(172, 176, 176), brown(74, 48, 38);
     s.box(-.05f, 0, .62f, .95f, -.2f, .19f, M_CONCRETE, Color(178, 172, 160), true, true);
@@ -866,6 +874,84 @@ void flight(const Site& s, const GeoFeature* f) {
                   s.P(x, y, z0 + (x < end ? lerp(h, H, x / end) : H) + .9f), .02f, .02f, 6, M_STEEL, iron);
     }
 }
+// Steps down to a basement under the pavement: walls, a kerb round the opening, and a railing on every side but the one
+// where one goes in. The place of the model is the middle of the first edge, x runs down the steps, y to the left.
+// `line` is the outline of the opening from the right end of that edge round to its left end; a "pit" of the same
+// outline opens the ground.
+void stairwell(const Site& s, const GeoFeature* f) {
+    auto num = [&](const char* k, float v) { return f ? f->num(k, v) : v; };
+    const float deep = num("depth", 2.7f), run = num("going", 4.2f), pave = num("up", .13f), kerb = pave + .09f;
+    std::vector<vec2> line;
+    for (auto& w : words(f ? f->get("line") : "0,-.7 5.6,-.7 5.6,.7 0,.7", ' '))
+        if (vec2 p; std::sscanf(w.c_str(), "%f,%f", &p.x, &p.y) == 2) line.push_back(p);
+    if (line.size() < 4) return;
+    Color c(196, 190, 176), iron(126, 112, 96), top(140, 84, 62);
+    if (f) isColour(f->get("colour"), c), isColour(f->get("ink"), iron), isColour(f->get("top"), top);
+    const float lo = line.front().y, hi = line.back().y, mid = (lo + hi) / 2, half = (hi - lo) / 2;
+    const int n = std::max(2, int(deep / .18f + .5f));
+    const float rise = deep / float(n), t = run / float(n - 1);
+    for (int k = 0; k + 1 < n; k++)
+        s.box(t * (float(k) + .5f), mid, t / 2, half, pave - deep - .1f, pave - rise * float(k + 1), M_CONCRETE,
+              c.scale(k & 1 ? .8f : .84f), true);
+    float far = 0;
+    for (vec2 p : line) far = std::max(far, p.x);
+    s.box((run + far) / 2, mid, (far - run) / 2, half, pave - deep - .1f, pave - deep, M_CONCRETE, c.scale(.78f), true);
+    auto face = [&](vec2 a, vec2 b, float za, float zb, vec2 out, Mat mt, Color q) {
+        const vec3 no = s.D(out.x, out.y), A = s.P(a.x, a.y, za), B = s.P(b.x, b.y, za), C = s.P(b.x, b.y, zb),
+                   E = s.P(a.x, a.y, zb);
+        const float L = length(b - a);
+        if (dot(cross(B - A, C - A), no) > 0) s.m.quad(A, B, C, E, no, mt, q, {0, za}, {L, zb});
+        else s.m.quad(B, A, E, C, no, mt, q, {0, za}, {L, zb});
+    };
+    auto lid = [&](vec2 a, vec2 b, vec2 d, vec2 e, float z) {
+        const vec3 A = s.P(a.x, a.y, z), B = s.P(b.x, b.y, z), C = s.P(d.x, d.y, z), E = s.P(e.x, e.y, z);
+        if (cross(B - A, C - A).y > 0) s.m.quad(A, B, C, E, M_CONCRETE, c);
+        else s.m.quad(B, A, E, C, M_CONCRETE, c);
+    };
+    const float W = .17f;
+    std::vector<vec2> rim;  // the outer edge of the kerb
+    for (size_t i = 0; i < line.size(); i++) {
+        const vec2 a = i ? normalize(line[i] - line[i - 1]) : normalize(line[1] - line[0]),
+                   b = i + 1 < line.size() ? normalize(line[i + 1] - line[i]) : a, x = perpR(a), y = perpR(b);
+        rim.push_back(line[i] + (x + y) * (W / std::max(.25f, 1 + dot(x, y))));
+    }
+    const float H = num("height", .95f);
+    for (size_t i = 0; i + 1 < line.size(); i++) {
+        const vec2 a = line[i], b = line[i + 1], out = perpR(normalize(b - a)), ra = mix(a, rim[i], .5f),
+                   rb = mix(b, rim[i + 1], .5f);
+        face(a, b, pave - deep - .1f, kerb, -out, M_CONCRETE, c.withA(190));
+        face(rim[i], rim[i + 1], pave - .2f, kerb, out, M_CONCRETE, c);
+        lid(a, b, rim[i + 1], rim[i], kerb);
+        const vec3 A = s.P(ra.x, ra.y, kerb), B = s.P(rb.x, rb.y, kerb), up(0, 1, 0);
+        const float L = length(rb - ra);
+        if (!s.fine) {
+            s.m.quad(A, B, B + up * H, A + up * H, s.D(out.x, out.y), M_RAIL, iron.withA(R_BARS), {0, 0}, {L, H});
+            continue;
+        }
+        s.bar(A + up * H, B + up * H, .021f, .021f, 6, M_STEEL, top);
+        for (float z : {H - .16f, .1f}) s.bar(A + up * z, B + up * z, .013f, .013f, 5, M_STEEL, iron);
+        const int bars = std::max(1, int(L / .125f + .5f));
+        for (int k = 0; k <= bars; k++) {
+            const vec3 p = mix(A, B, float(k) / float(bars));
+            const bool post = k % 12 == 0 || k == bars;
+            s.bar(p, p + up * H, post ? .017f : .007f, post ? .017f : .007f, post ? 6 : 4, M_STEEL, iron);
+        }
+    }
+    const float wall = hi - .004f;  // a hand rail along the left wall, two doors at its end
+    s.bar(s.P(.15f, hi - .07f, pave + .82f), s.P(run, hi - .07f, pave - deep + .9f), .02f, .02f, 6, M_STEEL,
+          Color(118, 120, 122));
+    for (float x : {run + .55f, run + 1.6f})
+        if (x + .45f < far) {
+            s.box(x, wall, .5f, .02f, pave - deep, pave - deep + 2.12f, M_PLAIN, Color(92, 90, 86));
+            s.box(x, wall - .02f, .43f, .02f, pave - deep, pave - deep + 2.05f, M_STEEL, Color(66, 70, 72));
+        }
+    if (const float sheet = num("banner", 0); sheet > 0) {  // a plain sheet tied to the railing
+        const float y = hi + W / 2 - .03f;
+        const vec3 A = s.P(.12f, y, kerb + .02f), B = s.P(sheet, y, kerb + .02f), up(0, H - .02f, 0);
+        s.m.quad(A, B, B + up, A + up, s.D(0, -1), M_CLOTH, Color(240, 239, 236), {0, 0}, {sheet, H});
+        s.m.quad(B, A, A + up, B + up, s.D(0, 1), M_CLOTH, Color(226, 225, 222), {0, 0}, {sheet, H});
+    }
+}
 void steelBollard(const Site& s, float h) {
     s.turned(0, 0, {{.075f, -.1f}, {.075f, .02f}, {.052f, .03f}, {.052f, h - .02f}, {.045f, h}, {0, h}},
              s.fine ? 14 : 6, M_ALLOY, Color(190, 194, 196));
@@ -902,6 +988,7 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "steel bollard") steelBollard(s, f ? f->num("height", .9f) : .9f);
     else if (model == "plate") plate(s, f);
     else if (model == "flight") flight(s, f);
+    else if (model == "stairwell") stairwell(s, f);
     else if (model == "parking sign") parkingSign(s, f ? f->get("text") : "");
     else if (model == "zone sign") zoneSign(s, f && f->is("end", "1"));
     else if (model == "name board") nameBoard(s, f ? f->get("text") : "");
@@ -909,6 +996,7 @@ bool streetThing(const Site& s, const std::string& model, const GeoFeature* f) {
     else if (model == "hump sign") triangleSign(s);
     else if (model == "stop sign") stopSign(s, f && f->is("alone", "1"));
     else if (model == "waste drum") wasteDrum(s);
+    else if (model == "drum bin") drumBin(s);
     else if (model == "arrow sign") arrowSign(s, f ? f->get("text") : "");
     else if (model == "no turn") noTurn(s);
     else if (model == "green boards") greenBoards(s);

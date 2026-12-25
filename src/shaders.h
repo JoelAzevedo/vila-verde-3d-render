@@ -526,7 +526,7 @@ inline const char* const OBJ_FS = R"GLSL(
     void main() {
         gGrid = vMat == 51;
         bool slabs = vMat == 52, dotted = vMat == 60;
-        vM = gGrid || dotted ? 23 : slabs ? 2 : vMat;
+        vM = gGrid || vMat >= 60 ? 23 : slabs ? 2 : vMat;
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
         vec3 dp1 = dFdx(P), dp2 = dFdy(P);
         vec2 st = vUV;
@@ -534,7 +534,9 @@ inline const char* const OBJ_FS = R"GLSL(
             float an = vC.a * PI, ca = cos(an), sa = sin(an);
             st = vec2(ca * st.x + sa * st.y, ca * st.y - sa * st.x);
         }
+        if (vMat > 60) st = st.yx;  // tiles set on end
         vec2 d1 = dFdx(st), d2 = dFdy(st);
+        if (vMat == 61) st.x += .1 * mod(floor(st.y / .12), 2.);
 #ifdef INST
         if (uKind == 3 && blended(vI.y)) discard;
 #endif
@@ -871,6 +873,7 @@ inline const char* const OBJ_FS = R"GLSL(
         float part_ = bw > 1.9 ? (rr < .45 ? bw * .5 : bw - 1.) : -9.;  // a mullion, or a glass door beside the window
         fr = max(fr, 1. - ss(.026 - w, .026 + w, abs(x - part_)));
         if (bw > 1.9 && rr >= .45 && x > part_) fr = max(fr, 1. - ss(.026 - w, .026 + w, abs(vUV.y - min(2.15, hh - .3))));
+        if (abs(a8 - 240.) < 2.) fr = 0.;  // its frames are there as real bars
         vec3 Tx = normalize((dp1 * d2.y - dp2 * d1.y) * (d1.x * d2.y - d1.y * d2.x < 0. ? -1. : 1.));
         vec3 O = vec3(vUV, 0.), D = vec3(-dot(V, Tx), -V.y, max(dot(V, N), .04));
         if (abs(D.x) < 1e-3) D.x = 1e-3;

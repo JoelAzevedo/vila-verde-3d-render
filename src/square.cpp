@@ -40,9 +40,25 @@ float World::platform(vec2 p) const {
 }
 float World::floorAt(vec2 p) const {
     if (!avenue.empty() && length(p - vec2(-14, -46)) < 78 && inside(plaza, p)) return platform(p) + LIFT;
-    for (auto& d : ter.decks)
-        if (length(p - d.c) < d.rad && inside(d.r, p)) return d.z + .03f;
+    if (const Terrain::Deck* d = ter.deckAt(p)) return d->z + .03f;
     return ter.at(p);
+}
+// Pavements that are held by walls above the street, and stairwells let into the ground ("terrace" and "pit" in
+// data/traced.geojson). `level` is their height above the sea.
+void World::raiseDrawn() {
+    for (const char* kind : {"pit", "terrace"})  // a stairwell may be inside a terrace, so it comes first
+        for (auto& d : drawn) {
+            if (d.kind != kind || d.r.size() < 3) continue;
+            Terrain::Deck k{d.r, d.c, .1f, d.f->num("level", ter.at(d.c)), d.kind == "pit", true};
+            makeCCW(k.r);
+            for (vec2 p : k.r) k.rad = std::max(k.rad, length(p - k.c) + .1f);
+            ter.decks.push_back(k);
+            if (k.pit) continue;
+            for (int j = 0; j < Terrain::N; j++)
+                for (int i = 0; i < Terrain::N; i++)
+                    if (const vec2 p = ter.pos(i, j); length(p - k.c) < k.rad && inside(k.r, p))
+                        ter.H(i, j) = std::min(ter.H(i, j), k.z - .03f);
+        }
 }
 void World::raisePlaza() {
     plaza = {{23.9f, 5},        {10.1f, -40},      {-10.3f, -102},   {-12.4f, -106.5f}, {-19, -104.8f},

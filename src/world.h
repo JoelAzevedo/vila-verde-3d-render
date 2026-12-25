@@ -485,6 +485,7 @@ private:
     void raiseTerrace();                  // parish.cpp
     void raiseYard();                     // chapel.cpp
     void raiseCourt();                    // court.cpp
+    void raiseDrawn();                    // square.cpp
     void pavePlaza(const Paths& ground);  // square.cpp
     Terrain deck() const;
     void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;

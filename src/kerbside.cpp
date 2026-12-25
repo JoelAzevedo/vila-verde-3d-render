@@ -42,12 +42,13 @@ void trough(const Site& s, float x, float y, float up, float half, float h, floa
     yucca(s, x, y, up + h - .06f, r);
 }
 // A square table and chairs of white plastic with round backs.
-void whiteSet(const Site& s, float x, float y, float up, float turn, int seats, Color top = CHAIR) {
+void whiteSet(const Site& s, float x, float y, float up, float turn, int seats, Color top = CHAIR,
+              Color chair = CHAIR) {
     const Site t(s.m, s.at(x, y), std::atan2(s.f.x, s.f.y) * 180 / PI + turn, s.z + up, s.fine);
     t.box(0, 0, .36f, .36f, .705f, .73f, M_PLAIN, top, true, true);
     for (float u : {-.3f, .3f})
         for (float v : {-.3f, .3f})
-            t.bar(t.P(u * 1.05f, v * 1.05f, 0), t.P(u, v, .71f), .017f, .02f, 5, M_PLAIN, CHAIR);
+            t.bar(t.P(u * 1.05f, v * 1.05f, 0), t.P(u, v, .71f), .017f, .02f, 5, M_PLAIN, chair);
     for (int k = 0; k < seats; k++) {
         const float a = float(k) * PI / 2 + .12f * float(k % 3);
         const vec2 p(std::cos(a) * .66f, std::sin(a) * .66f);
@@ -55,8 +56,8 @@ void whiteSet(const Site& s, float x, float y, float up, float turn, int seats, 
         const Site c(s.m, at, std::atan2(to.x, to.y) * 180 / PI, t.z, s.fine);
         for (float u : {-.2f, .19f})
             for (float v : {-.21f, .21f})
-                c.bar(c.P(u * 1.08f, v * 1.08f, 0), c.P(u, v, .43f), .014f, .018f, 5, M_PLAIN, CHAIR);
-        c.box(0, 0, .22f, .22f, .425f, .445f, M_PLAIN, CHAIR, true, true);
+                c.bar(c.P(u * 1.08f, v * 1.08f, 0), c.P(u, v, .43f), .014f, .018f, 5, M_PLAIN, chair);
+        c.box(0, 0, .22f, .22f, .425f, .445f, M_PLAIN, chair, true, true);
         const int n = s.fine ? 9 : 4;  // the back and both arms are one bent sheet
         for (int i = 0; i < n; i++) {
             const float b0 = PI / 2 + PI * float(i) / float(n), b1 = PI / 2 + PI * float(i + 1) / float(n);
@@ -67,14 +68,14 @@ void whiteSet(const Site& s, float x, float y, float up, float turn, int seats, 
             for (int back = 0; back < 2; back++) {
                 const vec2 u = back ? p1 : p0, v = back ? p0 : p1;
                 const float zu = top(back ? b1 : b0), zv = top(back ? b0 : b1);
-                s.m.quad(c.P(u.x, u.y, lo), c.P(v.x, v.y, lo), c.P(v.x, v.y, zv), c.P(u.x, u.y, zu), M_PLAIN, CHAIR);
+                s.m.quad(c.P(u.x, u.y, lo), c.P(v.x, v.y, lo), c.P(v.x, v.y, zv), c.P(u.x, u.y, zu), M_PLAIN, chair);
             }
         }
         if (s.fine)
             for (int i = 1; i < 4; i++) {
                 const float b = PI / 2 + PI * float(i) / 4;
                 c.bar(c.P(.215f * std::cos(b), .22f * std::sin(b), .44f),
-                      c.P(.24f * std::cos(b), .25f * std::sin(b), .54f), .012f, .012f, 4, M_PLAIN, CHAIR);
+                      c.P(.24f * std::cos(b), .25f * std::sin(b), .54f), .012f, .012f, 4, M_PLAIN, chair);
             }
     }
 }
@@ -260,6 +261,16 @@ void cornerAwning(const Site& s, const GeoFeature* f) {
             whiteSet(s, std::strtof(t[1].c_str(), nullptr), -std::strtof(t[0].c_str(), nullptr), 0,
                      std::strtof(t[2].c_str(), nullptr), std::atoi(t[3].c_str()), top);
 }
+// Tables with chairs on the pavement: `tables="x,y,turn,seats ..."`, x along the wall, y towards the street.
+void tableSets(const Site& s, const GeoFeature* f) {
+    if (!f) return;
+    Color top(232, 232, 228), chair = CHAIR;
+    isColour(f->get("tables_colour"), top), isColour(f->get("chairs_colour"), chair);
+    for (auto& w : words(f->get("tables"), ' '))
+        if (const auto t = words(w, ','); t.size() > 3)
+            whiteSet(s, std::strtof(t[1].c_str(), nullptr), -std::strtof(t[0].c_str(), nullptr), 0,
+                     std::strtof(t[2].c_str(), nullptr), std::atoi(t[3].c_str()), top, chair);
+}
 // A round post of granite with a square slab on it, as high as a man's chest.
 void stonePost(const Site& s, float h) {
     const Color c(196, 184, 166);
@@ -274,6 +285,7 @@ bool kerbside(const Site& s, const std::string& model, const GeoFeature* f) {
     auto num = [&](const char* key, float usual) { return f ? f->num(key, usual) : usual; };
     if (model == "rope terrace") ropeTerrace(s, num("length", 4.7f), num("depth", 2.1f));
     else if (model == "corner awning") cornerAwning(s, f);
+    else if (model == "tables") tableSets(s, f);
     else if (model == "no entry") noEntry(s);
     else if (model == "stone post") stonePost(s, num("height", 1.5f));
     else if (model == "yucca") trough(s, 0, 0, 0, num("width", .5f) / 2, num("height", .5f), num("size", .55f));

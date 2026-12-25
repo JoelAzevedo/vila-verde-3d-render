@@ -35,6 +35,8 @@ static bool faceNamed(const std::string& n, Face& f) {
         {"tile", {M_GTILE, {236, 234, 229}, 1, 1}},
         {"dotted", {M_DOTTED, {255, 255, 255}, 1.429f, .857f}},
         {"slabs", {M_SLABS, {206, 200, 190}, 1, 1}},
+        {"standing", {M_STANDING, {236, 234, 229}, 1.165f, 1}},
+        {"slim", {M_SLIM, {236, 234, 229}, 1.75f, 1}},
         {"glazedbrick", {M_GTILE, {236, 234, 229}, .91f, 1.72f}},
         {"mosaic", {M_GTILE, {150, 130, 110}, 7, 4.2f}},
         {"azulejo", {M_AZULEJO, {238, 241, 246}, 1, 1}},
@@ -1354,6 +1356,16 @@ static void chimneysOf(const World& w, const Building& b, Mesh& m) {
         m.box(p, s.d, a * .26f, d * .26f, z - .12f, z, M_PLASTER, c[1]);
     }
 }
+// `crown="E,N E,N ..."`: the tiles follow a line of their own, not every bay and recess of the walls.
+static Ring crownOf(const Building& b) {
+    Ring r;
+    const auto n = b.notes.find("crown");
+    if (n == b.notes.end()) return r;
+    for (auto& c : words(n->second, ' '))
+        if (vec2 p; std::sscanf(c.c_str(), "%f,%f", &p.x, &p.y) == 2) r.push_back(p);
+    makeCCW(r);
+    return r;
+}
 void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
     chimneysOf(w, b, m);
     const Look k = [&] {
@@ -1623,6 +1635,29 @@ void meshHome(const World& w, const Building& b, Mesh& m, bool detail) {
             crown(a, top + k.atticH, f);
             return;
         }
+    }
+    if (const Ring line = crownOf(b); line.size() > 2 && b.roof != RK::Flat && row.top < 0) {
+        const float lid = top + rise;
+        const Paths in = inflate({toPath(line)}, rise > 0 ? -.26f : 0.f, true);
+        for (const Poly& p : toPolys(subtract({toPath(b.fp)}, in))) {  // the walls are thick, bays have a flat lid
+            Ring v;
+            std::vector<uint32_t> ix;
+            triangulate(p, v, ix);
+            const uint32_t f = uint32_t(m.v.size());
+            for (vec2 a : v) m.vert(toWorld(a, lid), {0, 1, 0}, M_CONCRETE, a.x, a.y, Color(196, 193, 184));
+            for (uint32_t q : ix) m.i.push_back(f + q);
+        }
+        rs.over = 0;
+        for (const Poly& p : toPolys(in)) {
+            Building a = b;
+            a.fp = p.outer;
+            for (size_t i = 0; i < a.fp.size() && rise > 0; i++) {  // the inner side of the parapet
+                const Wall q(a.fp[(i + 1) % a.fp.size()], a.fp[i]);
+                q.rect(m, 0, q.L, ze - .05f, lid, 0, M_PLASTER, Color(206, 202, 192));
+            }
+            meshRoof(a, m, detail, ze, rs);
+        }
+        return;
     }
     if (k.eave == E_PARAPET && b.roof != RK::Flat) rs.over = -.2f;
     if (b.roof == RK::Flat) rs.parapet = rise;

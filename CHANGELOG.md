@@ -11,6 +11,42 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.15.0
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.15.0/vila-verde-2.15.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.15.0/vila-verde-2.15.0-windows.exe)
+
+**Português**
+
+- A barra com as ferramentas já não desaparece quando se anda a pé. Fica sempre em baixo, com a tecla de cada ferramenta e a que devolve
+  o rato: `Esc`.
+- O programa para Windows passa a ter a mesma barra, que só existia no navegador: ir para um local, histórias, andar a pé, hora, nomes, o
+  que é real, medir e limite de FPS. Por cima dela estão as teclas para se mover.
+- O quarteirão da Rua 24 de Outubro em frente à câmara municipal está desenhado peça a peça, dos quatro lados, a partir de medidas tiradas em
+  imagens da rua, com um erro de cerca de 10 cm: a frente com o prédio de azulejo e as casas brancas de varandas, os topos, as traseiras com
+  a sujidade que escorre das varandas e o telhado.
+- A rua em frente a esse quarteirão tem os lugares de estacionamento, os canteiros, a passadeira, a esplanada e os candeeiros no sítio certo. Desce-se
+  a pé a escada da loja na cave. A Rua do Município desce quatro metros em cem, como na realidade.
+- Os carros estacionados que tinham sido apontados um a um na fotografia aérea não apareciam, por um erro. Agora há 1091, eram 908.
+- Em frente aos prédios a norte do centro há catorze lugares de estacionamento, uma faixa de passeio e uma sebe onde o modelo tinha relva.
+- Num ecrã estreito, a legenda de «O que é real» já não tapa o nome da rua.
+
+**English**
+
+- The bar with the tools no longer disappears when you walk. It always stays at the bottom, with the key of each tool and the one that gives
+  the mouse back: `Esc`.
+- The Windows program now has the same bar, which only the browser had: go to a place, stories, walk, time, names, what is real, measure and
+  the FPS limit. The keys for moving stand above it.
+- The block on Rua 24 de Outubro opposite the town hall is drawn piece by piece on all four sides, from measurements taken on street pictures,
+  to about 10 cm: the front with the tiled building and the white houses with their balconies, the end walls, the backs with the dirt that
+  runs down from the balconies, and the roof.
+- The street before that block has its parking bays, beds, crossing, café tables and lamps in the right places. You can walk down the steps to the shop in
+  the basement. Rua do Município falls four metres in a hundred, as it does in reality.
+- The parked cars that had been noted one by one on the aerial photo did not show, because of a mistake. There are 1,091 now, before there were 908.
+- In front of the flats north of the centre there are fourteen parking bays, a strip of pavement and a hedge where the model had grass.
+- On a narrow screen the key of "What is real" no longer covers the name of the street.
+
 ## 2.14.0
 
 2026-12-25 ·

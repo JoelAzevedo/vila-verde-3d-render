@@ -210,10 +210,11 @@ public:
         N = q.N(), D = q.D();
     }
     static float footOf(const World& w, const Building& b, const Wall& q, const Elevation& e) {
-        vec2 p;  // `level="E,N"`: all fronts of a house count from the ground at one place
-        if (const auto i = b.notes.find("level");
-            i != b.notes.end() && std::sscanf(i->second.c_str(), "%f,%f", &p.x, &p.y) == 2)
-            return w.ter.at(p);
+        vec2 p;  // `level="E,N"`: all fronts of a house count from the ground at one place; `level="=77.8"`: from there
+        if (const auto i = b.notes.find("level"); i != b.notes.end()) {
+            if (i->second[0] == '=') return std::strtof(i->second.c_str() + 1, nullptr);
+            if (std::sscanf(i->second.c_str(), "%f,%f", &p.x, &p.y) == 2) return w.ter.at(p);
+        }
         return w.ter.at(q.at(e.foot < 0 ? q.L / 2 : e.foot * q.L / e.length, .25f));
     }
     void draw() {
@@ -238,7 +239,7 @@ private:
         return {toPath(Ring{{u0, z0}, {u1, z0}, {u1, z1}, {u0, z1}})};
     }
     Color tone(const Face& f) const {
-        return f.mat < MAT_TEXTURED || f.mat == M_SQUARES || f.mat == M_SLABS || f.mat == M_DOTTED
+        return f.mat < MAT_TEXTURED || f.mat == M_SQUARES || f.mat == M_SLABS || f.mat >= M_DOTTED
                    ? f.c.withA(255 - int(wear * 205))
                    : f.c;
     }
@@ -310,6 +311,84 @@ private:
         }
     }
 
+    // ---- what rain leaves on a wall: algae and dirt that run down from its upper edge, denser in some places than in
+    // others. Two colours at most, mixed into that of the wall at the knots of a fine net, so that nothing has an edge.
+    struct Grime {
+        Color c[2];
+        float much = 0, z0 = 0, z1 = 1, long_ = 1;
+        int seed = 0;
+    };
+    Grime grime;
+    static float waves(float x, float y, int k) {  // smooth noise, 0..1
+        const float fx = std::floor(x), fy = std::floor(y), u = smoothst(0, 1, x - fx), v = smoothst(0, 1, y - fy);
+        const int i = int(fx), j = int(fy);
+        return lerp(lerp(hash2(i, j, k), hash2(i + 1, j, k), u), lerp(hash2(i, j + 1, k), hash2(i + 1, j + 1, k), u),
+                    v);
+    }
+    Grime grimeOf(const Piece& p, float z0, float z1) const {
+        Grime g;
+        const auto w = words(p.str("grime"), ',');
+        if (w.empty()) return g;
+        g.c[0] = g.c[1] = faced(w[0]).c;
+        if (w.size() > 1) g.c[1] = faced(w[1]).c;
+        g.much = p.num("much", .7f), g.long_ = p.num("runs", 1), g.z0 = z0, g.z1 = z1;
+        g.seed = int(b.seed & 1023) + count * 7;
+        return g;
+    }
+    Color dirty(Color c, float u, float z, float fade = 1) const {
+        const Grime& g = grime;
+        const float t = clampv((g.z1 - z) / std::max(.05f, g.z1 - g.z0), 0.f, 1.f),
+                    where = waves(u * 1.7f, 0, g.seed) * .45f + waves(u * 5.3f, 0, g.seed + 1) * .33f +
+                            waves(u * 13, 0, g.seed + 2) * .22f,
+                    len = g.long_ * (.12f + 1.25f * waves(u * 3.1f, 4, g.seed + 3) * waves(u * 9, 4, g.seed + 4)),
+                    run = smoothst(.36f, .74f, where) * (1 - smoothst(len * .35f, len + .12f, t)),
+                    cloud =
+                        smoothst(.42f, .86f,
+                                 waves(u * 1.9f, z * 2.6f, g.seed + 5) * .6f + waves(u * 6, z * 7, g.seed + 6) * .4f) *
+                        (1 - .55f * t),
+                    rim = .55f * (1 - smoothst(0, .16f, t)) * (.5f + .5f * waves(u * 4, 1, g.seed + 7)),
+                    k = clampv((run * .95f + cloud * .75f + rim) * g.much * fade, 0.f, 1.f),
+                    other = smoothst(.45f, .68f, waves(u * 2.3f, z * 1.7f, g.seed + 8));
+        return mix(c, mix(g.c[0], g.c[1], other), k).withA(c.a);
+    }
+    // A net over a part of the wall, `o` metres before it; windows stay free, the edges fade except the upper one.
+    void soiled(const Piece& p) {
+        if (!fine) return;
+        const float u0 = p.at(0), u1 = p.at(1), z0 = p.at(2), z1 = p.at(3), o = p.num("o", .003f), S = .11f;
+        const Face f = face(p, 0, stone);
+        grime = grimeOf(p, z0, z1);
+        const Color c = tone(f);
+        const auto holes = toPolys(cuts[level()]);
+        const int nu = std::max(1, int((u1 - u0) / S)), nz = std::max(1, int((z1 - z0) / S));
+        auto at = [&](int i, int j) {
+            return vec2(lerp(u0, u1, float(i) / float(nu)), lerp(z0, z1, float(j) / float(nz)));
+        };
+        auto fade = [&](vec2 q) {
+            const float l = p.has("left") ? 1 : (q.x - u0) / .4f, r = p.has("right") ? 1 : (u1 - q.x) / .4f,
+                        w = std::min({l, r, (q.y - z0) / .5f, 1.f});
+            return smoothst(0, 1, w);
+        };
+        const uint32_t k = uint32_t(m.v.size());
+        for (int j = 0; j <= nz; j++)
+            for (int i = 0; i <= nu; i++) {
+                const vec2 q = at(i, j);
+                m.vert(P(q.x, q.y, o), N, f.mat, q.x * f.su, q.y * f.sv, dirty(c, q.x, q.y, fade(q)));
+            }
+        for (int j = 0; j < nz; j++)
+            for (int i = 0; i < nu; i++) {
+                bool free = true;
+                for (int e_ = 0; e_ < 5 && free; e_++) {
+                    const vec2 q = e_ < 4 ? at(i + (e_ & 1), j + (e_ >> 1)) : (at(i, j) + at(i + 1, j + 1)) / 2;
+                    for (auto& h : holes) free &= !inside(h.outer, q);
+                }
+                if (!free) continue;
+                const uint32_t a = k + uint32_t(j * (nu + 1) + i), d = a + uint32_t(nu + 1);
+                m.tri(a, a + 1, d + 1);
+                m.tri(a, d + 1, d);
+            }
+        grime.much = 0;
+    }
+
     // ---- a profile drawn along a line. The line is given in plan, along the wall and away from it, and runs from left
     // to right; the profile in (out, up).
     void mould(const std::vector<vec2>& way, const std::vector<vec2>& prof, float z, const Face& f, bool caps,
@@ -337,8 +416,32 @@ private:
                 vec3 no = cross(B - A, E - A);
                 if (length(no) < 1e-7f) no = cross(C - E, E - A);
                 no = normalize(no);
-                m.quad(A, B, C, E, no, f.mat, std::fabs(no.y) > .3f ? c.withA(255) : c, {a.x * f.su, up * f.sv},
-                       {(a.x + l) * f.su, (up + h) * f.sv});
+                if (grime.much > 0 && std::fabs(no.y) < .3f && h > .1f) {
+                    if (!fine) {
+                        m.quad(A, B, C, E, no, f.mat,
+                               mix(c, mix(grime.c[0], grime.c[1], .4f), grime.much * .42f).withA(c.a),
+                               {a.x * f.su, up * f.sv}, {(a.x + l) * f.su, (up + h) * f.sv});
+                    } else {
+                        const int nu = std::max(1, int(l / .1f)), nz = std::max(1, int(h / .09f));
+                        const uint32_t v0 = uint32_t(m.v.size());
+                        for (int j = 0; j <= nz; j++)
+                            for (int x = 0; x <= nu; x++) {
+                                const float s_ = float(x) / float(nu), t = float(j) / float(nz);
+                                const float run = a.x + a.y * 1.7f + l * s_, hz = z + lerp(lo.y, hi.y, t);
+                                m.vert(mix(mix(A, B, s_), mix(E, C, s_), t), no, f.mat, (a.x + l * s_) * f.su,
+                                       (up + h * t) * f.sv, dirty(c, run, hz));
+                            }
+                        const bool turn = dot(cross(B - A, C - A), no) < 0;
+                        for (int j = 0; j < nz; j++)
+                            for (int x = 0; x < nu; x++) {
+                                const uint32_t q0 = v0 + uint32_t(j * (nu + 1) + x), q1 = q0 + uint32_t(nu + 1);
+                                m.tri(q0, turn ? q1 + 1 : q0 + 1, turn ? q0 + 1 : q1 + 1);
+                                m.tri(q0, turn ? q1 : q1 + 1, turn ? q1 + 1 : q1);
+                            }
+                    }
+                } else
+                    m.quad(A, B, C, E, no, f.mat, std::fabs(no.y) > .3f ? c.withA(255) : c, {a.x * f.su, up * f.sv},
+                           {(a.x + l) * f.su, (up + h) * f.sv});
                 up += h;
             }
         }
@@ -689,8 +792,11 @@ private:
         for (int k = 0; k < n; k++) {
             const float a = g.u0 + W * float(k) / float(n), c = g.u0 + W * float(k + 1) / float(n);
             m.quad(P(a, g.z0, -d), P(c, g.z0, -d), P(c, g.z1, -d), P(a, g.z1, -d), N, M_SHOP,
-                   Color(int((c - a) / 4 * 255), int(H / 4 * 255), code & 255, 255), {0, 0}, {c - a, H});
+                   Color(int((c - a) / 4 * 255), int(H / 4 * 255), code & 255, fine ? 240 : 255), {0, 0}, {c - a, H});
         }
+        if (p.has("slats"))  // a blind behind the glass
+            slatted(g.u0, g.u1, g.z0 + (g.z1 - g.z0) * p.num("open", 0), g.z1, -d + .004f, p.num("slat", .035f),
+                    named(p, "slats", f).c);
         if (!fine) return;
         sheet(joinery(p, g, p.num("fw", .06f)), -d - .01f, -d + .045f, f);
         for (float u : p.nums("pull", {}))  // long handles of glass doors
@@ -775,9 +881,21 @@ private:
                    floor = named(p, "floor", {M_CONCRETE, {190, 186, 176}, 1, 1}), para = named(p, "para", f);
         const float R = p.num("round", 0), horn = p.num("horn", 0);
         const int arc = R > 0 ? (fine ? 7 : 3) : 0;
+        // `way=u,o;u,o;...`: any outline, corner by corner from left to right, both ends at a wall
+        std::vector<vec2> own;
+        if (p.has("way"))
+            for (auto& c : words(p.str("way"), ';')) addPoints(c, own);
         // its outline `o` metres outside the given one; the front may bulge, the ends may be quarters of a circle
         auto outline = [&](float o, float back) {
             std::vector<vec2> r;
+            if (own.size() > 2) {
+                for (size_t i = 0; i < own.size(); i++) {
+                    const vec2 a = normalize(own[i ? i : 1] - own[i ? i - 1 : 0]),
+                               c = i + 1 < own.size() ? normalize(own[i + 1] - own[i]) : a, x = perpL(a), y = perpL(c);
+                    r.push_back(own[i] + (x + y) * (o / std::max(.2f, 1 + dot(x, y))));
+                }
+                return r;
+            }
             for (int side = 0; side < 2 && arc; side++)
                 for (int k = 0; k <= arc; k++) {
                     const float t = PI / 2 * float(k) / float(arc), a = side ? PI / 2 - t : PI - t;
@@ -811,13 +929,16 @@ private:
         const std::vector<vec2> way = outline(0, 0);
         std::vector<vec2> prof = p.line;
         if (prof.size() < 2) prof = {{0, -thick}, {0, 0}};
+        grime = grimeOf(p, z - thick, z + solid);
         mould(way, prof, z, f, false);
         level(outline(prof[0].x, 0), z + prof[0].y, false, under);
         level(outline(prof.back().x, 0), z + prof.back().y, true, floor);
         float at = z;
         if (solid > 0) {
             const float t = p.num("thick", .1f), low = p.num("skirt", 0);
-            mould(way, {{0, -low}, {0, solid}, {-t, solid}, {-t, 0}}, z, para, false);
+            mould(way, {{0, -low}, {0, solid}}, z, para, false);
+            grime.much = 0;
+            mould(way, {{0, solid}, {-t, solid}, {-t, 0}}, z, para, false);
             if (horn > 0 && arc)  // the parapet is higher where it is round
                 for (int side = 0; side < 2; side++) {
                     const auto from = side ? way.end() - arc - 1 : way.begin();
@@ -826,6 +947,7 @@ private:
                 }
             at += solid;
         }
+        grime.much = 0;
         const std::string kind = p.str("rail", solid > 0 ? "" : "bars");
         if (kind.empty()) return;
         const float in = p.num("inset", solid > 0 ? .05f : .03f), top = h - (at - z);
@@ -948,6 +1070,7 @@ private:
         else if (k == "shop") shop(p);
         else if (k == "vent") vent(p);
         else if (k == "void") hollow(p);
+        else if (k == "grime") soiled(p);
         else if (k == "box") {
             const Face f = face(p, 0, stone);
             const float low = p.at(2) < .01f ? std::min(p.at(2), b.zmin - .5f - foot) : p.at(2);

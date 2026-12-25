@@ -5,6 +5,7 @@
 #include "settings.h"
 #include "start.h"
 #include "stories.h"
+#include "toolbar.h"
 #include "words.h"
 #include <algorithm>
 #include <atomic>
@@ -103,8 +104,7 @@ struct App {
     vec2 mid;  // middle of the model
     int fbW = 1280, fbH = 720;
     float ui = 1;
-    float page =
-        0;  // pixels per CSS pixel when the program runs inside the web page, which has its own buttons; else 0
+    float page = 0;  // pixels per CSS pixel when the program runs inside the web page, which has its own bar; else 0
     bool clockRun = false;
 
     Stories stories;
@@ -228,9 +228,8 @@ struct App {
             regain = false;
             toast = std::min(toast, .4f);
             if (!std::exchange(taught, true))
-                say(tr("WASD walk, Shift run, Space jump, C crouch, Esc frees the mouse",
-                       "WASD andar, Shift correr, Espaço saltar, C baixar, Esc liberta o rato"),
-                    8);
+                say(tr("The mouse looks around now, Esc gives it back", "Agora o rato olha em volta, Esc devolve-o"),
+                    6);
         } else if (walk && !regain)
             say(page > 0 ? tr("Click to look around again", "Clique para voltar a olhar em volta")
                          : tr("Click to look around again, Esc once more to quit",
@@ -251,7 +250,9 @@ struct App {
     }
 
     Pace pace;
-    Stories::Box paceBox{-1, -1, -1, -1};  // shows the limit; a click there takes the next one
+    Toolbar tools;
+    float barHigh = 72;                    // from the lower edge to the top of the bar, in the units of the interface
+    bool sliding = false, posing = false;  // the hours follow the mouse; a picture is being saved, without the bar
     std::string paceText() const {
         return pace.limit ? fmt(tr("Max %d FPS", "Máx. %d FPS"), pace.limit) : tr("No FPS limit", "Sem limite de FPS");
     }
@@ -355,7 +356,10 @@ struct App {
                     visit(n);
                 }
                 break;
-            case GLFW_KEY_U: uiOn = !uiOn; break;
+            case GLFW_KEY_U:
+                uiOn = !uiOn;
+                if (!uiOn) say(tr("Panels hidden. U shows them again", "Painéis escondidos. U volta a mostrá-los"), 4);
+                break;
             case GLFW_KEY_L:
                 labelMode = (labelMode + 1) % 3;
                 env.streetNames = labelMode < 2;
@@ -414,7 +418,23 @@ struct App {
     void click(vec2 p) {
         int to;
         if (uiOn && stories.click(p, to)) return visit(to);
-        if (uiOn && paceBox.has(p)) return limitTo(pace.next(1));
+        if (uiOn && !page) {
+            int place;
+            switch (tools.click(p, place)) {
+                case Toolbar::PLACES:
+                    if (place >= 0) go(place);
+                    return;
+                case Toolbar::STORIES: return key(GLFW_KEY_I, 0);
+                case Toolbar::WALK: return key(GLFW_KEY_F, 0);
+                case Toolbar::NAMES: return key(GLFW_KEY_L, 0);
+                case Toolbar::SOURCE: return key(GLFW_KEY_V, 0);
+                case Toolbar::MEASURE: return key(GLFW_KEY_R, 0);
+                case Toolbar::LIMIT: return limitTo(pace.next(1));
+                case Toolbar::HOUR:
+                case Toolbar::MOUSE: return;
+                case Toolbar::NONE: break;
+            }
+        }
         if (!measure) return;
         vec3 h;
         if (!pick(p, h)) return;
@@ -559,14 +579,15 @@ struct App {
                     s[i] = ',';
         return s;
     }
-    static constexpr float WIDE = 1900;  // from here on the credit of the map fits beside the bar of the page
+    static constexpr float WIDE = 1920;  // from here on the credit of the map fits beside the bar
     void hud(float dt) {
         Ui& u = r.ui;
         const float S = ui, W = float(fbW), H = float(fbH);
         const Color ink(255, 255, 255), dim(255, 255, 255, 178), panel(16, 24, 26, 176), red(226, 74, 58);
         bool narrow = W / S < 620;
-        const bool low = H / S < 520 && !narrow,           // a phone held sideways: the card takes the whole height
-            above_ = page > 0 && W / S < WIDE && !narrow;  // the credit of the map stands under the first panel
+        const bool bar = page > 0 || !posing,         // the tools at the bottom
+            low = H / S < 520 && !narrow,             // a phone held sideways: the card takes the whole height
+            above_ = bar && W / S < WIDE && !narrow;  // the credit of the map stands under the first panel
         const Stories::View v{world,
                               r.text,
                               r.viewProj,
@@ -578,16 +599,16 @@ struct App {
                                : above_ ? 118
                                         : 100) *
                                   S,
-                              H - (page > 0 ? 84 : 52) * S,
-                              H - (touch      ? 262
-                                   : page > 0 ? 170
-                                              : 138) *
+                              H - (bar ? barHigh + 12 : 52) * S,
+                              H - (touch ? 262
+                                   : bar ? barHigh + 98
+                                         : 138) *
                                       S,
                               touch ? vec2(-1, -1) : mouse,
                               dt,
                               !fly && cam.eye.y - world.land(toMap(cam.eye)) < 9,
                               held && walk};
-        std::vector<Stories::Box> used = {{0, 0, 330 * S, 100 * S}, {W - 220 * S, 0, W, (page > 0 ? 80 : 114) * S}};
+        std::vector<Stories::Box> used = {{0, 0, 330 * S, 100 * S}, {W - 220 * S, 0, W, 80 * S}};
         if (mini && !touch) used.push_back({W - 210 * S, H - 282 * S, W, H});
         stories.panel(u, v, used);
         if (labelMode < 2) stories.markers(u, v, used);
@@ -671,17 +692,6 @@ struct App {
             u.text(x + 24 * S + r.text.width(a, 19 * S), 40 * S, 13 * S, b, dim, 0, 1);
             u.text(x + 14 * S, 59 * S, 12.5f * S, c, dim, 0, 1);
         }
-        // how many pictures a second at most; in a page the bar below tells it
-        if (!page && !narrow) {
-            const std::string t = paceText();
-            const float w = r.text.width(t, 12.5f * S, 1) + 48 * S, x = W - w - 14 * S, y = 78 * S;
-            paceBox = {x, y, x + w, y + 30 * S};
-            const bool on = !held && paceBox.has(mouse);
-            u.box(x, y, w, 30 * S, 10 * S, on ? Color(44, 62, 66, 226) : panel);
-            u.box(x + 8 * S, y + 6 * S, 18 * S, 18 * S, 4 * S, Color(255, 255, 255, 44));
-            u.text(x + 17 * S - r.text.width("X", 11.5f * S) / 2, y + 19.2f * S, 11.5f * S, "X", ink);
-            u.text(x + 35 * S, y + 19.6f * S, 12.5f * S, t, on ? ink : dim, 0, 1);
-        } else paceBox = {-1, -1, -1, -1};
         // what the colours mean while the mapped / estimated view is on
         if (env.source) {
             const char* K[] = {tr("Front seen from the street", "Fachada vista da rua"),
@@ -694,6 +704,7 @@ struct App {
                 w = list ? std::max(w, r.text.width(k, 14 * S) + 54 * S) : w + r.text.width(k, 14 * S) + 34 * S;
             if (!list) w += 22 * S;
             x = narrow ? 14 * S : (W - w) / 2;
+            if (!narrow && x < pw + 22 * S) x = 14 * S, y = (above_ ? 118 : 100) * S;  // under the first panel
             u.box(x, y, w, (list ? 82 : 34) * S, 10 * S, panel);
             x += 18 * S;
             for (int i = 0; i < 3; i++) {
@@ -704,9 +715,28 @@ struct App {
                 else x += r.text.width(K[i], 14 * S) + 34 * S;
             }
         }
+        // the tools; a page has its own
+        if (!page && bar) {
+            Toolbar::State t;
+            t.on[Toolbar::STORIES] = stories.reading();
+            t.on[Toolbar::WALK] = walk || landing;
+            t.on[Toolbar::NAMES] = labelMode < 2;
+            t.on[Toolbar::SOURCE] = env.source;
+            t.on[Toolbar::MEASURE] = measure > 0;
+            t.hours = env.hours;
+            t.clock = a;
+            t.limit = paceText();
+            for (int k = 1; k <= NPLACES; k++)
+                t.places.push_back(tr(PLACES[k % NPLACES].en, PLACES[k % NPLACES].pt));  // the overview comes last
+            t.held = held;
+            t.mouse = held || drag ? vec2(-1, -1) : mouse;
+            tools.draw(u, r.text, t, W, H, S);
+            barHigh = (H - tools.top) / S;
+        } else tools.hide();
         // minimap
         if (mini && !narrow && !touch) {
-            float R = 84 * S, x = W - R - 20 * S, y = H - R - (page > 0 && W / S < 1340 ? 92 : 20) * S,
+            const bool above = page > 0 ? W / S < 1565 : tools.right > W - 214 * S;  // the bar would touch it
+            float R = 84 * S, x = W - R - 20 * S, y = H - R - (above ? barHigh + 20 : 20) * S,
                   span = walk || cam.eye.y - g < 40 ? 260.f : clampv((cam.eye.y - g) * 2.2f, 330.f, EDGE * .82f);
             u.ring(x, y, R + 4 * S, R + 4 * S, Color(16, 24, 26, 210));
             vec2 centre = span > EDGE * .7f || length(m) > EDGE ? mid : m;
@@ -732,24 +762,29 @@ struct App {
                    "Mapa © colaboradores do OpenStreetMap, Overture Maps, Microsoft; uso do solo © DGT");
             const float size = 11.5f * S;
             const size_t cut = r.text.width(credit, size, 1) > W - 30 * S ? credit.find("; ") : credit.size();
-            float y = !page ? H - 38 * S : W / S >= WIDE ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
+            float y = !bar || W / S >= WIDE ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
             u.text(18 * S, y, size, credit.substr(0, cut), Color(255, 255, 255, 200), .3f, 1);
             if (cut < credit.size())
-                u.text(18 * S, y + (page > 0 ? 15 : -15) * S, size, credit.substr(cut + 2), Color(255, 255, 255, 200),
-                       .3f, 1);
+                u.text(18 * S, y + (bar && W / S < WIDE ? 15 : -15) * S, size, credit.substr(cut + 2),
+                       Color(255, 255, 255, 200), .3f, 1);
         }
         if (held) {  // what a click or E is meant for
             u.ring(W / 2, H / 2, 3.4f * S, 3.4f * S, Color(12, 18, 20, 120));
             u.ring(W / 2, H / 2, 2.1f * S, 2.1f * S, stories.links(mouse) ? Color(120, 226, 120) : ink.withA(225));
         }
-        if (!page && !help) {
+        if (bar && !touch && !help) {  // how to move, over the bar that has the keys of the tools
             const std::string k =
                 walk
-                    ? tr("WASD walk, Shift run, Space jump, C crouch, right button closer, E story, F fly, 1 to 9 places, H help",
-                         "WASD andar, Shift correr, Espaço saltar, C baixar, botão direito aproximar, E história, F voar, 1 a 9 locais, H ajuda")
-                    : tr("F walk, WASD fly, Q E down and up, drag to look, 1 to 9 places, I stories, H help",
-                         "F andar a pé, WASD voar, Q E descer e subir, arrastar para olhar, 1 a 9 locais, I histórias, H ajuda");
-            u.text(18 * S, H - 18 * S, 12.5f * S, k, Color(255, 255, 255, 215), .3f, 1);
+                    ? tr("WASD walk, Shift run, Space jump, C crouch, right button closer, E story, H all the keys",
+                         "WASD andar, Shift correr, Espaço saltar, C baixar, botão direito aproximar, E história, H "
+                         "todas as teclas")
+                    : tr("WASD fly, Q E down and up, drag to look around, wheel closer, H all the keys",
+                         "WASD voar, Q E descer e subir, arrastar para olhar em volta, roda aproximar, H todas as teclas");
+            const float w = r.text.width(k, 12.5f * S, 1);
+            if (w < W - 44 * S) {
+                u.box((W - w) / 2 - 10 * S, H - (barHigh + 26) * S, w + 20 * S, 21 * S, 7 * S, Color(16, 24, 26, 140));
+                u.text((W - w) / 2, H - (barHigh + 11) * S, 12.5f * S, k, Color(255, 255, 255, 225), 0, 1);
+            }
         }
         if (help) {
             const char* L[][2] = {
@@ -795,16 +830,15 @@ struct App {
             }
         }
         if (stories.reading()) toast = std::min(toast, .4f);
-        if (toast > 0) {
-            toast -= dt;
-            float al = std::min(1.f, toast * 2), w = r.text.width(toastText, 15 * S) + 30 * S,
-                  y = H - (touch      ? 306
-                           : page > 0 ? 126
-                                      : 92) *
-                              S;
-            u.box((W - w) / 2, y, w, 34 * S, 17 * S, Color(16, 24, 26, int(210 * al)));
-            u.text((W - w) / 2 + 15 * S, y + 22 * S, 15 * S, toastText, Color(255, 255, 255, int(255 * al)));
-        }
+        word(dt, bar);
+    }
+    void word(float dt, bool bar = true) {  // a word on what has just been done
+        if (toast <= 0) return;
+        toast -= dt;
+        const float S = ui, W = float(fbW), up = touch ? 306 : bar ? barHigh + 64 : 92;
+        float al = std::min(1.f, toast * 2), w = r.text.width(toastText, 15 * S) + 30 * S, y = float(fbH) - up * S;
+        r.ui.box((W - w) / 2, y, w, 34 * S, 17 * S, Color(16, 24, 26, int(210 * al)));
+        r.ui.text((W - w) / 2 + 15 * S, y + 22 * S, 15 * S, toastText, Color(255, 255, 255, int(255 * al)));
     }
     void heights() {  // the surveyed points around the camera, each with its height
         const float S = ui;
@@ -1165,6 +1199,7 @@ struct App {
         r.watch(true);
         r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
+        else tools.hide(), word(dt);
 #ifdef __EMSCRIPTEN__
         if (stories.news()) pageSay(stories.spoken().c_str());  // for those who have the screen read to them
 #endif
@@ -1329,7 +1364,9 @@ struct App {
         r.restart();
         for (int k = 0; k < (live > 0 ? 1 : samples); k++) r.draw(world, cam, env, W, H, timeS, .016f, true);
         for (int k = 0; k < int(live * 60); k++) r.draw(world, cam, env, W, H, timeS += 1 / 60.f, 1 / 60.f, false);
+        posing = true;
         if (withUi) hud(0);
+        posing = false;
         r.flushUi(W, H);
         fbW = ow;
         fbH = oh;
@@ -1611,7 +1648,10 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
     }
     if (a == GLFW_PRESS) {
         app.drag = true;
-        app.onCard = app.uiOn && (app.stories.covers(app.mouse) || app.paceBox.has(app.mouse));
+        app.onCard = app.uiOn && (app.stories.covers(app.mouse) || app.tools.covers(app.mouse));
+        app.sliding =
+            b == GLFW_MOUSE_BUTTON_LEFT && app.uiOn && !app.stories.covers(app.mouse) && app.tools.grab(app.mouse);
+        if (app.sliding) app.env.hours = app.tools.hourAt(app.mouse);
         app.mx = x;
         app.my = y;
         app.still = 0;
@@ -1622,11 +1662,11 @@ static void onButton(GLFWwindow* w, int b, int a, int) {
             const vec2 at(float(x * app.fbW / std::max(1, ww)), float(y * app.fbH / std::max(1, wh)));
             // on foot a click into the town takes the mouse again
             if (app.walk && b == GLFW_MOUSE_BUTTON_LEFT && !app.measure && !app.stories.reading() &&
-                !(app.uiOn && (app.stories.covers(at) || app.paceBox.has(at))))
+                !(app.uiOn && (app.stories.covers(at) || app.tools.covers(at))))
                 app.hold(true);
             else app.click(at);
         }
-        app.drag = false;
+        app.drag = app.sliding = false;
     }
 }
 static void onMove(GLFWwindow* w, double x, double y) {
@@ -1650,9 +1690,10 @@ static void onMove(GLFWwindow* w, double x, double y) {
     const int language = app.start.choosing ? app.start.under(app.mouse) : -1;
     if (language >= 0) app.start.marked = language;
     const bool on =
-        language >= 0 || (!app.drag && app.uiOn && (app.stories.links(app.mouse) || app.paceBox.has(app.mouse)));
+        language >= 0 || (!app.drag && app.uiOn && (app.stories.links(app.mouse) || app.tools.links(app.mouse)));
     if (pointing != on) glfwSetCursor(w, (pointing = on) ? hand : nullptr);
 #endif
+    if (app.sliding) app.env.hours = app.tools.hourAt(app.mouse);
     if (app.drag && app.ready && !app.onCard) {
         app.look(float(x - app.mx), float(y - app.my));
         app.still += float(std::fabs(x - app.mx) + std::fabs(y - app.my));
@@ -1719,6 +1760,7 @@ EMSCRIPTEN_KEEPALIVE void vv_tap(float x, float y) {
 // The most of the resolution that may be drawn, less on small screens with many dots.
 EMSCRIPTEN_KEEPALIVE void vv_sharp(float share) { app.base = clampv(share, .3f, 1.f); }
 EMSCRIPTEN_KEEPALIVE void vv_touch(int on) { app.touch = on; }
+EMSCRIPTEN_KEEPALIVE void vv_bar(float high) { app.barHigh = high; }  // the bar of the page can have two rows
 EMSCRIPTEN_KEEPALIVE void vv_language(int portuguese) { app.choose(portuguese); }
 EMSCRIPTEN_KEEPALIVE int vv_state() {
     return app.failed() ? -1

@@ -703,25 +703,34 @@ void lilies(const World& w, const Drawn& d, Mesh& m, bool detail) {
     const float tall = d.f->num("height", .62f), many = d.f->num("bloom", .5f);
     const Color bloom = d.f->is("colour", "blue") ? Color(134, 140, 206) : Color(238, 240, 236);
     const OBB o = orientedBox(d.r);
-    const float step = detail ? .42f : .85f;
+    const float step = detail ? .42f : .85f, dense = d.f->num("dense", 1);
+    if (dense > 1.3f)  // where they stand close, no soil is seen between them
+        clippedField(m, g, d.r, tall * .3f, "green", [&](vec2 p) { return w.floorAt(p); }, 0);
     for (float a = -o.hu; a <= o.hu; a += step)
         for (float b = -o.hv; b <= o.hv; b += step) {
             const vec2 p = o.c + o.u * (a + g.range(-.15f, .15f)) + o.v * (b + g.range(-.15f, .15f));
             if (!inside(d.r, p)) continue;
             const vec3 at = toWorld(p, w.floorAt(p));
-            const int n = detail ? 13 : 6;
-            for (int k = 0; k < n; k++) {
-                const float q = g.f() * 2 * PI, h = tall * g.range(.6f, 1.05f), out = h * g.range(.35f, .8f),
-                            wd = detail ? .02f : .05f;
-                const vec3 dir(std::cos(q), 0, std::sin(q)), side(-dir.z * wd, 0, dir.x * wd);
-                const vec3 b0 = at + dir * .05f, b1 = b0 + dir * (out * .42f) + vec3(0, h * .78f, 0),
-                           b2 = b0 + dir * out + vec3(0, h * .62f, 0);
-                const Color c = mix(Color(70, 96, 44), Color(112, 132, 62), g.f());
-                const vec3 n0 = normalize(vec3(-dir.x * .4f, 1, -dir.z * .4f)),
-                           n1 = normalize(vec3(dir.x * .5f, 1, dir.z * .5f));
-                m.quad(b0 - side * .7f, b0 + side * .7f, b1 + side, b1 - side, n0, M_PLAIN, c.scale(.72f), {0, 0},
-                       {1, 1});
-                m.quad(b1 - side, b1 + side, b2 + side * .15f, b2 - side * .15f, n1, M_PLAIN, c, {0, 0}, {1, 1});
+            const int n = int((detail ? 13 : 6) * dense);
+            for (int k = 0; k < n; k++) {  // each leaf rises, bends over in an arc and ends in a point
+                const float q = g.f() * 2 * PI, h = tall * g.range(.62f, 1.05f), out = h * g.range(.45f, .95f),
+                            sag = g.range(1.1f, 2.1f), wd = (detail ? .019f : .05f) * g.range(.85f, 1.2f);
+                const vec3 dir(std::cos(q), 0, std::sin(q)), side(-dir.z, 0, dir.x);
+                const Color c = mix(Color(66, 92, 42), Color(118, 138, 62), g.f());
+                const int K = detail ? 5 : 2;
+                vec3 p0 = at + dir * .04f;
+                float w0 = wd * .6f;
+                for (int j = 1; j <= K; j++) {
+                    const float t = float(j) / float(K), w1 = wd * (t < .6f ? .6f + .67f * t : 2.5f * (1 - t) + .05f);
+                    const vec3 p1 = at + dir * (.04f + out * std::pow(t, 1.25f)) +
+                                    vec3(0, h * ((1.2f + sag * .5f) * t - sag * .5f * t * t * (1 + .35f * t)), 0);
+                    const vec3 along = normalize(p1 - p0);
+                    vec3 n = normalize(cross(side, along));
+                    if (n.y < 0) n = -n;
+                    m.quad(p0 - side * w0, p0 + side * w0, p1 + side * w1, p1 - side * w1, n, M_PLAIN,
+                           c.scale(.66f + .4f * t), {0, 0}, {1, 1});
+                    p0 = p1, w0 = w1;
+                }
             }
             if (g.f() > many) continue;
             const vec3 top = at + vec3(g.range(-.1f, .1f), tall * g.range(1.45f, 1.8f), g.range(-.1f, .1f));
@@ -806,7 +815,7 @@ void hedges(const World& w, const Drawn& d, Mesh& m, bool detail) {
             if (!ok && from >= 0) {
                 clippedHedge(
                     m, g, a + e * from, a + e * std::min(s, L), half, h, plant, [&](vec2 p) { return w.floorAt(p); },
-                    detail ? 90.f : 3.f);
+                    detail ? d.f->num("twigs", 90) : 3.f);
                 from = -1;
             }
             if (s >= L) break;
@@ -886,7 +895,8 @@ void meshStanding(const World& w, const Drawn& d, Mesh& m, bool detail) {
     if (d.kind == "hedge") return hedges(w, d, m, detail);
     if (d.kind == "platform") return platform(w, d, m);
     if (isStation(d)) return meshStation(w, d, m, detail);
-    placeModel(m, d.f->get("model"), d.c, d.f->num("turn", 0), w.floorAt(d.c) + d.f->num("lift", 0), detail, d.f);
+    placeModel(m, d.f->get("model"), d.c, d.f->num("turn", 0), d.f->num("level", w.floorAt(d.c)) + d.f->num("lift", 0),
+               detail, d.f);
 }
 
 }  // namespace vv

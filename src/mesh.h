@@ -70,7 +70,9 @@ enum Mat : uint8_t {
     // of figures; alpha tells how open to the sky each point is, see figures.h
     M_BRONZE,
     M_CARVED,
-    M_DOTTED  // tiles again: cream with a blue lozenge each
+    M_DOTTED,    // tiles again: cream with a blue lozenge each
+    M_STANDING,  // glazed tiles set on end, 10 x 20 cm, every second row of them half a tile higher
+    M_SLIM       // slim ones, 7 x 20 cm, in straight rows
 };
 
 struct Vertex {  // 28 bytes

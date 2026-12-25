@@ -64,13 +64,17 @@ void World::trustSurvey() {
     using Point = Height;
     std::vector<Point>& all = measured;
     all.clear();
-    std::vector<Point> late;
+    std::vector<Point> late,
+        close;  // judged on street pictures; those of the second list move only the metres round them
     std::istringstream text(surveyed);
     for (std::string row; std::getline(text, row);) {
         double lon, lat, h;
         int scale;
         if (std::sscanf(row.c_str(), "%lf,%lf,%lf,%d", &lon, &lat, &h, &scale) == 4)
-            (scale == 5001 ? late : all).push_back({proj.toMap(lat, lon), float(h), scale <= 1000, scale / 10 == 500});
+            (scale == 5001   ? late
+             : scale == 5002 ? close
+                             : all)
+                .push_back({proj.toMap(lat, lon), float(h), scale <= 1000, scale / 10 == 500});
     }
     if (all.empty()) return;
     // how far the satellite is off on the whole, so that both meet without a step
@@ -126,28 +130,32 @@ void World::trustSurvey() {
             ter.H(i, j) = lerp(ter.H(i, j), float(mh - b * mx - c * my), smoothst(FAR, 60, nearest));
         }
     // Pictures show some places higher or lower than all this makes them. Such a place is moved as a whole, and what
-    // lies more than fifteen metres away stays as it is.
-    if (late.empty()) return;
-    std::vector<float> miss(late.size());
-    vec2 lo = late[0].p, hi = lo;
-    for (size_t k = 0; k < late.size(); k++) {
-        const vec2 q = late[k].p;
-        miss[k] = late[k].h - ter.at(q);
-        lo = {std::min(lo.x, q.x), std::min(lo.y, q.y)}, hi = {std::max(hi.x, q.x), std::max(hi.y, q.y)};
-    }
-    constexpr float REACH = 20;
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (p.x < lo.x - REACH || p.x > hi.x + REACH || p.y < lo.y - REACH || p.y > hi.y + REACH) continue;
-            float s = .08f, sum = 0;
-            for (size_t k = 0; k < late.size(); k++) {
-                const vec2 o = late[k].p - p;
-                const float d2 = dot(o, o), w = d2 < REACH * REACH ? std::exp(-d2 / 40) : 0.f;
-                s += w, sum += w * miss[k];
-            }
-            ter.H(i, j) += sum / s;
+    // lies more than fifteen metres away stays as it is; or, where a pavement climbs to the doors beside a street that
+    // does not, only what lies within four.
+    auto move = [&](const std::vector<Point>& at, float wide, float hold, float reach) {
+        if (at.empty()) return;
+        std::vector<float> miss(at.size());
+        vec2 lo = at[0].p, hi = lo;
+        for (size_t k = 0; k < at.size(); k++) {
+            const vec2 q = at[k].p;
+            miss[k] = at[k].h - ter.at(q);
+            lo = {std::min(lo.x, q.x), std::min(lo.y, q.y)}, hi = {std::max(hi.x, q.x), std::max(hi.y, q.y)};
         }
+        for (int j = 0; j < Terrain::N; j++)
+            for (int i = 0; i < Terrain::N; i++) {
+                const vec2 p = ter.pos(i, j);
+                if (p.x < lo.x - reach || p.x > hi.x + reach || p.y < lo.y - reach || p.y > hi.y + reach) continue;
+                float s = hold, sum = 0;
+                for (size_t k = 0; k < at.size(); k++) {
+                    const vec2 o = at[k].p - p;
+                    const float d2 = dot(o, o), w = d2 < reach * reach ? std::exp(-d2 / wide) : 0.f;
+                    s += w, sum += w * miss[k];
+                }
+                ter.H(i, j) += sum / s;
+            }
+    };
+    move(late, 40, .08f, 20);
+    for (int k = 0; k < 2; k++) move(close, 3.2f, .03f, 6);
     all.insert(all.end(), late.begin(), late.end());
 }
 

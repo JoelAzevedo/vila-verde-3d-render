@@ -56,7 +56,8 @@ void Solid::climb(const World& w, const Mesh& m) {
         const int mat = int(m.v[m.i[t]].mat);
         if (size < .004f || std::fabs(n.y) < size * .85f || mat == M_HEDGE || mat == M_LEAF) continue;
         const vec2 q[3] = {toMap(v[0]), toMap(v[1]), toMap(v[2])}, mid = (q[0] + q[1] + q[2]) / 3;
-        const float lo = std::min({v[0].y, v[1].y, v[2].y}), hi = std::max({v[0].y, v[1].y, v[2].y}), g = w.ter.at(mid);
+        const float lo = std::min({v[0].y, v[1].y, v[2].y}), hi = std::max({v[0].y, v[1].y, v[2].y}),
+                    g = std::min(w.ter.at(mid), w.floorAt(mid));
         if (lo > g + 9 || hi < g - 2 || !w.in(mid, -5)) continue;
         const float a2 = cross(q[1] - q[0], q[2] - q[0]);
         const int i0 = cell(std::min({q[0].x, q[1].x, q[2].x})), i1 = cell(std::max({q[0].x, q[1].x, q[2].x})),

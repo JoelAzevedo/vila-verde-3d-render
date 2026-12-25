@@ -610,7 +610,7 @@ void bollard(const Site& s) {
              M_STEEL, Color(58, 60, 62));
 }
 void wasteContainer(const Site& s) {  // of 1100 litres, on wheels
-    const Color c(44, 112, 62);
+    const Color c(36, 82, 54);
     s.loft(cut(.42f, .6f, .05f), .2f, cut(.52f, .68f, .06f), 1.12f, M_STEEL, c, false, true);
     s.loft(cut(.54f, .7f, .06f), 1.12f, cut(.54f, .7f, .06f), 1.2f, M_STEEL, c.scale(.85f), false, true);
     s.loft(cut(.54f, .7f, .06f), 1.2f, cut(.2f, .66f, .06f), 1.38f, M_STEEL, c.scale(1.1f), true);

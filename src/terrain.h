@@ -28,8 +28,11 @@ struct Terrain {
         Ring r;
         vec2 c;
         float rad, z;
+        bool pit = false;    // or lower than it: a stairwell let into the ground
+        bool drawn = false;  // comes from data/traced.geojson
     };
     std::vector<Deck> decks;
+    const Deck* deckAt(vec2 p) const;
     float& H(int i, int j) { return h[size_t(j) * N + size_t(i)]; }
     float H(int i, int j) const { return h[size_t(j) * N + size_t(i)]; }
     vec2 pos(int i, int j) const { return {i * CELL - HALF, j * CELL - HALF}; }

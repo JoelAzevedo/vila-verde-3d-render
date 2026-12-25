@@ -15,17 +15,23 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;tou
 button,select,input{font:inherit;color:inherit}
 .bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px);opacity:0;visibility:hidden;transition:opacity .4s}
 .on .bar{opacity:1;visibility:visible}
-.held .bar{opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
-.bar button,.bar select{height:44px;border:0;border-radius:9px;background:none;padding:0 13px;cursor:pointer;white-space:nowrap}
-.bar select{appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:rgba(255,255,255,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;padding-right:29px}
-#place{width:112px}
+.bar button,.pick,.time,.free{display:flex;align-items:center;gap:7px;height:44px;border:0;border-radius:9px;background:none;padding:0 11px;font-size:14.5px;white-space:nowrap}
+.bar button,.pick select{cursor:pointer}
+.bar kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.18);font:600 11.5px/1 Inter,system-ui,sans-serif}
+.bar button[aria-pressed=true] kbd{background:rgba(20,32,34,.16)}
+.pick{padding-right:0}
+.bar select{height:44px;border:0;border-radius:9px;padding:0;white-space:nowrap;appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;padding-right:28px}
+#place{width:78px}
 .bar select option{color:#111;background:#fff}
-.bar button:hover,.bar select:hover{background-color:rgba(255,255,255,.14)}
+.bar button:hover,.pick:hover{background-color:rgba(255,255,255,.14)}
 .bar button[aria-pressed=true]{background:#fff;color:#142022}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
-.time{display:flex;align-items:center;gap:9px;padding:0 10px;height:44px}
-.time output{width:44px;text-align:right;font-variant-numeric:tabular-nums}
-input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:28px;background:none;cursor:pointer;margin:0}
+.time output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+/* on foot the mouse looks around and there is no pointer: the bar stays and tells the keys, and how to get the mouse back */
+.free{display:none;background:rgba(255,255,255,.1);color:var(--dim)}
+.held .free{display:flex}
+.held #hour,.touch .bar kbd{display:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:128px;height:28px;background:none;cursor:pointer;margin:0 3px 0 0}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
 input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;border:0}
@@ -66,7 +72,10 @@ html:not(.laid) #start>*,#arms:not(.here){opacity:0}
 @keyframes sew{50%{transform:translate(3%,-10%) rotate(-7deg)}}
 :is(.open,.load,.fail) :is(#languages,#ask){opacity:0;visibility:hidden}
 .fail :is(#progress,#facts){display:none}
-@media(max-width:960px){.bar{gap:2px;overflow-x:auto;justify-content:flex-start}.bar button,.bar select{padding:0 11px;flex:none}.time{flex:none;padding:0 6px}input[type=range]{width:112px}}
+@media(max-width:1040px){
+html:not(.held) .bar{gap:2px;overflow-x:auto;justify-content:flex-start}html:not(.held) .bar>*{flex:none}html:not(.held) .bar kbd{display:none}
+.held .bar{width:max-content;flex-wrap:wrap;justify-content:center;gap:2px;padding:4px}.held .bar>*{height:29px;padding:0 8px;font-size:13px}.held .bar select{height:29px;padding-right:0;background-image:none}.held #place{width:56px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.gone{display:none}}
 </style>
 </head>
@@ -86,17 +95,18 @@ html:not(.laid) #start>*,#arms:not(.here){opacity:0}
 </div>
 <div class="stick" id="stick" aria-hidden="true"><i></i></div>
 <div class="lift"><button id="up" aria-label="Go up, or jump" data-pt-label="Subir, ou saltar"><i>↑</i><span data-pt="Salta">Jump</span></button><button id="down" aria-label="Go down, or crouch" data-pt-label="Descer, ou baixar"><i>↓</i><span data-pt="Baixa">Duck</span></button></div>
-<div class="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
-  <select id="place" aria-label="Go to a place" data-pt-label="Ir para um local">
+<div class="bar" id="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
+  <label class="pick"><kbd aria-hidden="true">1-9</kbd><select id="place" aria-label="Go to a place" data-pt-label="Ir para um local">
     <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Campo da Feira">Fairground</option><option value="7" data-pt="Quartel dos Bombeiros">Fire station</option><option value="8" data-pt="Hospital da Misericórdia">Hospital</option><option value="9" data-pt="Escola Secundária">Secondary school</option><option value="0" data-pt="Vista geral">Overview</option>
-  </select>
-  <button id="stories" aria-pressed="false" data-pt="Histórias">Stories</button>
-  <button id="walk" aria-pressed="false" data-pt="A pé">Walk</button>
-  <label class="time"><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
-  <button id="names" aria-pressed="true" data-pt="Nomes">Names</button>
-  <button id="real" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt="O que é real" data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos.">What is real</button>
-  <button id="tape" aria-pressed="false" data-pt="Medir">Measure</button>
-  <select id="fps" aria-label="Most frames per second" data-pt-label="Máximo de imagens por segundo" title="The most pictures a second. With more of them movement looks smoother, and the computer works harder." data-pt-title="O máximo de imagens por segundo. Com mais, o movimento fica mais fluido e o computador trabalha mais."></select>
+  </select></label>
+  <button id="stories" aria-pressed="false"><kbd aria-hidden="true">I</kbd><span data-pt="Histórias">Stories</span></button>
+  <button id="walk" aria-pressed="false"><kbd aria-hidden="true">F</kbd><span data-pt="A pé">Walk</span></button>
+  <label class="time"><kbd aria-hidden="true">T</kbd><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
+  <button id="names" aria-pressed="true"><kbd aria-hidden="true">L</kbd><span data-pt="Nomes">Names</span></button>
+  <button id="real" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos."><kbd aria-hidden="true">V</kbd><span data-pt="O que é real">What is real</span></button>
+  <button id="tape" aria-pressed="false"><kbd aria-hidden="true">R</kbd><span data-pt="Medir">Measure</span></button>
+  <label class="pick"><kbd aria-hidden="true">X</kbd><select id="fps" aria-label="Most frames per second" data-pt-label="Máximo de imagens por segundo" title="The most pictures a second. With more of them movement looks smoother, and the computer works harder." data-pt-title="O máximo de imagens por segundo. Com mais, o movimento fica mais fluido e o computador trabalha mais."></select></label>
+  <span class="free"><kbd>Esc</kbd><span data-pt="Usar o rato aqui">Use the mouse here</span></span>
 </div>
 <div id="said" role="status" aria-live="polite"></div>
 <script>
@@ -331,7 +341,7 @@ const rates=()=>{const e=$('fps'),all=[];for(let k=0,v;(v=Module._vv_choice(k))>
   if(e.all!==String(all)){e.all=String(all);e.replaceChildren(...all.map(v=>new Option(v?tr('Max ','Máx. ')+v+' FPS':tr('No FPS limit','Sem limite de FPS'),v)))}
   if(document.activeElement!==e||e.value==='')e.value=Module._vv_limit()};
 $('fps').onchange=e=>{if(up)Module._vv_fps(+e.target.value);cv.focus()};
-const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){rates();if(!root.classList.contains('on'))painted().then(painted).then(()=>{root.classList.add('on');cv.focus()});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){rates();Module._vv_bar(innerHeight-$('bar').getBoundingClientRect().top);if(!root.classList.contains('on'))painted().then(painted).then(()=>{root.classList.add('on');cv.focus()});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
 const key=k=>up&&Module._vv_key(k,0);
 $('stories').onclick=()=>key(K.I);$('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
 $('place').onchange=e=>{if(up&&e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};

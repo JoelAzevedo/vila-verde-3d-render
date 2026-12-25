@@ -359,6 +359,7 @@ void World::shapeTerrain() {
     raiseTerrace();
     raiseYard();
     raiseCourt();
+    raiseDrawn();
     // 4. stream beds, except where a street crosses on an embankment
     for (auto& s : streams) {
         if (s.culvert) continue;
@@ -898,6 +899,22 @@ void World::surfaces() {
     drapeAll(subtract(intersect(inflate(subtract(circle, beds), .09f), beds), wide), cSurf, M_CONCRETE,
              Color(196, 193, 186), .15f);
     edges(beds, .15f, Color(190, 187, 180));
+    for (auto& d : ter.decks) {  // the side of a pavement that is held above the street
+        if (!d.drawn || d.pit) continue;
+        for (size_t i = 0; i < d.r.size(); i++) {
+            const vec2 a = d.r[i], b = d.r[(i + 1) % d.r.size()], n = perpR(normalize(b - a));
+            std::vector<float> t;
+            ter.splitLine(a, b, t);
+            for (size_t s = 0; s + 1 < t.size(); s++) {
+                const vec2 p = mix(a, b, t[s]), q = mix(a, b, t[s + 1]);
+                const float hi = d.z + .13f, lp = std::min(hi, ter.at(p + n * .1f) - .2f),
+                            lq = std::min(hi, ter.at(q + n * .1f) - .2f);
+                cSurf[size_t(chunkOf(mix(p, q, .5f)))].quad(toWorld(p, lp), toWorld(q, lq), toWorld(q, hi),
+                                                            toWorld(p, hi), {n.x, 0, -n.y}, M_CONCRETE,
+                                                            Color(186, 182, 172), {0, 0}, {length(q - p), hi - lp});
+            }
+        }
+    }
     pBed = beds;
     pCarriage = asphalt;
     pSett = sett;
@@ -1394,7 +1411,9 @@ std::string World::streetAt(vec2 p) const {
 }
 float World::paveAt(vec2 p) const {
     const float f = floorAt(p);
-    return f > ter.at(p) + .02f || !raised.at(p) ? f : f + .13f;
+    if (!raised.at(p)) return f;
+    if (const Terrain::Deck* d = ter.deckAt(p)) return d->z + (d->drawn ? .13f : .03f);
+    return f > ter.at(p) + .02f ? f : f + .13f;
 }
 float World::footAt(vec2 p) const {
     const float f = paveAt(p);
