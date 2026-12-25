@@ -282,8 +282,10 @@ void World::drawnBuildings() {
         for (auto& o : buildings)  // the church, the library and the like have models of their own
             if (o.landmark && length(o.c - centroid(b.fp)) < o.rad + 20)
                 twice |= std::fabs(Clipper2Lib::Area(intersect({toPath(o.fp)}, {toPath(b.fp)}))) > A * .3e6;
-        if (twice || A < 5) continue;
-        taken.push_back({toPath(b.fp)});
+        const bool above =
+            b.notes.count("lift") && b.notes.count("over");  // a storey of its own on the roof of a house
+        if ((twice && !above) || A < 5) continue;
+        if (!above) taken.push_back({toPath(b.fp)});
         add.push_back(b);
     }
     for (auto& d : drawn)

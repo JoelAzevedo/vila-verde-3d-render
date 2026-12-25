@@ -54,6 +54,7 @@ struct Road {
     };
     std::vector<Bay> bays;  // parking between the carriageway and the pavement
     bool across = false;    // setts laid straight across the street, not in a herringbone
+    bool posts = true;      // lamp posts at the kerb, where none is drawn by hand
     int lanes = 0;
     bool oneway = false, bridge = false, roundabout = false, urban = false, closed = false;
 };
@@ -264,8 +265,8 @@ struct Chunk {
     vec2 lo, hi;    // the square of ground
     vec2 from, to;  // what stands in it may reach over its edge
     float zlo = 1e9f, zhi = -1e9f;
-    std::vector<int> buildings, lots, fences;  // the last are numbers of drawn features
-    Range terrain, surf, over, always, far, water;
+    std::vector<int> buildings, lots, fences;              // the last are numbers of drawn features
+    Range terrain, surf, over, always, far, water, glass;  // the last: balustrades one can see through
     std::array<Range, I_COUNT> inst{};
 };
 struct TerrainVertex {

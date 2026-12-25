@@ -132,9 +132,11 @@ bool Renderer::startPrograms() {
             pGtxt.start(GTXT_VS, GTXT_FS);
             pSign.start(GTXT_VS, SIGN_FS);
             pPane.start(OBJ_VS, C + PANE_FS, M + "#define INST\n#define ONE\n");
+            pRail.start(OBJ_VS, C + PANE_FS, M + "#define ONE\n");
             pFolk.start(FOLK_VS, C + FOLK_FS, F + M + "#define MOVES\n");
             pFolkDark.start(FOLK_VS, DARK_FS, "#define DARK\n");
-            for (Program* p : {&pSha, &pShaI, &pShaImp, &pWire, &pGlow, &pGtxt, &pSign, &pPane, &pFolk, &pFolkDark})
+            for (Program* p :
+                 {&pSha, &pShaI, &pShaImp, &pWire, &pGlow, &pGtxt, &pSign, &pPane, &pRail, &pFolk, &pFolkDark})
                 go(*p);
             break;
         case 6:
@@ -881,6 +883,14 @@ void Renderer::lawn(const World& w, const Camera& c, const Planes& pl, const Vie
     }
 }
 
+static GpuMesh withGlass(Mesh& m) {
+    const uint32_t clear = m.glassLast();
+    GpuMesh g = makeMesh(m);
+    g.count -= GLsizei(clear);
+    g.glass = GLsizei(clear);
+    return g;
+}
+
 size_t Renderer::prepare(const World& w) {
     size_t bytes = 0;
     if (q.level < 1) return 0;  // phones have better uses for their memory
@@ -889,7 +899,7 @@ size_t Renderer::prepare(const World& w) {
         if (!w.chunks[c].used || w.chunks[c].buildings.empty()) continue;
         w.buildDetail(int(c), m);
         bytes += m.v.size() * sizeof(Vertex) + m.i.size() * 4;
-        made[int(c)] = makeMesh(m);
+        made[int(c)] = withGlass(m);
     }
     return bytes;
 }
@@ -922,7 +932,7 @@ void Renderer::updateDetail(const World& w, vec3 eye, float ground, bool all) {
         if (const auto ready = made.find(k.second); ready != made.end()) g = ready->second;
         else {
             w.buildDetail(k.second, m);
-            g = makeMesh(m);
+            g = withGlass(m);
         }
         g.used = frame;
         detail[k.second] = g;
@@ -1234,8 +1244,24 @@ void Renderer::movers(const Program& p, bool shadow) {
     }
 }
 // The windows of the cars close by: what lies behind them has been drawn, they darken it and mirror the street.
-void Renderer::panes(const Camera& c, const Env& e, const View& v, float time) {
+void Renderer::panes(const World& w, const Camera& c, const Env& e, const View& v, float time) {
     glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE);
+    common(pRail, v.moved, c.eye, e, time, 0);  // balustrades of glass, on balconies and before terraces
+    const Planes pl = planesOf(v.moved);
+    Runs far;
+    for (size_t i = 0; i < w.chunks.size(); i++) {
+        const Chunk& k = w.chunks[i];
+        if (!k.used || !pl.sees(cLo(k), cHi(k))) continue;
+        far.add(k.glass);
+        const auto d = detail.find(int(i));
+        if (d == detail.end() || !d->second.glass) continue;
+        glBindVertexArray(d->second.vao);
+        glDrawElements(GL_TRIANGLES, d->second.glass, GL_UNSIGNED_INT, (void*)(size_t(d->second.count) * 4));
+        drawn++;
+    }
+    glBindVertexArray(gStat.vao);
+    trisDrawn += far.draw();
+    if (q.carClose <= 0) return;
     common(pPane, v.moved, c.eye, e, time, 0);
     pPane.set("uKind", 1);
     pPane.set("uSway", 0.f);
@@ -1408,7 +1434,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
 void Renderer::veils(const World& w, const Camera& c, const Env& e, const View& v, int H, float time, float height) {
     glEnable(GL_BLEND);
     glDepthMask(GL_FALSE);
-    if (q.carClose > 0) panes(c, e, v, time);
+    panes(w, c, e, v, time);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     common(pWire, v.moved, c.eye, e, time, 0);
     pWire.set("uPix", 2 * v.tanY / H);

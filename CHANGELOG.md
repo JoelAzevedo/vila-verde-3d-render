@@ -11,6 +11,34 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.12.0
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.12.0/vila-verde-2.12.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.12.0/vila-verde-2.12.0-windows.exe)
+
+**Português**
+
+- O lado nascente da Praça da República está desenhado casa a casa, peça a peça, como já estava o outro lado. Foi medido em imagens
+  da rua, com um erro de cerca de 10 cm: as duas ourivesarias, a livraria com a escada de granito ao lado, o banco, o lar e a
+  pastelaria da Misericórdia com o toldo à volta da esquina, o prédio branco com varandas de vidro, a tasca de grandes blocos de
+  granito, a ótica e o prédio a seguir.
+- O prédio branco que estava nos números 28 a 44 era inventado. No lugar dele está o Edifício Gomes: a fachada antiga de granito e,
+  por cima, dois pisos de metal castanho. A parte nova segue a imagem que o construtor publicou e a fotografia aérea de 2025.
+- O vidro das guardas das varandas e das esplanadas é transparente e reflete o céu. Antes era um padrão de pontos.
+- O passeio em frente à pastelaria tem a largura que as imagens da rua mostram, com o parquímetro e os sinais no sítio certo.
+
+**English**
+
+- The east side of Praça da República is drawn house by house, piece by piece, as the other side already was. It was measured on
+  street pictures, to about 10 cm: the two jewellers, the bookshop with the granite stair beside it, the bank, the residence and the
+  pastry shop of the Misericórdia with the awning round its corner, the white block with glass balconies, the tavern of big granite
+  blocks, the optician and the flats next to it.
+- The white block that stood at numbers 28 to 44 was made up. In its place stands Edifício Gomes: the old granite front with two
+  storeys of brown metal above it. The new part follows the picture that its builder published and the aerial photo of 2025.
+- The glass of the railings on balconies and terraces is clear and mirrors the sky. It was a pattern of dots before.
+- The pavement before the pastry shop is as wide as the street pictures show, with the ticket machine and the signs where they stand.
+
 ## 2.11.1
 
 2026-12-25 ·

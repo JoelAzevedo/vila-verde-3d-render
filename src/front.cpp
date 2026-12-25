@@ -40,6 +40,7 @@ static bool faceNamed(const std::string& n, Face& f) {
         {"lozenge", {M_LOZENGE, {238, 241, 246}, 1, 1}},
         {"rosette", {M_ROSETTE, {232, 230, 224}, 1, 1}},
         {"roughcast", {M_CAST, {238, 236, 230}, 1, 1}},
+        {"blocks", {M_BLOCKS, {226, 222, 212}, 1, 1}},
         {"brick", {M_BRICK, {190, 130, 104}, 1, 1}},
         {"ashlar", {M_ASHLAR, {214, 206, 192}, 1, 1}},
         {"rubble", {M_RUBBLE, {238, 232, 220}, 1, 1}},

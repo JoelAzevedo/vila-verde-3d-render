@@ -122,6 +122,7 @@ share one long balcony of iron scrolls, and another tall window.
 | `unseen` | `1` if no street has a view of the building |
 | `wear` | 0 for a new wall, 1 for one that loses its paint |
 | `lift`, `under`, `low0` … | Metres the ground floor stands higher than the ground before the front; height of a storey below it, on the side where the ground falls away, and its pattern on that side |
+| `over` | `1`, together with `lift`: a storey that stands back on the roof of another building |
 | `ridge`, `hip` | `front` or `deep`: a gabled roof runs along the street or away from it; heading of the one end that slopes |
 | `fall` | A roof with a single slope: heading in which it falls, and by how many metres |
 | `row` | Houses with the same word share one roof |
@@ -130,15 +131,22 @@ A balcony written as `B5!` has a tray of concrete above it, the shape of the bal
 
 ### Fronts drawn piece by piece
 
-Thirteen houses on the west side of Praça da República, from the pharmacy to the pastry shop at the northern corner, follow
-`data/fronts.txt` instead of such notes. There every frame, leaf, railing, step, gutter and lantern has its own place in metres:
+Twenty-four houses on both sides of Praça da República follow `data/fronts.txt` instead of such notes: thirteen in the west,
+from the pharmacy to the pastry shop at the northern corner, and eleven in the east, from Edifício Gomes to Praça 5 de Outubro. There every frame, leaf, railing, step, gutter and lantern has its own place in metres:
 first along the front from its left end, then above the pavement. A building takes a front with the property `drawn0` = its name,
-for the first side of its outline; the other sides and the roof keep their notes. `src/elevation.cpp` draws it.
+for the first side of its outline, `drawn1` for the second and so on; the other sides and the roof keep their notes. `src/elevation.cpp` draws it.
 
-The sizes come from street pictures of May 2024. Edges that are known to be level or upright, or to repeat, gave the place, the
+The sizes come from street pictures: those of May 2024 for the west side, those of June 2022 and June 2024, in which the sun does
+not stand behind the houses, for the east side. Edges that are known to be level or upright, or to repeat, gave the place, the
 direction and the height of the camera, and with those a point of the picture becomes metres on the wall. Two or three pictures of
-each front agree to about 10 cm. What the shops show behind the glass is made up, posters are plain sheets of colour, and
+each front, taken a few steps apart, are solved together, so that a corner seen in all of them is one point. They agree to about
+10 cm. What the shops show behind the glass is made up, posters are plain sheets of colour, and
 shop names are set in plain letters, without logos.
+
+Edifício Gomes, numbers 28 to 44, was finished after those pictures were taken. Its old granite front was kept and is measured on
+them. The brown storeys above it and the side in Rua Maria do Céu da Cunha come from the picture of the finished building that its
+builder shows, [Construções Vilaverdense](https://construcoes-vilaverdense.com/imovel/edificio-gomes/), measured with the old front
+as the ruler; the outline of its roof is that of the aerial photo of 2025. Details may have been built differently.
 
 | Word | What it makes |
 |---|---|
@@ -155,13 +163,13 @@ shop names are set in plain letters, without logos.
 | `again N du= dz= { … }` | Repeats what stands in the braces, one step further each time |
 
 A FACE is a material and a colour, such as `granite#c0bbb0`. The materials are those of `walls`, and besides them `rosette`,
-`lozenge` (two patterns of old wall tiles) and `roughcast`.
+`lozenge` (two patterns of old wall tiles), `roughcast` and `blocks`, big squared granite in uneven courses.
 
 ### Streets and gardens
 
 | Kind | What it does |
 |---|---|
-| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way; `5.4/33` lets the bays slant by 33 degrees, `@2.8` sets the distance from one to the next), `surface`, `laid` for the direction of the setts, `moved` if the line itself, with all its corners, replaces the mapped one |
+| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way; `5.4/33` lets the bays slant by 33 degrees, `@2.8` sets the distance from one to the next), `surface`, `laid` for the direction of the setts, `moved` if the line itself, with all its corners, replaces the mapped one, `posts` = `0` where the houses carry the lanterns |
 | `cubes` | Shade of the granite cubes on the pavements inside it |
 | `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge, with `rim` one of granite as wide as it says, and with `look` = `soil` bare earth; traffic islands; painted lines with a `dash` |
 | `inset`, `sign` | Cubes of another colour let into a street, for crossings, or other paving: `look` is `white`, `concrete`, `slabs`, `asphalt` or `cubes`; the sign beside a crossing |
@@ -174,7 +182,7 @@ A FACE is a material and a colour, such as `granite#c0bbb0`. The materials are t
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
 | `platform` | A raised floor at `top` metres above the sea, on a wall of `look`; `rail` lists the edges that have a railing |
 | `roofbox`, `solar`, `pool`, `canopy` | What stands on a roof; solar panels, which lie flat on a sloping roof; swimming pools; roofs on posts |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up), `glass terrace`, `rope terrace`, `no entry`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp`, `src/kerbside.cpp` and `src/station.cpp` |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up), `glass terrace`, `rope terrace`, `corner awning` (sheets on a frame that goes round the corner of a house, with the tables below it), `no entry`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp`, `src/kerbside.cpp` and `src/station.cpp` |
 | `hedge`, `shrubs`, `lilies`, `flowers` | Clipped hedges, along a line or over a whole area; loose bushes; beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
 | `noway`, `nosign` | No street, or no sign and no bus stop, is put here by the program |
@@ -260,7 +268,7 @@ at 564 m and Braga cathedral at 192 m.
 
 ## Google Maps and photographs
 
-Google Maps was used for looking, with the satellite view and Street View pictures taken between May 2024 and June 2026,
+Google Maps was used for looking, with the satellite view and Street View pictures taken between June 2022 and June 2026,
 together with photographs found on the web. They decided:
 
 - the shape, heights and materials of the landmarks, listed below;
@@ -273,7 +281,7 @@ together with photographs found on the web. They decided:
 
 For the landmarks and the fronts drawn piece by piece, the same view was drawn with the program and compared with the street
 picture side by side. Names on shops come from OpenStreetMap, but for the houses of Praça da República, where they are those on
-the fronts in May 2024.
+the fronts in the pictures.
 
 Google Maps also gave the positions of five places to check that the model lines up: the library, the town hall, the new
 and the old parish church, and Quinta da Praia Verde. No Google image, map tile or 3D model is in the repository.
@@ -356,6 +364,7 @@ metres on the towers.
 | New parish church | Front with tiles in navy frames, stone portal and triple window; tower with clock stage, gabled belfry and octagonal spire, 31.8 m with the cross; nave with round windows, gabled chapels, lantern; terrace with both stairs, walls, ramp, lawns, lamps and saint | The rear; how far the front stands from the map outline, about 2 m |
 | Praça do Município | Platform, granite slabs, beds and clipped hedges, low walls, seats, ginkgos, lamps with geraniums, flagpoles, letters of the town's name, stacked-stone sculpture, steel palm, car park stairs | Exact species of the plants |
 | Thirteen houses on the west side of Praça da República | Every opening, frame, balcony, railing, gutter, step, awning and lantern, measured on street pictures of May 2024 to about 10 cm: the pharmacy in blue and white tiles, the flats with the bank, the white and the red house, the front of wooden slats, the houses with rough-cast and orange tiles, the flats with red balconies, the shops and the supermarket, the flats at the corner; the glass room of the restaurant and the deck of the pastry shop | What stands behind the glass; the backs |
+| Eleven houses on the east side of Praça da República | Every opening, frame, balcony, railing, sign and awning, measured on street pictures of June 2022 and June 2024 to about 10 cm: the two jewellers, the bookshop with the granite stair beside it, the bank, the residence of the Misericórdia, the pastry shop with the awning round its corner, the white corner block with its glass balconies, the tavern of big granite blocks, the optician, the flats behind it; the kept front of Edifício Gomes | What stands behind the glass; most backs; the new storeys of Edifício Gomes, known only from the picture of its builder and from the air |
 | Plane avenue | Two rows of old plane trees on grass verges, carriageway of setts 7.6 m wide, crossings of red and light cubes, promenade of slabs, hedges, lamps, benches | Shape of each single tree |
 | Old church of São Paio | Front of big irregular blocks under a gable edged with round tiles, green panelled door, window with a flat arch, tower with corner piers, belfry with its bell and yoke, stone spire with a weathercock, low chancel, sacristy; the terrace with its wall, lamps and setts; from pictures of May 2024 taken from two places in the lane | The sides that no picture shows; the inside |
 | House of Knowledge | Long skin of dark green glass, zinc band that rises towards the east, vines on wires, doors, courtyard with its tree, from two pictures of May 2024 and the aerial photo | The rear; what stands behind the glass |

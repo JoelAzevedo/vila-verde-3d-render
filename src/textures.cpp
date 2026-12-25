@@ -48,6 +48,7 @@ static const Scan SCANS[TEX_LAYERS] = {
     {"lozenge", .6f, .002f, .62f, .1f},
     {"rosette", .6f, .002f, .5f, .1f},
     {"roughcast", 1.6f, .012f, .05f, .2f},
+    {"blocks", 4, .035f, .07f, .4f},
 };
 static const char* const LEAVES[LEAF_LAYERS] = {"oak",  "plane", "pine",  "eucalypt", "olive", "cypress",
                                                 "palm", "vine",  "shrub", "lime",     "ginkgo"};

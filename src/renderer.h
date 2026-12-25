@@ -128,7 +128,7 @@ public:
 private:
     bool anew = false;  // the whole sky is due in one frame, instead of row by row
     Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
-        pImpP, pPane, pFolk, pFolkDark;
+        pImpP, pPane, pRail, pFolk, pFolkDark;
     std::vector<Program*> waiting;
     size_t started = 0;              // programs in all
     const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
@@ -216,7 +216,7 @@ private:
     void crowd(const Camera& c, vec3 shadowAt, float shadowReach);
     void person(const Program& p, bool shadow);
     void movers(const Program& p, bool shadow);
-    void panes(const Camera& c, const Env& e, const View& v, float time);
+    void panes(const World& w, const Camera& c, const Env& e, const View& v, float time);
     void mirror(const World& w, const Camera& c, const Env& e, float time, bool all);
     void updateDetail(const World& w, vec3 eye, float ground, bool all);
     void solid(const World& w, const Camera& c, const Env& e, const View& v, float time, float height, float number);

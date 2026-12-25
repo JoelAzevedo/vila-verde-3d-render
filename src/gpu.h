@@ -28,7 +28,7 @@ private:
 
 struct GpuMesh {
     GLuint vao = 0, vbo = 0, ibo = 0;
-    GLsizei count = 0;
+    GLsizei count = 0, glass = 0;  // corners; those of the glass stand behind the others
     uint64_t used = 0;
 };
 GpuMesh makeMesh(const Mesh& m);

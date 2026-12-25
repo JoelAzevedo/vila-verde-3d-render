@@ -38,6 +38,7 @@ enum Mat : uint8_t {
     M_LOZENGE,   // blue and white wall tiles with a pattern of lozenges
     M_ROSETTE,   // grey-blue and brown ones with stars
     M_CAST,      // rough-cast: render with lumps the size of a hazelnut
+    M_BLOCKS,    // old fronts: big squared granite blocks in uneven courses
     MAT_TEXTURED,
     M_PLAIN = 32,
     M_GLASS,
@@ -156,6 +157,20 @@ struct Mesh {
             }
             for (int j = 0; j < sides; j++) tri(c, f + uint32_t(j), f + uint32_t(j) + 1);
         }
+    }
+    // Puts what one can see through behind everything else: balustrades of glass. Tells how many corners that is.
+    uint32_t glassLast() {
+        std::vector<uint32_t> clear, rest;
+        for (size_t k = 0; k + 2 < i.size(); k += 3) {
+            const Vertex& a = v[i[k]];
+            auto& to = a.mat == M_RAIL && a.c.a < 100 ? clear : rest;
+            to.insert(to.end(), {i[k], i[k + 1], i[k + 2]});
+        }
+        if (!clear.empty()) {
+            rest.insert(rest.end(), clear.begin(), clear.end());
+            i.swap(rest);
+        }
+        return uint32_t(clear.size());
     }
     void append(const Mesh& o) {
         uint32_t b = uint32_t(v.size());

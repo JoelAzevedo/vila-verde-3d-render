@@ -322,6 +322,48 @@ def rubble():  # old granite walls: blocks of every size, small stones in the ga
     return c, h
 
 
+def blocks():  # fronts of old houses: big squared granite blocks in uneven courses, grey joints, a chink stone here and there
+    S, n = 4.0, 50  # 8 cm cells
+    ident = -np.ones((n, n), np.int32)
+    count = 0
+    for tries, wide, tall in ((700, (9, 17), (5, 6)), (1500, (6, 13), (4, 5)), (5000, (4, 9), (3, 4)), (9000, (2, 5), (2, 3)), (30000, (1, 3), (1, 2))):
+        for _ in range(tries):
+            w, h = int(rng.integers(wide[0], wide[1] + 1)), int(rng.integers(tall[0], tall[1] + 1))
+            x, y = np.ix_((np.arange(h) + rng.integers(n)) % n, (np.arange(w) + rng.integers(n)) % n)
+            if (ident[x, y] < 0).all():
+                ident[x, y] = count
+                count += 1
+    for y, x in np.argwhere(ident < 0):
+        ident[y, x] = count
+        count += 1
+    x, y = grid()
+    x = x + (noise(10, 3) - 0.5) * 0.05 / S + (noise(70, 2) - 0.5) * 0.012 / S
+    y = y + (noise(10, 3) - 0.5) * 0.05 / S + (noise(70, 2) - 0.5) * 0.012 / S
+    ident = ident[(y * n).astype(np.int32) % n, (x * n).astype(np.int32) % n]
+    e = np.zeros((N, N), np.uint8)
+    for a in (0, 1):
+        for s in (1, -1):
+            e |= (ident != np.roll(ident, s, a)).astype(np.uint8)
+    p = 128
+    d = cv2.distanceTransform(1 - cv2.copyMakeBorder(e, p, p, p, p, cv2.BORDER_WRAP), cv2.DIST_L2, 5)[p:-p, p:-p] * S / N
+    g, gh = granite(S, 0.008)
+    st = faces(fit(colour("Concrete032")), ident, count, S, 460, turn=True)
+    st = saturate(st / st.mean((0, 1)), 0.45)
+    tone, warm = pick(count, 0.82, 1.14)[ident], np.clip(rng.normal(0.4, 0.28, count), 0, 1.0).astype(np.float32)[ident]
+    c = g * st**1.5 * tone[..., None] * (1 + warm[..., None] * np.array([0.13, 0.0, -0.2], np.float32))
+    dirt = step(0.55, 0.85, noise(9, 5)) * 0.4  # rain and moss have darkened it in patches
+    c = c * (1 - dirt[..., None] * np.array([0.42, 0.4, 0.36], np.float32))
+    edge = d + (noise(140, 2) - 0.5) * 0.01
+    j = step(0.005, 0.014, edge)
+    mortar = fit(colour("Plaster003"))
+    mortar = mortar / mortar.mean() * np.array([1.02, 0.97, 0.88], np.float32) * (0.72 + 0.4 * noise(40, 3))[..., None]
+    c = c * j[..., None] + mortar * (1 - j[..., None])
+    c *= (0.78 + 0.22 * step(0.0, 0.018, np.abs(edge - 0.007)))[..., None]
+    bulge = step(0, 0.07, d) ** 0.7
+    h = j * (0.45 + 0.28 * bulge + 0.16 * pick(count, 0, 1)[ident]) + 0.14 * unit(blur(gh, 2)) * j + 0.12 * noise(40, 4) * j
+    return c, h
+
+
 def roof_tiles():  # clay tiles with a rolled edge, 22 cm wide and 36 cm showing
     src, sh = fit(colour("RoofingTiles013A"), 2080), fit(height("RoofingTiles013A"), 2080)
     k = 160  # 13 x 13 tiles in the scan
@@ -732,7 +774,7 @@ def leaves_of(name, rgb, keep=0.35):
     return out
 
 
-def faces(h, bend=0.3):
+def facing(h, bend=0.3):
     """Which way a leaf faces whose surface stands this high, in half widths. Its tip hangs down a little."""
     n = h.shape[0]
     dy, dx = np.gradient(cv2.GaussianBlur(h.astype(np.float32), (0, 0), n / 90))
@@ -764,7 +806,7 @@ def one_leaf(kind, n=256):
     a = step(-0.02, 0.04, d).astype(np.float32)
     g = 0.86 + 0.2 * step(0, 0.35, d) - 0.12 * step(0.06, 0.0, mid)
     h = 0.42 * mid if kind != "lobed" else 0.34 * np.minimum(mid, 0.3) + 0.1 * np.abs(u)
-    return g.astype(np.float32), a, faces(h)
+    return g.astype(np.float32), a, facing(h)
 
 
 def leaf_heart(n=256):
@@ -776,7 +818,7 @@ def leaf_heart(n=256):
     d = w - np.abs(u)
     a = step(-0.02, 0.05, d).astype(np.float32)
     rib = np.minimum(np.abs(u), np.abs(np.sin((y - np.abs(u) * 0.55) * 14)) * 0.5)
-    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib)).astype(np.float32), a, faces(
+    return (0.9 + 0.16 * step(0, 0.3, d) - 0.13 * step(0.06, 0.0, rib)).astype(np.float32), a, facing(
         0.3 * np.abs(u) + 0.07 * np.minimum(rib, 0.3))
 
 
@@ -789,7 +831,7 @@ def leaf_fan(n=256):
     d = np.minimum(rim - r, (1.02 - t) * r)
     a = step(-0.01, 0.03, d).astype(np.float32)
     turn = np.arctan2(u, y + 1e-6)
-    return (0.94 + 0.12 * np.sin(turn * 46) * 0.4).astype(np.float32), a, faces(0.12 * np.abs(u) + 0.03 * np.cos(turn * 9) * r)
+    return (0.94 + 0.12 * np.sin(turn * 46) * 0.4).astype(np.float32), a, facing(0.12 * np.abs(u) + 0.03 * np.cos(turn * 9) * r)
 
 
 def spray(kind):
@@ -975,6 +1017,7 @@ MATERIALS = {
     "lozenge": (lozenge, None),
     "rosette": (rosette, None),
     "roughcast": (roughcast, (GREY, GREY, GREY)),
+    "blocks": (blocks, (0.47, 0.44, 0.385)),
 }
 LEAVES = ["oak", "plane", "pine", "eucalypt", "olive", "cypress", "palm", "vine", "shrub", "lime", "ginkgo"]
 

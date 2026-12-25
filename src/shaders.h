@@ -1252,26 +1252,28 @@ inline const char* const OBJ_FS = R"GLSL(
 #endif
     })GLSL";
 
-// ---------------------------------------------------------------- windows of cars: light through them, and mirrored
+// ---------------------------------------------------------------- windows of cars and balustrades of glass: light
+// through them, and mirrored
 inline const char* const PANE_FS = R"GLSL(
     in vec3 vP;
     in vec3 vN;
     in vec2 vUV;
     in vec4 vC;
     flat in int vMat;
-    flat in vec4 vI;
     void main() {
         vec3 V = normalize(uEye - vP), N = normalize(vN);
         bool inside = dot(N, V) < 0.;
         if (inside) N = -N;
         gFace = N;
-        float nv = max(dot(N, V), 1e-3), fr = (.04 + .96 * pow(1. - nv, 5.)) * (inside ? .35 : 1.);
+        bool sheet = vMat == 37;  // both faces of a free-standing sheet mirror, and it is a little smoky
+        float nv = max(dot(N, V), 1e-3), f0 = sheet ? .1 : .04, a = sheet ? .36 : vC.a,
+              fr = (f0 + (1. - f0) * pow(1. - nv, 5.)) * (inside && !sheet ? .35 : 1.);
         vec3 m = mirrored(vP, reflect(-V, N), .02) * fr;
         if (uSunCol.g > .0004 && !inside) {
             float nh = max(dot(N, normalize(V + uSun)), 0.), b = nh * nh * (.0004 - 1.) + 1.;
             m += uSunCol * min(.0004 / max(b * b, 1e-8) * .06, 60.) * max(dot(N, uSun), 0.) * sunlit(vP) * cloudShade(vP);
         }
-        oC = vec4(min(m, vec3(4000.)), (1. - fr) * (1. - vC.a));
+        oC = vec4(min(m, vec3(4000.)), (1. - fr) * (1. - a));
     })GLSL";
 
 // ---------------------------------------------------------------- people: a skin over bones, in clothes that follow

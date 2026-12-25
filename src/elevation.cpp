@@ -704,7 +704,11 @@ private:
             const int code = kind == "glass" ? R_GLASS : i != known.end() ? i->second.far : R_BARS;
             m.quad(a, z, z + up * h, a + up * h, n, M_RAIL, (code == R_GLASS ? Color(156, 184, 190) : c).withA(code),
                    {0, 0}, {L, h});
-            if (fine) m.tube(a + up * h, z + up * h, .02f, .02f, 5, M_STEEL, c);
+            const bool bare =
+                code == R_GLASS && c.r == iron.r && c.g == iron.g && c.b == iron.b;  // no rail along its edge
+            if (fine)
+                m.tube(a + up * h, z + up * h, bare ? .008f : .02f, bare ? .008f : .02f, 5, bare ? M_PLAIN : M_STEEL,
+                       bare ? Color(178, 200, 194) : c);
             return;
         }
         const Ironwork& k = i->second;
@@ -909,8 +913,9 @@ private:
             Mesh none;
             const float own = plainLetters(none, p.text, {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, h, iron);
             const size_t n = letterShapes(p.text, "Inter-SemiBold-latin.ttf").size();
-            const float gap = p.has("wide") && n > 1 ? (p.num("wide", own) - own) / float(n - 1) : 0;
-            plainLetters(m, p.text, P(p.at(0), p.at(1), p.num("o", .06f)), D, {0, 1, 0}, h,
+            const float wide = p.num("wide", own), slim = std::min(1.f, wide / std::max(own, .01f)),
+                        gap = n > 1 ? (wide - own * slim) / float(n - 1) : 0;
+            plainLetters(m, p.text, P(p.at(0), p.at(1), p.num("o", .06f)), D * slim, {0, 1, 0}, h,
                          face(p, 0, {M_PLAIN, iron, 1, 1}).c, p.num("thick", .02f), gap);
         } else if (k == "awning") awning(p);
         else if (k == "lamp") {

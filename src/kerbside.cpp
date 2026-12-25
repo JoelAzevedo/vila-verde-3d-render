@@ -1,8 +1,10 @@
-// What stands between the houses of Praca da Republica and its lane: the deck of a pastry shop with its ropes, yuccas
-// and awning, the sign at the mouth of a one-way street, an old granite post under the planes. Sizes were worked out
-// from street pictures of May 2024. Signs carry no names.
+// What stands between the houses of Praca da Republica and its streets: the decks and awnings of two pastry shops,
+// yuccas, the sign at the mouth of a one-way street, an old granite post under the planes. Sizes were worked out from
+// street pictures of May 2024 and June 2022. Signs carry no names.
 #include "carve.h"
 #include "facade.h"
+#include "front.h"
+#include "text.h"
 
 namespace vv {
 namespace {
@@ -40,9 +42,9 @@ void trough(const Site& s, float x, float y, float up, float half, float h, floa
     yucca(s, x, y, up + h - .06f, r);
 }
 // A square table and chairs of white plastic with round backs.
-void whiteSet(const Site& s, float x, float y, float up, float turn, int seats) {
+void whiteSet(const Site& s, float x, float y, float up, float turn, int seats, Color top = CHAIR) {
     const Site t(s.m, s.at(x, y), std::atan2(s.f.x, s.f.y) * 180 / PI + turn, s.z + up, s.fine);
-    t.box(0, 0, .36f, .36f, .705f, .73f, M_PLAIN, CHAIR, true, true);
+    t.box(0, 0, .36f, .36f, .705f, .73f, M_PLAIN, top, true, true);
     for (float u : {-.3f, .3f})
         for (float v : {-.3f, .3f})
             t.bar(t.P(u * 1.05f, v * 1.05f, 0), t.P(u, v, .71f), .017f, .02f, 5, M_PLAIN, CHAIR);
@@ -147,6 +149,117 @@ void noEntry(const Site& s) {
     s.m.quad(s.P(.055f, -.22f, z - .05f), s.P(.055f, .22f, z - .05f), s.P(.055f, .22f, z + .05f),
              s.P(.055f, -.22f, z + .05f), s.D(1, 0), M_STEEL, Color(240, 242, 242), {0, 0}, {1, 1});
 }
+// The awning of a pastry shop that runs round its corner on a frame of steel. `ring` gives its outline in metres to the
+// east and to the north of its place, side by side; `house` counts the sides that stand against the walls, `posts`
+// those on legs, `sheets` those closed with clear plastic between the legs, and before them stands a railing of planks.
+void cornerAwning(const Site& s, const GeoFeature* f) {
+    if (!f) return;
+    std::vector<vec2> q, o;
+    for (auto& w : words(f->get("ring"), ' '))
+        if (const auto v = words(w, ','); v.size() > 1)
+            q.push_back({std::strtof(v[1].c_str(), nullptr), -std::strtof(v[0].c_str(), nullptr)});
+    const size_t n = q.size();
+    if (n < 3) return;
+    const float z = f->num("top", 2.72f), drop = f->num("drop", .34f);
+    const Color frame(72, 74, 76), cloth(233, 232, 226);
+    Color ink(188, 52, 48);
+    isColour(f->get("ink"), ink);
+    auto has = [&](const char* k, size_t i) {
+        for (auto& w : words(f->get(k), ','))
+            if (!w.empty() && size_t(std::atoi(w.c_str())) == i) return true;
+        return false;
+    };
+    Poly p;
+    p.outer = q;
+    const bool ccw = signedArea(q) > 0;
+    makeCCW(p.outer);
+    Ring v;
+    std::vector<uint32_t> ix;
+    triangulate(p, v, ix);
+    for (int side = 0; side < 2; side++) {  // the cloth from above and from below
+        const uint32_t k = uint32_t(s.m.v.size());
+        const vec3 N(0, side ? -1.f : 1.f, 0);
+        for (vec2 a : v)
+            s.m.vert(s.P(a.x, a.y, z + (side ? .02f : .06f)), N, M_CLOTH, a.x, a.y, side ? cloth.scale(.86f) : cloth);
+        for (size_t i = 0; i + 2 < ix.size(); i += 3) {
+            const bool turn = (cross(v[ix[i + 1]] - v[ix[i]], v[ix[i + 2]] - v[ix[i]]) < 0) != (side == 1);
+            s.m.tri(k + ix[i], k + ix[turn ? i + 2 : i + 1], k + ix[turn ? i + 1 : i + 2]);
+        }
+    }
+    const float post = f->num("step", 2.4f);
+    for (size_t i = 0; i < n; i++) {
+        const vec2 a = q[i], b = q[(i + 1) % n], d = normalize(b - a), out = ccw ? perpR(d) : perpL(d);
+        const float L = length(b - a);
+        s.bar(s.P(a.x, a.y, z), s.P(b.x, b.y, z), .035f, .035f, 6, M_STEEL, frame);
+        if (has("house", i)) continue;
+        // the edge hangs down, a little wavy
+        const int k = s.fine ? std::max(2, int(L / .28f)) : 1;
+        for (int j = 0; j < k; j++) {
+            const vec2 u = a + (b - a) * (float(j) / float(k)) + out * .04f,
+                       w = a + (b - a) * (float(j + 1) / float(k)) + out * .04f;
+            const float hu = z - drop - .025f * std::sin(float(j) * 1.9f),
+                        hw = z - drop - .025f * std::sin(float(j + 1) * 1.9f);
+            for (int back = 0; back < 2; back++) {
+                const vec2 e = back ? w : u, g = back ? u : w;
+                const float he = back ? hw : hu, hg = back ? hu : hw;
+                s.m.quad(s.P(e.x, e.y, he), s.P(g.x, g.y, hg), s.P(g.x, g.y, z + .06f), s.P(e.x, e.y, z + .06f),
+                         M_CLOTH, back ? cloth.scale(.85f) : cloth);
+            }
+        }
+        for (auto& t : words(f->get("words"), '|')) {
+            const size_t c = t.find(':');
+            if (!s.fine || c == std::string::npos || size_t(std::atoi(t.c_str())) != i) continue;
+            const std::string say = t.substr(c + 1);
+            Mesh none;
+            const float h = f->num("size", .17f),
+                        wide = plainLetters(none, say, {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, h, ink);
+            const vec2 from = ccw ? a : b, along = ccw ? d : d * -1.f,
+                       at = from + along * ((L - wide) / 2) + out * .05f;
+            plainLetters(s.m, say, s.P(at.x, at.y, z - drop * .5f - h / 2 + .02f), s.D(along.x, along.y), {0, 1, 0}, h,
+                         ink, .004f, 0);
+        }
+        if (!has("posts", i)) continue;
+        const int m = std::max(1, int(L / post + .5f));
+        for (int j = 0; j <= m; j++) {
+            const vec2 c = a + (b - a) * (float(j) / float(m));
+            s.box(c.x, c.y, .045f, .045f, -.1f, z, M_STEEL, frame, false);
+        }
+        if (!has("sheets", i)) continue;
+        for (int back = 0; back < 2; back++) {
+            const vec2 e = back ? b : a, g = back ? a : b;
+            const vec3 N = s.D(out.x * (back ? -1.f : 1.f), out.y * (back ? -1.f : 1.f));
+            s.m.quad(s.P(e.x, e.y, .14f), s.P(g.x, g.y, .14f), s.P(g.x, g.y, .86f), s.P(e.x, e.y, .86f), M_CLOTH,
+                     Color(44, 45, 47));
+            s.m.quad(s.P(e.x, e.y, .9f), s.P(g.x, g.y, .9f), s.P(g.x, g.y, z - .3f), s.P(e.x, e.y, z - .3f), N, M_RAIL,
+                     Color(176, 182, 178, 46), {0, 0}, {L, z - 1.2f});
+        }
+        s.bar(s.P(a.x, a.y, .88f), s.P(b.x, b.y, .88f), .022f, .022f, 5, M_PLAIN, Color(214, 214, 210));
+        const Color wood(122, 76, 52);
+        const int r = std::max(1, int(L / 1.5f + .5f));
+        for (int j = 0; j <= r; j++) {
+            const vec2 c = a + (b - a) * (float(j) / float(r)) + out * .2f;
+            s.box(c.x, c.y, .045f, .045f, -.1f, 1, M_WOOD, wood, true);
+        }
+        for (float h : {.28f, .58f, .88f})
+            for (int back = 0; back < 2; back++) {
+                const vec2 e = (back ? b : a) + out * (back ? .16f : .24f),
+                           g = (back ? a : b) + out * (back ? .16f : .24f);
+                s.m.quad(s.P(e.x, e.y, h), s.P(g.x, g.y, h), s.P(g.x, g.y, h + .1f), s.P(e.x, e.y, h + .1f), M_WOOD,
+                         wood);
+                if (!back)
+                    s.m.quad(s.P(a.x + out.x * .24f, a.y + out.y * .24f, h + .1f),
+                             s.P(b.x + out.x * .24f, b.y + out.y * .24f, h + .1f),
+                             s.P(b.x + out.x * .16f, b.y + out.y * .16f, h + .1f),
+                             s.P(a.x + out.x * .16f, a.y + out.y * .16f, h + .1f), M_WOOD, wood.scale(1.1f));
+            }
+    }
+    Color top(172, 62, 52);
+    isColour(f->get("tables_colour"), top);
+    for (auto& w : words(f->get("tables"), ' '))
+        if (const auto t = words(w, ','); t.size() > 3)
+            whiteSet(s, std::strtof(t[1].c_str(), nullptr), -std::strtof(t[0].c_str(), nullptr), 0,
+                     std::strtof(t[2].c_str(), nullptr), std::atoi(t[3].c_str()), top);
+}
 // A round post of granite with a square slab on it, as high as a man's chest.
 void stonePost(const Site& s, float h) {
     const Color c(196, 184, 166);
@@ -160,6 +273,7 @@ void stonePost(const Site& s, float h) {
 bool kerbside(const Site& s, const std::string& model, const GeoFeature* f) {
     auto num = [&](const char* key, float usual) { return f ? f->num(key, usual) : usual; };
     if (model == "rope terrace") ropeTerrace(s, num("length", 4.7f), num("depth", 2.1f));
+    else if (model == "corner awning") cornerAwning(s, f);
     else if (model == "no entry") noEntry(s);
     else if (model == "stone post") stonePost(s, num("height", 1.5f));
     else if (model == "yucca") trough(s, 0, 0, 0, num("width", .5f) / 2, num("height", .5f), num("size", .55f));

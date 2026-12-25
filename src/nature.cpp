@@ -605,7 +605,7 @@ void World::props() {
         if (in(p, 1)) add(t, p, 1, std::atan2(d.y, d.x));
     };
     for (auto& r : roads) {
-        if (!r.urban || !drivable(r.cls) || r.bridge || r.cls == RC::Service) continue;
+        if (!r.urban || !r.posts || !drivable(r.cls) || r.bridge || r.cls == RC::Service) continue;
         bool tall = r.cls <= RC::Tertiary;
         float st = tall ? 30 : 34;
         int side = (mix64(uint64_t(r.id)) & 1) ? 1 : -1;
@@ -1605,7 +1605,10 @@ void World::pack() {
         ti.insert(ti.end(), idx[c].begin(), idx[c].end());
         put(surf, cSurf[c], k.surf);
         put(surf, cOver[c], k.over);
+        const uint32_t clear = cAlways[c].glassLast();
         put(stat, cAlways[c], k.always);
+        k.always.count -= clear;
+        k.glass = {k.always.first + k.always.count, clear};
         put(stat, cFar[c], k.far);
         put(water, cWater[c], k.water);
         k.used = k.terrain.count > 0;

@@ -178,6 +178,7 @@ void World::parseRoads() {
                     r.bays.push_back(b);
                 }
                 r.across = d.f->is("laid", "across");
+                r.posts = !d.f->is("posts", "0");
                 if (d.f->is("surface", "setts")) r.surf = Surf::Sett;
                 if (d.f->is("surface", "asphalt")) r.surf = Surf::Asphalt;
             }
