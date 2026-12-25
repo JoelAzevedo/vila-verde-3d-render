@@ -1608,6 +1608,46 @@ const CarFacts& carFacts(CarType type) {
     return all[size_t(type)];
 }
 
+Berth berthOf(CarType type, vec2 p, float yaw) {
+    const CarFacts& f = carFacts(type);
+    return {p, {std::cos(yaw), std::sin(yaw)}, f.length / 2, f.width / 2};
+}
+bool Berth::meets(const Berth& o, float room) const {  // no line between them parts the two
+    for (int k = 0; k < 2; k++) {
+        const Berth &a = k ? o : *this, &b = k ? *this : o;
+        const vec2 q = a.in(b.c);
+        const float co = std::fabs(dot(a.u, b.u)), si = std::fabs(cross(a.u, b.u));
+        if (std::fabs(q.x) > a.l + co * b.l + si * b.w + room || std::fabs(q.y) > a.w + si * b.l + co * b.w + room)
+            return false;
+    }
+    return true;
+}
+bool Berth::crosses(vec2 a, vec2 b, float room) const {
+    const vec2 p = in(a), d = in(b) - p;
+    float lo = 0, hi = 1;
+    for (int k = 0; k < 2; k++) {
+        const float o = k ? p.y : p.x, e = k ? d.y : d.x, h = (k ? w : l) + room;
+        if (std::fabs(e) < 1e-6f) {
+            if (std::fabs(o) > h) return false;
+            continue;
+        }
+        const float s = (-h - o) / e, t = (h - o) / e;
+        lo = std::max(lo, std::min(s, t));
+        hi = std::min(hi, std::max(s, t));
+        if (lo > hi) return false;
+    }
+    return true;
+}
+bool Berth::stands(const std::vector<vec2>& r) const {
+    bool in_ = false;
+    for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
+        if (crosses(r[j], r[i], -.05f)) return true;
+        if ((r[i].y > c.y) != (r[j].y > c.y) && c.x < (r[j].x - r[i].x) * (c.y - r[i].y) / (r[j].y - r[i].y) + r[i].x)
+            in_ = !in_;
+    }
+    return in_;
+}
+
 CarChoice anyCar(Rng& g, bool parked) {
     // about what stands and drives about in a small town of the north
     static const float kinds[CAR_TYPES] = {.09f, .25f, .2f, .1f, .08f, .08f, .115f, .045f, .03f, .01f, 0};

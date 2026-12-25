@@ -1,4 +1,6 @@
 // Land cover, vegetation, street furniture, power lines, sports grounds, labels and final packing.
+#include <set>
+
 #include "facade.h"
 #include "models.h"
 
@@ -294,7 +296,9 @@ void World::landCover() {
 }
 
 void World::add(IT t, vec2 p, float s, float yaw, float tint, float a, float b, float lift) {
-    addAt(t, toWorld(p, floorAt(p) + lift), s, yaw, tint, a, b);
+    static const std::set<int> STREET = {I_LAMP,  I_LAMP2, I_BENCH,   I_BINS,  I_BUSSTOP,
+                                         I_ZEBRA, I_YIELD, I_TERRACE, I_LITTER};
+    addAt(t, toWorld(p, (STREET.count(t) ? paveAt(p) : floorAt(p)) + lift), s, yaw, tint, a, b);
 }
 void World::addAt(IT t, vec3 p, float s, float yaw, float tint, float a, float b) {
     cInst[size_t(t)].push_back({p, s, yaw, tint, a, b});
@@ -659,12 +663,84 @@ void World::props() {
             }
         return false;
     };
+    // A car is parked only where it fits: clear of the others, of houses, walls and trees. It stands on its four
+    // wheels, on a pavement or beside it.
+    std::vector<Berth> taken;
+    std::vector<const Drawn*> hard;
+    for (auto& d : drawn)
+        if (d.kind == "tree" || d.kind == "fence" || d.kind == "hedge") hard.push_back(&d);
+    auto wheelAt = [&](vec2 p) { return paveAt(p) + .01f; };
+    auto fits = [&](const Berth& s) {
+        for (auto& o : taken)
+            if (std::fabs(o.c.x - s.c.x) < 14 && std::fabs(o.c.y - s.c.y) < 14 && s.meets(o, .34f)) return false;
+        for (auto& b : buildings)
+            if (length(b.c - s.c) < b.rad + 9 && b.kind != BK::Canopy && b.kind != BK::Frame && s.stands(b.fp))
+                return false;
+        for (auto* d : hard) {
+            const vec2 at = s.in(d->c);
+            if (std::fabs(at.x) > 90 || std::fabs(at.y) > 90) continue;
+            if (d->kind != "tree") {
+                for (size_t i = 0; i + 1 < d->r.size(); i++)
+                    if (s.crosses(d->r[i], d->r[i + 1], .05f)) return false;
+            } else if (std::max(std::fabs(at.x) - s.l, std::fabs(at.y) - s.w) < .15f) return false;
+        }
+        return true;
+    };
+    auto park = [&](CarType type, vec2 p, float yaw, float tint) {
+        const Berth s = berthOf(type, p, yaw);
+        if (!fits(s)) return false;
+        taken.push_back(s);
+        const CarFacts& f = carFacts(type);
+        const vec2 v = perpL(s.u);
+        const float half = s.w - .12f, fl = wheelAt(p + s.u * f.front + v * half),
+                    fr = wheelAt(p + s.u * f.front - v * half), rl = wheelAt(p + s.u * f.rear + v * half),
+                    rr = wheelAt(p + s.u * f.rear - v * half), ahead = (fl + fr - rl - rr) / 2 / (f.front - f.rear),
+                    aside = (fl + rl - fr - rr) / 4 / half;
+        const vec2 up = s.u * ahead + v * aside;  // how the ground climbs, to the east and to the north
+        const vec3 n = normalize(vec3(-up.x, 1, up.y));
+        addAt(IT(I_CARS + type), toWorld(p, (fl + fr + rl + rr) / 4 - ahead * (f.front + f.rear) / 2),
+              1 + g.range(0, 6.28f), yaw, tint, n.x, n.z);  // the wheels stand anyhow
+        return true;
+    };
     auto car = [&](vec2 p, float yaw) {
         if (!in(p, 2) || glazed(p)) return;
-        const CarChoice c = anyCar(g, true);
-        const vec3 n = ter.normal(p);
-        add(IT(I_CARS + c.type), p, 1 + g.range(0, 6.28f), yaw, c.tint, n.x, n.z, .01f);  // the wheels stand anyhow
+        for (int k = 0; k < 3; k++) {  // where a long one has no room a shorter one may
+            const CarChoice c = anyCar(g, true);
+            if (park(c.type, p, yaw, c.tint)) return;
+        }
     };
+    for (auto& d : drawn)
+        if (d.kind == "buses")
+            for (size_t i = 0; i + 1 < d.r.size(); i++) {
+                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
+                const bool tail = d.f->is("side", "1");
+                for (float s = tail ? 6.2f : 1.7f; s < length(b - a); s += d.f->num("step", tail ? 14.f : 4.4f)) {
+                    vec2 h = tail ? e : perpL(e);
+                    if (!d.f->get("turn").empty()) {  // at an angle to the row
+                        const float t = d.f->num("turn", 0) * PI / 180;
+                        h = vec2(std::sin(t), std::cos(t));
+                    }
+                    park(CAR_COACH, a + e * s, std::atan2(h.y, h.x), .03f);
+                }
+            }
+    // rows seen on the photo come first, and of these the ones that say which way the cars point
+    for (int told = 1; told >= 0; told--)
+        for (auto& d : drawn) {
+            if (d.kind != "cars" || d.f->get("turn").empty() == (told > 0)) continue;
+            for (size_t i = 0; i + 1 < d.r.size(); i++) {  // rows of parked cars, side by side or nose to tail
+                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
+                const bool tail = d.f->is("side", "1");
+                for (float s = 1.3f; s < length(b - a); s += d.f->num("step", tail ? 5.9f : 2.55f)) {
+                    vec2 h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
+                    if (!d.f->get("turn").empty()) {  // they stand at an angle to the row
+                        const float t = d.f->num("turn", 0) * PI / 180;
+                        h = vec2(std::sin(t), std::cos(t)) * (g.chance(.8f) ? 1.f : -1.f);
+                    }
+                    const vec2 p = a + e * s;
+                    if (!(occ.get(p) & OC_BUILD) && g.chance(.86f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
+                }
+            }
+        }
     for (auto& a : areas)
         if (a.kind == AK::Parking && a.area > 90 && !a.tags.is("bays", "0") && !(a.id > 0 && redrawn(a.c))) {
             OBB b = orientedBox(a.p.outer);
@@ -714,37 +790,6 @@ void World::props() {
                 bool clear = !(occ.get(p) & OC_BUILD) && (occ.get(p) & OC_ROAD);
                 for (auto& t : drawn) clear &= t.kind != "tree" || length(t.c - p) > 2.1f;
                 if (clear && g.chance(.66f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
-            }
-    for (auto& d : drawn)
-        if (d.kind == "cars")
-            for (size_t i = 0; i + 1 < d.r.size(); i++) {  // rows of parked cars, side by side or nose to tail
-                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
-                const bool tail = d.f->is("side", "1");
-                for (float s = 1.3f; s < length(b - a); s += d.f->num("step", tail ? 5.9f : 2.55f)) {
-                    vec2 h = tail ? e : perpL(e) * (g.chance(.7f) ? 1.f : -1.f);
-                    if (!d.f->get("turn").empty()) {  // they stand at an angle to the row
-                        const float t = d.f->num("turn", 0) * PI / 180;
-                        h = vec2(std::sin(t), std::cos(t)) * (g.chance(.8f) ? 1.f : -1.f);
-                    }
-                    const vec2 p = a + e * s;
-                    if (!(occ.get(p) & OC_BUILD) && g.chance(.86f)) car(p, std::atan2(h.y, h.x) + g.range(-.03f, .03f));
-                }
-            }
-    for (auto& d : drawn)
-        if (d.kind == "buses")
-            for (size_t i = 0; i + 1 < d.r.size(); i++) {
-                const vec2 a = d.r[i], b = d.r[i + 1], e = normalize(b - a);
-                const bool tail = d.f->is("side", "1");
-                for (float s = tail ? 6.2f : 1.7f; s < length(b - a); s += d.f->num("step", tail ? 14.f : 4.4f)) {
-                    vec2 h = tail ? e : perpL(e);
-                    if (!d.f->get("turn").empty()) {  // at an angle to the row
-                        const float t = d.f->num("turn", 0) * PI / 180;
-                        h = vec2(std::sin(t), std::cos(t));
-                    }
-                    const vec2 p = a + e * s;
-                    const vec3 n = ter.normal(p);
-                    add(I_COACH, p, 1 + g.range(0, 6.28f), std::atan2(h.y, h.x), .03f, n.x, n.z, .01f);
-                }
             }
     for (auto& y : yards)
         if (y.paved)
@@ -812,8 +857,7 @@ void World::props() {
                             ahead += dot(rv[size_t(q)].p - f, e);
                     if (ahead <= 0) continue;
                 }
-                add(zebra ? I_ZEBRA : I_YIELD, at, 1, std::atan2(-e.y, -e.x), 0, 0, 0,
-                    (occ.get(at) & OC_WALK) ? .13f : 0);
+                add(zebra ? I_ZEBRA : I_YIELD, at, 1, std::atan2(-e.y, -e.x));
             }
         } else if (n.tags.is("amenity", "cafe") || n.tags.is("amenity", "bar") || n.tags.is("amenity", "pub") ||
                    n.tags.is("amenity", "restaurant")) {
@@ -829,7 +873,6 @@ void World::props() {
             const vec2 u = normalize(toMap(g0.along)), m0 = toMap(g0.p);
             vec2 o = perpR(u);
             if (inside(b->fp, m0 + o * .8f)) o = -o;
-            const float lift = .13f;
             for (float out : {2.1f, 4.6f})
                 for (float x : {-3.4f, 0.f, 3.4f}) {
                     const vec2 p = m0 + u * x + o * out;
@@ -837,7 +880,7 @@ void World::props() {
                     for (float a0 = 0; a0 < 6.2f; a0 += PI / 3)
                         ok &= !(occ.get(p + vec2(std::cos(a0), std::sin(a0)) * 1.25f) & (OC_ROAD | OC_BUILD | OC_TREE));
                     if (!ok || !(occ.get(p) & (OC_WALK | OC_PATH)) || g.chance(.2f)) continue;
-                    add(I_TERRACE, p, 1, g.f() * 6, 0, 0, 0, (occ.get(p) & OC_WALK) ? lift : .02f);
+                    add(I_TERRACE, p, 1, g.f() * 6, 0, 0, 0, .005f);
                 }
         } else if (n.tags.is("man_made", "mast"))
             add(I_MAST, n.p, n.tags.has("communication:mobile_phone") ? 1.5f : 1, g.f() * 3);

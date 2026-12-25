@@ -55,6 +55,18 @@ private:
     std::map<std::pair<int, int>, Paths> large, small;
 };
 
+// The same as a grid of squares of 20 cm: a quick answer to whether a point lies in one of the areas.
+class Mask {
+public:
+    void add(const Polys& p);
+    bool at(vec2 p) const;
+
+private:
+    static constexpr float CELL = .2f;
+    static constexpr int N = 320, SIDE = 64;  // squares of 64 m, as far as 2 km from the middle
+    std::vector<std::vector<uint64_t>> bits;
+};
+
 void triangulate(const Poly& p, Ring& verts, std::vector<uint32_t>& idx);
 
 // Squares up an outline traced from aerial images: edges that run nearly along or across the main direction are made

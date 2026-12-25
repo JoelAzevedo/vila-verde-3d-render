@@ -374,7 +374,9 @@ public:
     float groundAt(vec2 p) const;         // terrain, or bridge deck where there is one
     float platform(vec2 p) const;         // height of the raised square in front of the town hall
     float floorAt(vec2 p) const;          // terrain, or the slabs of that square
+    float paveAt(vec2 p) const;           // the same with the pavements and forecourts, a kerb higher than the street
     float footAt(vec2 p) const;           // what one stands on: pavement, step, bridge or ground
+    Mask raised;                          // the ground that is paved at the height of a kerb
 
     static constexpr int GROUND_N = 2048, MINI_N = 1024;
     // Where the model ends: the line in data/centre.geojson, or a circle if there is no such file.

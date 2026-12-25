@@ -765,7 +765,9 @@ void World::surfaces() {
         if (!isFaced(d)) continue;
         const Paths own = intersect(unite(shape(d)), faced);
         faced = subtract(faced, own);  // where two overlap the first one counts
-        face(own, d, d.f->is("raised", "1") ? .13f : .012f);
+        const bool up = d.f->is("raised", "1");
+        if (up) raised.add(toPolys(own));
+        face(own, d, up ? .13f : .012f);
         slabs = unite(slabs, own);
     }
     drapeAll(dirt, cSurf, M_GRAVEL, Color(226, 206, 176));
@@ -854,6 +856,8 @@ void World::surfaces() {
     pCarriage = asphalt;
     pSett = sett;
     pWalk = unite(walk, own);
+    raised.add(toPolys(pWalk));
+    raised.add(toPolys(beds));
     pDirt = unite(dirt, trail);
     pFoot = unite(foot, unite(slabs, cinder));
     pCycle = cycle;
@@ -1338,10 +1342,13 @@ std::string World::streetAt(vec2 p) const {
     int k = nearestRoad(p, 45, nullptr, true);
     return k < 0 ? std::string() : roads[size_t(k)].name;
 }
-float World::footAt(vec2 p) const {
+float World::paveAt(vec2 p) const {
     const float f = floorAt(p);
-    const float slab = f > ter.at(p) + .02f ? 0.f : (occ.get(p) & OC_WALK) ? .13f : .012f;
-    return std::max({f + slab, solid.stair(p), spans.empty() ? f : groundAt(p)});
+    return f > ter.at(p) + .02f || !raised.at(p) ? f : f + .13f;
+}
+float World::footAt(vec2 p) const {
+    const float f = paveAt(p);
+    return std::max({f > ter.at(p) + .02f ? f : f + .012f, solid.stair(p), spans.empty() ? f : groundAt(p)});
 }
 float World::groundAt(vec2 p) const {
     float g = floorAt(p);

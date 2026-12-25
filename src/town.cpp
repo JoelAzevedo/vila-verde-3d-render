@@ -832,7 +832,9 @@ void World::infill() {
         subtract(subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark), green);
     // in the town the pavement goes on to the walls of the houses
     const Paths inner = circlePath(900, 90);
-    paveCubes(intersect(ap, inner), .125f);
+    const Paths near_ = intersect(ap, inner);
+    raised.add(toPolys(near_));
+    paveCubes(near_, .125f);
     drapeAll(intersect(subtract(ap, inner), circle), cSurf, M_CALCADA, Color(214, 200, 180), .01f);
     // driveways
     Paths dr = subtract(subtract(unite(pDrive), unite(unite(pCarriage, pSett), pWalk)), unite(pPark, pBed));

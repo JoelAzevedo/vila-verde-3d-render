@@ -124,7 +124,7 @@ Os carros são onze modelos sem marca, do citadino ao autocarro, calculados a pa
 o interior e quem vai ao volante, e as rodas giram. As pessoas são dezasseis figuras de oito idades e feitios. As cores e
 os padrões da roupa mudam de uma para outra, e nos meses frios há menos mangas curtas. Escolhem um destino, seguem pelos
 passeios e pelas passadeiras, esperam pelos carros, desviam-se umas das outras e param nas montras. Os carros param para as
-deixar passar.
+deixar passar, cedem a passagem uns aos outros nos cruzamentos e desviam-se dos que estão estacionados.
 
 Há três níveis de qualidade: 0 para máquinas modestas, 1 para o uso normal e 2 para placas gráficas rápidas. O programa
 escolhe o nível pela placa gráfica, baixa a resolução quando ela não acompanha e volta a subi-la quando pode. A tecla `G`
@@ -213,8 +213,9 @@ a Praça da República (5), o Campo da Feira (6), o quartel dos bombeiros (7), o
 Este comando compara o modelo com as distâncias no elipsoide WGS84, o mesmo que o GPS usa, para os 4129 pontos do mapa até
 1 km da biblioteca. O maior erro é de 2,7 cm. Compara também o terreno já acabado, com as ruas niveladas, com 614 pontos do
 levantamento topográfico: o desvio típico é de 29 cm. Anda encostado a 1138 fachadas e mede quanto a vista se afasta de uma
-linha reta. Por fim, percorre 100 km a pé e 100 km no ar em direções ao acaso, aos saltos e a correr, e confirma que nunca se
-entra num edifício nem se fica preso. `ctest --test-dir build` faz a mesma verificação.
+linha reta. Depois percorre 100 km a pé e 100 km no ar em direções ao acaso, aos saltos e a correr, e confirma que nunca se
+entra num edifício nem se fica preso. Por fim, vê se algum carro parado está dentro de outro ou de uma casa, se as rodas assentam
+no chão e se os carros que andam tocam nalgum. `ctest --test-dir build` faz a mesma verificação.
 
 | Da biblioteca até | Modelo | Real |
 |---|---|---|
@@ -416,7 +417,7 @@ The cars are eleven models without a make, from a city car to a coach, worked ou
 inside and the driver through their windows, and the wheels turn. The people are sixteen figures of eight ages and builds.
 The colours and patterns of their clothes change from one to the next, and there are fewer short sleeves in the cold months.
 They choose where to go, follow pavements and crossings, wait for cars, step around each other and stop at shop windows.
-Cars stop to let them cross.
+Cars stop to let them cross, give way to one another at junctions and steer past the parked ones.
 
 There are three levels of quality: 0 for modest hardware, 1 as the usual and 2 for fast graphics cards. The program picks
 the level by the graphics card, lowers the resolution when the card cannot keep up and raises it again when it can. The `G`
@@ -505,8 +506,9 @@ República (5), the fairground (6), the fire station (7), the hospital (8) and t
 This compares the model with distances on the WGS84 ellipsoid, the one GPS uses, for all 4,129 map points up to 1 km from the
 library. The largest error is 2.7 cm. It also compares the finished ground, with its levelled streets, with 614 points of the
 survey: the typical difference is 29 cm. It walks along 1,138 fronts and measures how far the view strays from a straight line.
-Last, it goes 100 km on foot and 100 km through the air in random directions, running and jumping, and makes sure that it never
-ends up inside a building and never gets stuck. `ctest --test-dir build` runs the same check.
+Then it goes 100 km on foot and 100 km through the air in random directions, running and jumping, and makes sure that it never
+ends up inside a building and never gets stuck. Last, it looks whether any parked car stands in another one or in a house, whether
+its wheels are on the ground and whether the driving cars touch any. `ctest --test-dir build` runs the same check.
 
 | From the library to | Model | Real |
 |---|---|---|

@@ -11,6 +11,36 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.10.1
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.10.1/vila-verde-2.10.1-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.10.1/vila-verde-2.10.1-windows.exe)
+
+**Português**
+
+- **Os carros já não estão enfiados uns nos outros.** Um em cada três carros estacionados tocava noutro, porque havia filas
+  desenhadas duas vezes e ninguém verificava se o lugar estava livre. Agora cada carro só ocupa um lugar vago, longe de casas,
+  muros, sebes e árvores, e assenta com as quatro rodas no chão, também nos passeios e nos pátios das lojas.
+- **O trânsito cede a passagem.** Nos cruzamentos os carros combinam quem vai primeiro e o outro espera antes de entrar. Desviam-se
+  dos carros estacionados e guardam distância ao da frente.
+- **A página abre sem saltos.** O brasão aparecia enorme à esquerda antes de o resto estar pronto. Agora o ecrã de abertura
+  aparece de uma vez, já no seu lugar, e na versão de um só ficheiro aparece logo.
+- **Os pés deixaram de se enterrar** nos pátios empedrados em frente às lojas, que ficam à altura do passeio.
+- A verificação automática passou a vigiar os carros parados e os que andam.
+
+**English**
+
+- **Cars no longer stand in one another.** One parked car in three touched another, because some rows were drawn twice and nothing
+  checked whether a place was free. Now a car only takes an empty place, clear of houses, walls, hedges and trees, and stands on
+  the ground with all four wheels, on pavements and shop forecourts too.
+- **Traffic gives way.** At junctions the cars settle who goes first and the other one waits before entering. They steer past
+  parked cars and keep their distance from the one in front.
+- **The page opens without a jump.** The coat of arms used to appear huge at the left before the rest was ready. Now the opening
+  screen comes all at once, already in its place, and in the one-file version it comes straight away.
+- **Feet no longer sink** into the paved forecourts of the shops, which lie as high as the pavement.
+- The automatic check now watches the parked cars and the driving ones.
+
 ## 2.10.0
 
 2026-12-25 ·

@@ -25,8 +25,8 @@ def main():
         data = (build / f"vila_verde.{kind}").read_bytes()
         text = base64.b64encode(gzip.compress(data, 9, mtime=0)).decode()
         parts += f'<script type="text/plain" id="packed-{kind}">{text}</script>\n'
-    mark = "<script>\n"
-    assert page.count(mark) == 1 and page.count("</title>\n") == 1, "web/index.html has changed, adapt this script"
+    mark, whole = "</script>\n</body>", "const whole=false;"
+    assert page.count(mark) == 1 and page.count(whole) == 1 and page.count("</title>\n") == 1, "web/index.html has changed, adapt this script"
     for name in ("Inter-Medium-latin.ttf", "Inter-SemiBold-latin.ttf"):
         assert page.count(f"url({name})") == 1, "web/index.html has changed, adapt this script"
         font = base64.b64encode((build / name).read_bytes()).decode()
@@ -36,7 +36,8 @@ def main():
     icon = urllib.parse.quote(ICON.replace("\n", ""), safe="/:=\" '")
     icon = icon.replace('"', "'")
     page = page.replace("</title>\n", f"</title>\n<meta name=\"version\" content=\"{version}\">\n<link rel=\"icon\" href=\"data:image/svg+xml,{icon}\">\n")
-    page = page.replace(mark, parts + mark)
+    # the program comes last, so that the opening screen need not wait until all of it has been read
+    page = page.replace(whole, "const whole=true; ").replace(mark, "</script>\n" + parts + "</body>")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding="utf-8")
     print(f"{target}: version {version}, {target.stat().st_size / 1e6:.1f} MB")

@@ -40,4 +40,15 @@ struct CarChoice {
 };
 CarChoice anyCar(Rng& g, bool parked);
 
+// The ground a parked car covers.
+struct Berth {
+    vec2 c, u;   // its middle, and where it points
+    float l, w;  // half of its length and width
+    vec2 in(vec2 p) const { return {dot(p - c, u), cross(u, p - c)}; }
+    bool meets(const Berth& o, float room) const;      // closer than `room` to another one
+    bool crosses(vec2 a, vec2 b, float room) const;    // ... or to a line
+    bool stands(const std::vector<vec2>& ring) const;  // on a piece of ground, wholly or in part
+};
+Berth berthOf(CarType type, vec2 p, float yaw);
+
 }  // namespace vv

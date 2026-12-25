@@ -1463,7 +1463,56 @@ static int check() {
     logf(
         "Collision check\n  %.1f km on foot, %.1f km in the air and %.1f km walked by the people of the town: %d times inside a building, %d times stuck in something\n",
         km[0], km[1], km[2], inside_, walls);
-    return worst < .25 && rms < .75 && !inside_ && walls < 5 && shake < .02f ? 0 : 2;
+    int parked = 0, close = 0;  // cars that stand in one another or in a house
+    float wheel = 0;            // how far a wheel is from the ground it should stand on
+    std::vector<Berth> berths;
+    for (int t = 0; t < CAR_TYPES; t++)
+        for (auto& c : w.chunks)
+            for (uint32_t i = c.inst[size_t(I_CARS + t)].first, k = 0; k < c.inst[size_t(I_CARS + t)].count; k++) {
+                const Inst& o = w.inst[i + k];
+                const Berth s = berthOf(CarType(t), toMap(o.p), o.yaw);
+                bool clear = true;
+                for (auto& q : berths) clear &= !s.meets(q, 0);
+                for (auto& b : w.buildings)
+                    clear &=
+                        b.kind == BK::Canopy || b.kind == BK::Frame || length(b.c - s.c) > b.rad + 9 || !s.stands(b.fp);
+                berths.push_back(s);
+                parked++, close += !clear;
+                const CarFacts& f = carFacts(CarType(t));
+                const vec2 v = perpL(s.u);
+                const float up = std::sqrt(std::max(.1f, 1 - o.a * o.a - o.b * o.b));
+                for (float x : {f.front, f.rear})
+                    for (float y : {.12f - s.w, s.w - .12f}) {
+                        const vec2 d = s.u * x + v * y;
+                        wheel = std::max(wheel, std::fabs(w.paveAt(s.c + d) - o.p.y + (o.a * d.x - o.b * d.y) / up));
+                    }
+            }
+    logf(
+        "Parked cars\n  %d, of which %d stand in another one or in a house; every wheel is within %.0f cm of the ground\n",
+        parked, close, wheel * 100);
+    Traffic roads;
+    roads.build(w);
+    int seen = 0, touch = 0;
+    for (vec2 eye : {vec2(0, 0), vec2(-150, 330), vec2(-150, -230)}) {
+        Traffic t = roads;
+        for (int k = 0; k < 1800; k++) {  // a minute each
+            t.step(w, toWorld(eye, 90), 5, 11, .0334f, k == 0, {});
+            if (k % 15) continue;
+            std::vector<Berth> now;
+            for (auto& o : t.bodies) now.push_back({o.p, o.d, o.half, o.wide});
+            for (auto& o : now) {
+                bool in = false;
+                for (auto& q : now) in |= &q != &o && length(q.c - o.c) < q.l + o.l + 3 && o.meets(q, -.03f);
+                for (auto& q : berths) in |= length(q.c - o.c) < q.l + o.l + 3 && o.meets(q, -.03f);
+                seen++, touch += in;
+            }
+        }
+    }
+    const float often = 100.f * float(touch) / float(std::max(seen, 1));
+    logf("Driving cars\n  looked at %d times: %.2f %% of them touch another car\n", seen, often);
+    return worst < .25 && rms < .75 && !inside_ && walls < 5 && shake < .02f && !close && wheel < .1f && often < .3f
+               ? 0
+               : 2;
 }
 
 static void onKey(GLFWwindow*, int k, int, int a, int m) {

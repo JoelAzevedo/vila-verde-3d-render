@@ -214,6 +214,44 @@ const Paths& Nearby::at(vec2 p) {
     if (big == large.end()) big = large.emplace(std::make_pair(a, b), cut(whole, S * N, a, b)).first;
     return small.emplace(std::make_pair(i, j), cut(big->second, S, i, j)).first->second;
 }
+void Mask::add(const Polys& all) {
+    if (bits.empty()) bits.resize(size_t(SIDE) * SIDE);
+    const int most = N * SIDE;
+    std::vector<float> x;
+    for (auto& p : all) {
+        vec2 lo, hi;
+        bounds(p.outer, lo, hi);
+        auto cell = [&](float v) { return int(std::floor(v / CELL)) + most / 2; };
+        for (int j = std::max(0, cell(lo.y)); j <= std::min(most - 1, cell(hi.y)); j++) {
+            const float y = (float(j - most / 2) + .5f) * CELL;
+            x.clear();
+            auto cut = [&](const Ring& r) {
+                for (size_t k = 0; k < r.size(); k++) {
+                    const vec2 a = r[k], b = r[(k + 1) % r.size()];
+                    if ((a.y > y) != (b.y > y)) x.push_back(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y));
+                }
+            };
+            cut(p.outer);
+            for (auto& h : p.holes) cut(h);
+            std::sort(x.begin(), x.end());
+            for (size_t k = 0; k + 1 < x.size(); k += 2)
+                for (int i = std::max(0, cell(x[k] + CELL / 2)); i <= std::min(most - 1, cell(x[k + 1] - CELL / 2));
+                     i++) {
+                    auto& b = bits[size_t(j / N) * SIDE + size_t(i / N)];
+                    if (b.empty()) b.assign(size_t(N) * N / 64, 0);
+                    const size_t q = size_t(j % N) * N + size_t(i % N);
+                    b[q / 64] |= uint64_t(1) << (q % 64);
+                }
+        }
+    }
+}
+bool Mask::at(vec2 p) const {
+    const int most = N * SIDE, i = int(std::floor(p.x / CELL)) + most / 2, j = int(std::floor(p.y / CELL)) + most / 2;
+    if (bits.empty() || i < 0 || j < 0 || i >= most || j >= most) return false;
+    const auto& b = bits[size_t(j / N) * SIDE + size_t(i / N)];
+    const size_t q = size_t(j % N) * N + size_t(i % N);
+    return !b.empty() && (b[q / 64] >> (q % 64) & 1);
+}
 Paths circlePath(double radius, int n) {
     Path64 p;
     for (int i = 0; i < n; i++) {

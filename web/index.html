@@ -38,6 +38,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #start{position:fixed;inset:0;background:#d6c8ac;color:#342a24;transition:opacity .7s;overflow:hidden}
 .on #start{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+#start>*{transition:opacity .35s}
+html:not(.laid) #start>*,#arms:not(.here){opacity:0}
 #start>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:auto}
 #start h1,#ask .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #arms,#languages button,#ask,#sheet{position:absolute}
@@ -113,7 +115,7 @@ const needlework=(()=>{
   const art=/*embroidery*/{},calm=matchMedia('(prefers-reduced-motion:reduce)').matches,table=$('table'),cards=$('cards'),pen=cards.getContext('2d');
   const FLAX=[214,200,172],LINEN=[251,248,241],PENCIL='#687a98',NAVY='#263a6e',ARMS=62,UNDER=9,WIDE=72,HIGH=60,APART=16,SHEET=140,VINE=120,EDGE=18;
   const name={en:'English',pt:'Português'},state={en:{sewn:0,lift:0},pt:{sewn:0,lift:0}};
-  let d=1,g=6,W=0,H=0,top=0,sheet=60,tiles=new Map(),linen=null,marked='en',chosen=null,openedAt=0,done=null,before=0,frame=0,wing=null;
+  let d=1,g=6,W=0,H=0,top=0,sheet=60,tiles=new Map(),linen=null,marked=portuguese?'pt':'en',chosen=null,openedAt=0,done=null,before=0,frame=0,wing=null;
   const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),lim=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=t=>(t=lim(t),t*t*(3-2*t)),mix=(a,b,t)=>a+(b-a)*t;
   const spread=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
   const board=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
@@ -226,7 +228,11 @@ const needlework=(()=>{
     for(let k=0;k<12;k++){const p=t=>[mix(tip[0],to[0],t),mix(tip[1],to[1],t)];line(mix(.22,.84,Math.min(1,k/12*1.8)),'#70747a',p(k/12),p((k+1)/12))}
     line(.26,'#e8ebee',[2.3,11],[10.6,5.05]);line(.34,'#3a3430',[9.9,5.7],[10.6,5.2]);
   };
-  place();document.fonts&&document.fonts.load('500 20px Inter').then(()=>up||place());
+  // All of it appears at once, in its place, as soon as the letters and the arms are there. Nobody waits long for them: the arms
+  // may come later, but whole.
+  place();
+  const arms=$('arms').decode().catch(()=>{}).then(()=>$('arms').classList.add('here'));
+  Promise.race([Promise.all([document.fonts&&document.fonts.load('500 20px Inter'),arms]),new Promise(r=>setTimeout(r,900))]).then(()=>{for(const l of['en','pt'])state[l].sewn=state[l].lift=0;if(!up)place();loop.moves=true;root.classList.add('laid')});
   return{
     place,stop,mark(l){marked=l;loop.moves=true},run(){before=performance.now();loop.moves=true;frame=requestAnimationFrame(loop)},
     open(l,now){root.classList.add('open');marked=chosen=l;openedAt=now?-1e9:performance.now();if(calm||now||!frame){stop();return Promise.resolve()}loop.moves=true;return new Promise(r=>done=r)}
@@ -252,7 +258,7 @@ const begin=async(l,quick)=>{
   await needlework.open(l,quick);
   begun=performance.now();$('note').textContent=tr('Opening the model','A abrir o modelo');root.classList.add('load');
   if(facts.length)tell();
-  await painted();packed('js')?slide(FIRST,OPEN,2.5):slide(FIRST,FIRST+.005,1);await painted();
+  await painted();whole?slide(FIRST,OPEN,2.5):slide(FIRST,FIRST+.005,1);await painted();
   fetchProgram();setInterval(turn,250);
 };
 const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'});
@@ -285,10 +291,11 @@ var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
     });
   }};
 window.Module=Module;
+const whole=false;                            // true in the one-file version, tools/standalone.py
 const packed=i=>$('packed-'+i);
 const fetchProgram=async()=>{
   const run=x=>{const e=document.createElement('script');Object.assign(e,x);document.body.append(e)},lost=()=>fail('Part of the page did not load. Check the connection and reload.','Uma parte da página não carregou. Verifique a ligação e recarregue.');
-  if(!packed('js')){                          // on a web server: the bar follows what has arrived
+  if(!whole){                                 // on a web server: the bar follows what has arrived
     Module.instantiateWasm=(imports,done)=>{
       let got=0;const count=new TransformStream({transform(c,to){got+=c.length;const at=FIRST+(OPEN-FIRST)*Math.min(1,got/WASM);slide(at,Math.min(OPEN,at+.005),.4);to.enqueue(c)}});
       fetch('vila_verde.wasm').then(r=>{if(!r.ok)throw r.status;return WebAssembly.instantiateStreaming(new Response(r.body.pipeThrough(count),{headers:{'content-type':'application/wasm'}}),imports)}).then(o=>done(o.instance,o.module)).catch(lost);
@@ -296,7 +303,8 @@ const fetchProgram=async()=>{
     };
     return run({src:'vila_verde.js',onerror:lost});
   }
-  // the one-file version (tools/standalone.py) carries the program and the map inside the page, compressed
+  // the one-file version (tools/standalone.py) carries the program and the map at the end of the page, compressed
+  if(document.readyState==='loading')await new Promise(r=>addEventListener('DOMContentLoaded',r));
   if(!window.DecompressionStream)return fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.','Este navegador é demasiado antigo para a vista 3D. Um Chrome, Edge, Firefox ou Safari atual consegue abri-la.');
   const unpack=i=>{const e=packed(i),t=atob(e.textContent),b=new Uint8Array(t.length);for(let k=0;k<t.length;k++)b[k]=t.charCodeAt(k);e.remove();return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')))};
   try{Module.wasmBinary=await unpack('wasm').arrayBuffer();run({textContent:await unpack('js').text()})}catch(e){fail('The file is damaged. Download it again. ('+e+')','O ficheiro está danificado. Descarregue-o outra vez. ('+e+')')}
