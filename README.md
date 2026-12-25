@@ -60,8 +60,8 @@ para cada língua. Enquanto carrega, borda uma videira e conta factos da histór
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
-| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 26 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 32 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
+| **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 27 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
@@ -355,8 +355,8 @@ each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
 
 | | File | How to open it |
 |---|---|---|
-| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 31 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
-| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 26 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
+| **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 32 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
+| **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 27 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.

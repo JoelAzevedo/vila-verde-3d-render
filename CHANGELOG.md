@@ -11,6 +11,22 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 2.11.1
+
+2026-12-25 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.11.1/vila-verde-2.11.1-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/2.11.1/vila-verde-2.11.1-windows.exe)
+
+**Português**
+
+- A história da Praça da República falava de dezassete plátanos com lugar para dois carros entre cada um. Contados nas imagens da
+  rua, são onze, a distâncias desiguais, seguidos de duas árvores novas. O cartão já o diz.
+
+**English**
+
+- The story of Praça da República told of seventeen planes with room for two cars between each. Counted on the street pictures
+  there are eleven, at uneven distances, followed by two young trees. The card now says so.
+
 ## 2.11.0
 
 2026-12-25 ·
