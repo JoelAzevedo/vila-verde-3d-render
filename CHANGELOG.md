@@ -1,11 +1,9 @@
 # Versões / Versions
 
 Cada versão tem dois ficheiros: um programa para Windows (`.exe`) e uma página para abrir no navegador, guardada num `.zip`.
-Nenhum precisa de instalação. O repositório é privado, por isso os links só funcionam com sessão iniciada no GitHub, numa
-conta com acesso a ele.<br>
+Nenhum precisa de instalação, nem de conta no GitHub para o descarregar.<br>
 Each version has two files: a program for Windows (`.exe`) and a page to open in the browser, kept in a `.zip`. Neither needs
-to be installed. The repository is private, so the links only work while signed in to GitHub with an account that has access
-to it.
+to be installed, and nobody needs a GitHub account to download them.
 
 Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·

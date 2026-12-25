@@ -71,7 +71,7 @@ para cada língua. Enquanto carrega, borda uma videira e conta factos da histór
 Estes dois links dão sempre a versão mais recente. As versões numeradas, com os links de cada uma e o que mudou, estão em
 [CHANGELOG.md](CHANGELOG.md). O número da versão aparece no programa ao carregar em `H`.
 
-- O repositório é privado, por isso os links só funcionam com sessão iniciada no GitHub, numa conta com acesso a ele.
+- Os links funcionam para toda a gente, sem conta no GitHub.
 - O programa não tem assinatura digital. Na primeira vez, o Windows pode avisar que protegeu o PC: carregue em «Mais
   informações» e depois em «Executar mesmo assim».
 
@@ -379,7 +379,7 @@ each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
 These two links always give the newest version. The numbered versions, each with its own links and what changed, are in
 [CHANGELOG.md](CHANGELOG.md). Press `H` in the program to see its version number.
 
-- The repository is private, so the links only work while signed in to GitHub with an account that has access to it.
+- The links work for everybody, without a GitHub account.
 - The program has no digital signature. The first time, Windows may say that it protected your PC: choose "More info" and then
   "Run anyway".
 
