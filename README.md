@@ -62,7 +62,7 @@ Ao abrir, o programa mostra o brasão da vila e pergunta se quer continuar em po
 para cada língua. Enquanto carrega, borda uma videira e conta factos da história da vila; as fontes de cada um estão em
 [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
 
-![A escolha da língua: o brasão e dois lenços bordados](docs/images/choice.jpg)
+![A escolha da língua: o brasão e dois lenços bordados](docs/images/choice-pt.jpg)
 
 ![O programa a carregar, com um facto da história da vila](docs/images/start-pt.jpg)
 
@@ -374,7 +374,7 @@ When it opens, the program shows the arms of the town and asks whether to go on 
 handkerchief for each language. While it loads, it embroiders a vine and tells facts from the history of the town; the sources of
 each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
 
-![The choice of language: the arms and two embroidered handkerchiefs](docs/images/choice.jpg)
+![The choice of language: the arms and two embroidered handkerchiefs](docs/images/choice-en.jpg)
 
 ![The program while it loads, with a fact from the history of the town](docs/images/start-en.jpg)
 
