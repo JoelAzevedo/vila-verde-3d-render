@@ -1,0 +1,22 @@
+name: Releases
+# Gives every version in CHANGELOG.md a release of its own, with its two files from the branch "downloads".
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/releases.yml, tools/github_releases.sh]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: releases
+jobs:
+  releases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: tools/github_releases.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
