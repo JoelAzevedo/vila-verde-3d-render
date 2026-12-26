@@ -10,8 +10,8 @@
 
 namespace vv {
 
-constexpr int NCH = 32;    // 32 x 32 chunks ...
-constexpr float CH = 128;  // ... of 128 m
+constexpr int NCH = LIGHT ? 8 : 44;  // so many chunks on each side ...
+constexpr float CH = 128;            // ... of 128 m
 constexpr float CH0 = -NCH * CH / 2;
 constexpr float OUTLINE_DX = 1.3f;  // mapped building outlines are moved this far east, see parseBuildings
 
@@ -55,6 +55,7 @@ struct Road {
     std::vector<Bay> bays;  // parking between the carriageway and the pavement
     bool across = false;    // setts laid straight across the street, not in a herringbone
     bool posts = true;      // lamp posts at the kerb, where none is drawn by hand
+    bool solid = false;     // the line along its middle has no gaps
     int lanes = 0;
     bool oneway = false, bridge = false, roundabout = false, urban = false, closed = false;
 };
@@ -223,6 +224,7 @@ enum IT : int {
     I_ORANGE,  // small round street trees
     I_GINKGO,
     I_AVENUE,  // old plane tree of the avenue
+    I_CEDAR,   // large conifers with hanging branches
     I_SHRUB,
     I_LINDEN,   // limes that were kept low and grew wide
     I_SAPLING,  // a young plane with a bare stem
@@ -368,10 +370,14 @@ public:
         float seconds;  // that it takes on an ordinary computer
         std::function<void()> run;
     };
-    bool load(std::string& err);                   // read data files
-    std::vector<Step> steps();                     // generation, split so a loading bar can be drawn between steps
-    void buildDetail(int chunk, Mesh& out) const;  // close-up geometry of one chunk, made on demand
+    bool load(std::string& err);  // read data files
+    std::vector<Step> steps();    // generation, split so a loading bar can be drawn between steps
+    void packSurfaces();          // of the streets; pack() does it as well, if nobody asked before
+    // Adds a part of the close-up geometry of a chunk, which is made on demand: false when there is no such part.
+    bool detailPart(int chunk, size_t part, Mesh& out) const;
+    void rough(vec2 lo, vec2 hi, Mesh& out) const;  // the plain shapes of all that stands in a box, for solid.h
     std::string streetAt(vec2 p) const;
+    std::string parishAt(vec2 p) const;
     const Building* buildingAt(vec2 p, float within) const;
     Solid solid;                          // what one cannot walk through
     bool sees(vec3 from, vec3 to) const;  // true when no building stands between two points
@@ -382,20 +388,15 @@ public:
     float footAt(vec2 p) const;           // what one stands on: pavement, step, bridge or ground
     Mask raised;                          // the ground that is paved at the height of a kerb
 
-    static constexpr int GROUND_N = 2048, MINI_N = 1024;
-    // Where the model ends: the line in data/centre.geojson, or a circle if there is no such file.
-    Ring edge;
-    std::vector<Ring> isles;                // small pieces of ground outside it, round places with a story
-    void extent(vec2& lo, vec2& hi) const;  // the box that holds all of it
-    bool in(vec2 p, float margin = 0) const { return float(depth.get(p, -127)) >= margin; }  // metres inside the line
-    bool meets(const Ring& r) const;
-    float land(vec2 p) const;  // height of the ground, also beyond the grid
+    static bool in(vec2 p, float margin = 0) { return dot(p, p) < (MODEL_RADIUS - margin) * (MODEL_RADIUS - margin); }
+    static bool meets(const Ring& r);  // whether any of it lies inside
+    float land(vec2 p) const;          // height of the ground, also beyond the grid
+    float seenFromSpace(vec2 p) const;
     Projection proj;
     OsmData osm;
-    std::vector<Footprint> outlines;          // building outlines, see footprints.h
-    std::vector<GeoFeature> landuse, traced;  // data/landuse.geojson and data/traced.geojson
-    std::vector<GeoFeature> line;             // data/centre.geojson
-    std::string surveyed;                     // data/heights.csv: longitude, latitude, metres, scale of the map
+    std::vector<Footprint> outlines;                    // building outlines, see footprints.h
+    std::vector<GeoFeature> landuse, traced, parishes;  // the .geojson files of these names in data/
+    std::string surveyed;  // data/heights.csv: longitude, latitude, metres, scale of the map
     struct Height {
         vec2 p;
         float h;
@@ -408,7 +409,7 @@ public:
     std::vector<Drawn> drawn;
     Paths tracedZone;  // everything in here comes from traced.geojson
     bool isTraced(vec2 p) const;
-    Dem dem;
+    std::array<Dem, 3> relief;  // heights measured by satellites, each file wider and coarser than the one before
     Terrain ter;
     Stats stats;
     std::vector<RoadVert> rv;
@@ -432,18 +433,33 @@ public:
     std::vector<TerrainVertex> tv;
     std::vector<uint32_t> ti;
     Range horizon;  // the ground beyond the grid
-    Mesh surf, stat, water;
+    MeshList surf, stat, water;
     std::vector<Inst> inst;
     std::vector<WireVertex> wires;
-    Raster<uint8_t> occ{4096, MAP_CELL / 2, 0};
-    static constexpr int FAR_N = 512;  // the country round the model, 10 m a cell: colour, share of wood
-    std::vector<uint8_t> farRGBA;
-    std::vector<uint8_t> groundRGBA, groundClass, miniRGBA, heights;
-    std::vector<uint8_t> ownGround;              // 1 where the ground was traced from the photo
-    std::vector<uint8_t> groundKind;             // for the graphics card: class, direction of the rows, share of paving
-    Raster<uint8_t> use{GROUND_N, MAP_CELL, 0};  // LandUse
-    Raster<uint16_t> field{GROUND_N, MAP_CELL, 0};   // index + 1 into fields
-    Raster<int8_t> depth{GROUND_N, MAP_CELL, -127};  // metres from the edge of the model, positive inside
+    Sheets<uint8_t> occ{0, 2};
+    // The country round the model, in two pictures of colour and share of wood: 8 km across, and 72.
+    static constexpr int FAR_N = LIGHT ? 512 : 1024;
+    static constexpr float FAR_CELL[2] = {8000.f / FAR_N, 72000.f / FAR_N};
+    std::array<std::string, 2> farCover;  // data/cover_near.png and data/cover_far.png
+    std::array<std::vector<uint8_t>, 2> farRGBA;
+    std::vector<uint8_t> heights;
+    struct Ground {                 // what grows and what is paved on one sheet
+        Raster<uint8_t> use;        // LandUse
+        Raster<uint32_t> field;     // index + 1 into fields
+        std::vector<uint8_t> rgba;  // colour and shade
+        std::vector<uint8_t> cls;   // GroundClass and the direction of the rows; 128 is added near hard ground
+        std::vector<uint8_t> own;   // 1 where the ground was traced from the photo
+        std::vector<uint8_t> kind;  // for the graphics card: class, direction of the rows, share of paving
+        explicit Ground(const Sheet& s) : use(s.n, s.cell, 0, s.mid), field(s.n, s.cell, 0, s.mid) {}
+    };
+    std::vector<Ground> grounds{std::begin(SHEETS), std::end(SHEETS)};
+    const Ground& groundOf(vec2 p) const { return grounds[size_t(sheetAt(p))]; }
+    struct Mini {  // the small map: of the town, and of everything
+        int n;
+        float half;
+        std::vector<uint8_t> rgba;
+    };
+    std::array<Mini, 2> minis{Mini{SHEET_N / 2, TOWN_HALF, {}}, Mini{SHEET_N, WIDE_HALF, {}}};
 
     // helpers shared by the generator modules
     static int chunkOf(vec2 p) {
@@ -452,6 +468,9 @@ public:
     }
     void perChunk(const Paths& p, const std::function<void(int, const Polys&)>& f) const;
     void drapeAll(const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift = 0) const;
+    // What is paved in a box, one on top of the other; for subtract(), which does not mind.
+    enum : int { STREETS = 1, WALKS = 2, PARKING = 4, HOUSES = 8 };
+    Paths paving(int which, vec2 lo, vec2 hi) const;
     Ring wayRing(const OsmWay& w) const;
     bool freeRect(vec2 c, vec2 u, float hu, float hv, uint8_t mask) const;
     void mark(const Ring& r, uint8_t bit, float grow = 0);
@@ -465,6 +484,7 @@ public:
     void styleBuilding(Building& b) const;   // colours and flags from kind and seed
 
     std::vector<Mesh> cSurf, cOver, cAlways, cFar, cWater;
+    std::vector<Mesh> kept;  // of cAlways what somebody might run into or stand on
     std::array<std::vector<Inst>, I_COUNT> cInst;
     Paths circle, pCarriage, pSett, pWalk, pDirt, pFoot, pCycle, pPark, pIsland, pBed, pBuild, pDrive, pYard, pApron,
         pLawn, pRide, pRedo;
@@ -472,7 +492,7 @@ public:
 private:
     Paths gardensDrawn() const;
     bool redrawn(vec2 p) const;
-    void readEdge();
+    void readRelief();
     void trustSurvey();
     float shift = 0;  // what was added to the satellite heights to meet the surveyed ones
     void parseAreas();
@@ -486,13 +506,36 @@ private:
     void raiseYard();                     // chapel.cpp
     void raiseCourt();                    // court.cpp
     void raiseDrawn();                    // square.cpp
+    void raiseAlivio();                   // alivio.cpp
     void pavePlaza(const Paths& ground);  // square.cpp
     Terrain deck() const;
     void layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const;
-    void surfaces();
+    struct Tile {  // a piece of the model
+        vec2 lo, hi;
+        bool holds(vec2 p, float margin = 0) const {
+            return p.x >= lo.x - margin && p.x < hi.x + margin && p.y >= lo.y - margin && p.y < hi.y + margin;
+        }
+        bool meets(vec2 a, vec2 b, float margin) const {  // the box round two points
+            return std::max(a.x, b.x) > lo.x - margin && std::min(a.x, b.x) < hi.x + margin &&
+                   std::max(a.y, b.y) > lo.y - margin && std::min(a.y, b.y) < hi.y + margin;
+        }
+        bool cuts(vec2 a, vec2 b) const {  // whether a line runs along its border
+            auto on = [](float u, float v, float w) { return std::fabs(u - w) < .003f && std::fabs(v - w) < .003f; };
+            return on(a.x, b.x, lo.x) || on(a.x, b.x, hi.x) || on(a.y, b.y, lo.y) || on(a.y, b.y, hi.y);
+        }
+    };
+    static std::vector<Tile> tiles();
+    void beginSurfaces();
+    void surfaces(int go, int goes);
+    struct Laid {  // the streets of a piece
+        std::vector<Mesh> surf, over;
+        Paths island, bed, build, park, carriage, sett, walk, dirt, foot, cycle, ride;
+        Polys raised;
+    };
+    void surfaces(const Tile& tile, Laid& out) const;
     // Lays stones along the streets: carriageways in a herringbone, bays and pavements in rows.
     void pave(const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift, bool carriageway) const;
-    void paveCubes(Paths p, float lift);
+    void paveCubes(Paths p, float lift, std::vector<Mesh>& out) const;
     void markings();
     void bridges();
     void waterMesh();
@@ -504,6 +547,7 @@ private:
     void divideLand();      // landuse.cpp
     void farLand();
     void landCover();
+    void cover(Ground& g);
     void vegetation();
     void props();
     void power();
@@ -511,8 +555,8 @@ private:
     void cemeteries();
     void labelsPass();
     void shopSigns();
-    void minimap();
-    void finishGround();
+    void minimap(Mini& mini);
+    void finishGround(Ground& g);
     void buildFar();
     void pack();
 };
@@ -554,7 +598,9 @@ enum {
     LM_FIRE_NEW,
     LM_FIRE_TOWER,
     LM_AVENUE_WHITE,  // two buildings opposite the hospital: avenue.cpp
-    LM_AVENUE_ARCADE
+    LM_AVENUE_ARCADE,
+    LM_ALIVIO,  // the sanctuary in Soutelo, and the old chapel behind it: alivio.cpp
+    LM_ALIVIO_OLD
 };
 
 }  // namespace vv

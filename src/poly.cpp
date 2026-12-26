@@ -184,9 +184,35 @@ Polys toPolys(const Paths& p) {
     return o;
 }
 Paths unite(const Paths& a, const Paths& b) { return Union(a, b, FillRule::NonZero); }
-Paths subtract(const Paths& a, const Paths& b) { return Difference(a, b, FillRule::NonZero); }
-Paths intersect(const Paths& a, const Paths& b) { return Intersect(a, b, FillRule::NonZero); }
+// Areas far from each other are common, and need no work. Where one of the two is small, only the part of the other
+// that lies round it is looked at.
+static bool apart(const Rect64& a, const Rect64& b) {
+    return a.left > b.right || b.left > a.right || a.top > b.bottom || b.top > a.bottom;
+}
+static Paths round(const Paths& p, Rect64 r) {
+    r.left -= 10, r.top -= 10, r.right += 10, r.bottom += 10;
+    return RectClip(r, p);
+}
+static bool small(const Rect64& a, const Rect64& b) {  // a beside b
+    return double(a.Width()) * double(a.Height()) < .2 * double(b.Width()) * double(b.Height());
+}
+Paths subtract(const Paths& a, const Paths& b) {
+    if (a.empty() || b.empty()) return a;
+    const Rect64 A = GetBounds(a), B = GetBounds(b);
+    if (apart(A, B)) return a;
+    return Difference(a, small(A, B) ? round(b, A) : b, FillRule::NonZero);
+}
+Paths intersect(const Paths& a, const Paths& b) {
+    if (a.empty() || b.empty()) return {};
+    const Rect64 A = GetBounds(a), B = GetBounds(b);
+    if (apart(A, B)) return {};
+    if (small(A, B)) return Intersect(a, round(b, A), FillRule::NonZero);
+    if (small(B, A)) return Intersect(round(a, B), b, FillRule::NonZero);
+    return Intersect(a, b, FillRule::NonZero);
+}
+Paths merge(const Paths& a, const Paths& b) { return a.empty() ? b : b.empty() ? a : unite(a, b); }
 Paths inflate(const Paths& a, float m, bool miter) {
+    if (a.empty()) return {};
     return InflatePaths(a, m * MM, miter ? JoinType::Miter : JoinType::Round, EndType::Polygon, 3.0, 45.0);
 }
 Paths thin(const Paths& a, float tol) { return SimplifyPaths(a, tol * MM); }

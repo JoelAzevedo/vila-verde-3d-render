@@ -19,12 +19,13 @@ inline const char* const COMMON = R"GLSL(
     uniform vec4 uShTexel;
     uniform sampler2DArrayShadow uShadow;
     uniform sampler2DArray uShadowZ;
-    uniform sampler2D uNoise, uAux, uGndH, uBounce, uCloudSh, uEnv;  // uAux: street-lamp light, -, building provenance
-    uniform sampler3D uSeen;
-    uniform samplerCube uProbe;  // surroundings of the eye; alpha: how far away, 1 for the sky
-    uniform sampler2D uTown;     // height of houses and ground in the middle of the model, 0.5 m a cell
-    uniform sampler2D uLamps;    // first the heads of the street lamps, then for every 4 m of map the four nearest
-    uniform int uBeams;          // cars with their head lamps on: place and strength, direction
+    uniform sampler2D uNoise, uCloudSh, uEnv;
+    uniform sampler2DArray uAux, uGndH, uBounce;  // a layer for each sheet. uAux: -, height of the ground, provenance
+    uniform sampler3D uSeen;                      // eight storeys for each sheet
+    uniform samplerCube uProbe;                   // surroundings of the eye; alpha: how far away, 1 for the sky
+    uniform sampler2D uTown;   // height of houses and ground in the middle of the model, 0.5 m a cell
+    uniform sampler2D uLamps;  // the heads of the street lamps, then for every 4 or 11 m of map the four nearest
+    uniform int uBeams;        // cars with their head lamps on: place and strength, direction
     uniform vec4 uBeamP[6], uBeamD[6];
     uniform int uMode;
     vec3 gFace;                                // the plain surface normal, without texture relief
@@ -53,7 +54,10 @@ inline const char* const COMMON = R"GLSL(
         return part != 0. && (fract(grain() + .37) < abs(part)) == (part > 0.);
     }
     vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
-    vec2 mapUV(vec3 P) { return (vec2(P.x, -P.z) + MAP_HALF) / (2. * MAP_HALF); }
+    vec3 mapUV(vec3 P) {
+        vec4 s = broad(vec2(P.x, -P.z));
+        return vec3(s.xy / SHEET_N, s.z);
+    }
 
     // ---- sunlight
     float litAt(vec3 s, float layer) { return textureGrad(uShadow, vec4(s.xy, layer, s.z), vec2(0), vec2(0)); }
@@ -74,7 +78,12 @@ inline const char* const COMMON = R"GLSL(
         vec3 q = P + gFace * texel * (1.1 + 1.6 * (1. - sat(nl))) + uSun * texel * .6;
         s = (uShM[c] * vec4(q, 1.)).xyz * .5 + .5;
         if (s.z >= 1.) return 1.;
-        float size = float(textureSize(uShadowZ, 0).x), a = grain() * 2. * PI, r = 1.5;
+        float size = float(textureSize(uShadowZ, 0).x), r = 1.5,
+#ifdef PLAIN
+              a = 0.;  // no later frames smooth the dots
+#else
+              a = grain() * 2. * PI;
+#endif
         vec2 R = vec2(cos(a), sin(a));
 #ifdef SOFT
         if (c < 2 && !gLeaf) {  // how far above is what casts the shadow? The sun is a disc: the farther, the softer.
@@ -97,8 +106,10 @@ inline const char* const COMMON = R"GLSL(
 #endif
         float v = 0.;
         const int TAPS =
-#ifdef SOFT
+#if defined SOFT
             12;
+#elif defined PLAIN
+            8;
 #else
             5;
 #endif
@@ -155,7 +166,7 @@ inline const char* const COMMON = R"GLSL(
     }
     float cloudShade(vec3 P) {
         vec3 q = P - uSun * ((P.y - 60.) / max(uSun.y, .09));
-        return textureLod(uCloudSh, q.xz / 6400. + .5, 0.).r;
+        return textureLod(uCloudSh, q.xz / (3200. + length(q.xz)) * .5 + .5, 0.).r;  // finest at the library
     }
 
     // ---- sky light: the open sky, what houses and trees leave of it, and light thrown back by the ground
@@ -165,16 +176,21 @@ inline const char* const COMMON = R"GLSL(
                                 uSH[8] * (n.x * n.x - n.y * n.y));
     }
     float overGround(vec3 P) { return P.y - textureLod(uGndH, mapUV(P), 0.).r; }
+    vec4 seenAt(vec3 q, float storey) {
+        vec3 m = mapUV(q);
+        return textureLod(uSeen, vec3(m.xy, (storey + .5 + 8. * m.z) / 16.), 0.);
+    }
+    vec4 bounceAt(vec3 q,
+                  float l) {  // the cells of the wide sheet are as large as those of a coarser level of the fine one
+        vec4 s = broad(vec2(q.x, -q.z));
+        return textureLod(uBounce, vec3(s.xy / SHEET_N, s.z), max(l - log2(s.w), 0.));
+    }
     float openness(vec3 P, vec3 N) {  // share of the sky light that reaches a surface with this normal
         vec3 q = P + gFace * 3.;
         float h = max(overGround(q) - .5, 0.), k = 7. * pow(min(h / 33.5, 1.), .5263);
         vec3 along = vec3(-gFace.z, 0., gFace.x) * 1.4;  // three spots along a wall: the cells of the map stay unseen
-        float z = (k + .5) / 8.;
-        vec4 v = textureLod(uSeen, vec3(mapUV(q), z), 0.);
-        if (!gLeaf)
-            v = (v + textureLod(uSeen, vec3(mapUV(q + along), z), 0.) +
-                 textureLod(uSeen, vec3(mapUV(q - along), z), 0.)) /
-                3.;
+        vec4 v = seenAt(q, k);
+        if (!gLeaf) v = (v + seenAt(q + along, k) + seenAt(q - along, k)) / 3.;
         v += vec4(.45, .5, .5, 1.) * .06 * sat(1. - v.a * 8.);  // next to nothing known: assume a street
         v.rgb /= max(v.a, .004);
         float side = sat(v.r + 1.5708 * dot((v.gb - .5) / 1.5, vec2(N.x, -N.z))), up = pow(sat(v.r), .38), u = sat(N.y);
@@ -185,14 +201,14 @@ inline const char* const COMMON = R"GLSL(
         float h = max(overGround(P), 0.);
         float l = 1.3 + log2(1. + h * .35);
         if (gLeaf) {
-            vec4 b = textureLod(uBounce, mapUV(q), l + 1.5);
+            vec4 b = bounceAt(q, l + 1.5);
             return b.rgb / max(b.a, .004) * (.5 - .5 * N.y);
         }
         // spread along the wall, so that the cells of the map do not show on it
-        vec4 b = (textureLod(uBounce, mapUV(q + along * 3.6), l) + textureLod(uBounce, mapUV(q + along * 1.2), l) +
-                  textureLod(uBounce, mapUV(q - along * 1.2), l) + textureLod(uBounce, mapUV(q - along * 3.6), l)) *
+        vec4 b = (bounceAt(q + along * 3.6, l) + bounceAt(q + along * 1.2, l) + bounceAt(q - along * 1.2, l) +
+                  bounceAt(q - along * 3.6, l)) *
                  .25;
-        b += textureLod(uBounce, mapUV(q), l + 2.) * sat(1. - b.a * 2.5);  // between houses: ask farther around
+        b += bounceAt(q, l + 2.) * sat(1. - b.a * 2.5);  // between houses: ask farther around
         return b.rgb / max(b.a, .004) * (.5 - .5 * N.y);
     }
 )GLSL"
@@ -206,7 +222,8 @@ inline const char* const COMMON = R"GLSL(
         vec3 sum = vec3(0);
         shine = vec3(0);
         if (uNight < .01) return sum;
-        vec4 who = texelFetch(uLamps, ivec2(clamp((vec2(P.x, -P.z) + MAP_HALF) / 4., 0., 511.)) + ivec2(0, 16), 0);
+        vec4 here = broad(vec2(P.x, -P.z)),
+             who = texelFetch(uLamps, ivec2(clamp(here.xy / 4., 0., 511.)) + ivec2(0, 16 + 512 * int(here.z)), 0);
         for (int k = 0; k < 4 + uBeams; k++) {
             vec4 L = vec4(0);
             vec3 tone = vec3(1., .72, .43);
@@ -389,13 +406,30 @@ inline const char* const COMMON = R"GLSL(
 #endif
 #endif
     }
+#ifdef PLAIN
+    // Where the later passes are left out, everything brings its own haze. The same as in AIR_FS of shaders_post.h.
+    uniform vec4 uHaze;
+    vec3 hazed(vec3 c, vec3 P) {
+        vec3 W = P - uEye;
+        float far = length(W), k = W.y / uHaze.z,
+              thick =
+                  uHaze.x * exp(-max(uEye.y - uHaze.y, 0.) / uHaze.z) * (abs(k) > 1e-3 ? (1. - exp(-k)) / k : 1.) * far;
+        vec3 D = W / max(far, 1e-3);
+        float a = max(1. - exp(-thick), smoothstep(22000., 35000., length(P.xz))), m = dot(D, uSun);
+        vec2 v = vec2(fract(atan(D.x, -D.z) / (2. * PI)), .5 + max(asin(clamp(D.y, -1., 1.)), .03) / PI);
+        float p = min((1. - .5776) / (4. * PI * pow(1.5776 - 1.52 * m, 1.5)), .5);
+        c = mix(c, textureLod(uEnv, v, 3.).rgb + uSunCol * PI * p * uHaze.w, a);
+        return c + uSunCol * p * (1. - exp(-min(far, 700.) * .00016)) * uHaze.w;
+    }
+#define put(c, N) put(hazed(c, vP), N)
+#endif
                                   )GLSL";
 
 // ---------------------------------------------------------------- buildings, streets, props (static or instanced)
 inline const char* const OBJ_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
-    layout(location = 1) in vec3 aN;
-    layout(location = 2) in uint aM;
+    layout(location = 1) in uvec4 aN;  // facing and material in one: Apple's chips first copy what begins at an odd
+                                       // byte
     layout(location = 3) in vec2 aUV;
     layout(location = 4) in vec4 aC;
     uniform mat4 uVP;
@@ -427,7 +461,8 @@ inline const char* const OBJ_VS = R"GLSL(
     out vec4 vC;
     flat out int vMat;
     void main() {
-        vec3 p = aP, n = aN;
+        uint aM = aN.w;
+        vec3 p = aP, n = max(vec3(ivec3(aN.xyz << 24) >> 24) / 127., -1.);
         vUV = aUV;
         vC = aC;
         vMat = int(aM);
@@ -1254,9 +1289,9 @@ inline const char* const OBJ_FS = R"GLSL(
         gDirect *= 1. - pane;
     }
     if (uMode == 1) {
-        ivec2 q = ivec2((vec2(P.x - vN.x * 1.3, -(P.z - vN.z * 1.3)) + MAP_HALF) / MAP_CELL);
-        vec3 au = texelFetch(uAux, clamp(q, ivec2(0), ivec2(2047)), 0).rgb;
-        float pr = vN.y > .7 && P.y < au.g * 255. + 1.8 ? 0. : au.b;  // not the paving round a house
+        vec4 q = spot(vec2(P.x - vN.x * 1.3, -(P.z - vN.z * 1.3)));
+        vec3 au = texelFetch(uAux, ivec3(clamp(q.xy, 0., SHEET_N - 1.), q.z), 0).rgb;
+        float pr = vN.y > .7 && P.y < au.g * 510. + 2.8 ? 0. : au.b;  // not the paving round a house
         float l = .25 + .75 * sat(lum(outc) * .7);
         vec3 k = pr > .75 ? vec3(.05, .42, .62) : pr > .25 ? vec3(.95, .42, .1) : vec3(-1);
         if (k.x >= 0. && vM != 44) outc = k * l * 1.6;
@@ -1562,31 +1597,34 @@ inline const char* const TER_VS = R"GLSL(
 inline const char* const TER_FS = R"GLSL(
     in vec3 vP;
     in vec3 vN;
-    uniform sampler2D uGround, uClass, uFar;
-    uniform sampler2DArray uAlb, uNrm;
+    uniform sampler2DArray uFar, uGround, uClass, uAlb, uNrm;
     uniform float uTexM[TEXN];
     uniform vec3 uTexAvg[TEXN];
     float crown(vec2 g, float lod) {  // how far from the middle of the nearest tree top; two patterns hide the repeats
         vec2 r = vec2(g.x * .81 - g.y * .59, g.x * .59 + g.y * .81);
         return min(textureLod(uNoise, g / 151., lod).a, textureLod(uNoise, r / 113. + .37, lod).a * 1.12);
     }
-    vec4 smoothly(sampler2D s, vec2 p, vec2 dx, vec2 dy) {  // a rounder curve between the cells than straight lines
-        p -= .5;
+    // A rounder curve between the cells than straight lines. `at`: as spot() gives it.
+    vec4 smoothly(sampler2DArray s, vec4 at, vec2 dx, vec2 dy) {
+        vec2 p = at.xy - .5;
         vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
         vec2 w0 = (1. - 3. * f + 3. * f2 - f3) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w3 = f3 / 6.,
-             w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, h0 = (i - .5 + w1 / g0) / 2048.,
-             h1 = (i + 1.5 + w3 / g1) / 2048.;
-        dx /= 2. * MAP_HALF;
-        dy /= 2. * MAP_HALF;
-        return (textureGrad(s, h0, dx, dy) * g0.x + textureGrad(s, vec2(h1.x, h0.y), dx, dy) * g1.x) * g0.y +
-               (textureGrad(s, vec2(h0.x, h1.y), dx, dy) * g0.x + textureGrad(s, h1, dx, dy) * g1.x) * g1.y;
+             w2 = 1. - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, h0 = (i - .5 + w1 / g0) / SHEET_N,
+             h1 = (i + 1.5 + w3 / g1) / SHEET_N;
+        dx /= SHEET_N * at.w;
+        dy /= SHEET_N * at.w;
+        return (textureGrad(s, vec3(h0, at.z), dx, dy) * g0.x + textureGrad(s, vec3(h1.x, h0.y, at.z), dx, dy) * g1.x) *
+                   g0.y +
+               (textureGrad(s, vec3(h0.x, h1.y, at.z), dx, dy) * g0.x + textureGrad(s, vec3(h1, at.z), dx, dy) * g1.x) *
+                   g1.y;
     }
     void main() {
         vec3 P = vP, N = normalize(vN), V = normalize(uEye - P);
         gFace = N;
         vec2 g = vec2(P.x, -P.z), dx = dFdx(g), dy = dFdy(g);
         float dist = distance(P, uEye), near = ss(900., 60., dist);
-        vec4 base = smoothly(uGround, (g + MAP_HALF) / MAP_CELL, dx, dy);
+        vec4 here = spot(g), base = smoothly(uGround, here, dx, dy);
+        if (dot(g, g) > (REACH_END + 8.) * (REACH_END + 8.)) base.a = 0.;
         vec3 a = textureLod(uNoise, g * .09, 0.).rgb - .5, b = textureLod(uNoise, g * .6, 0.).rgb - .5;
         // The kind of ground is looked up at two spots close by. Where they differ, the one whose relief stands higher
         // shows, so borders fray like real ones.
@@ -1595,18 +1633,19 @@ inline const char* const TER_FS = R"GLSL(
         vec2 lane = g;
         int kind = 0;
         // Paving ends in a clean line, drawn from a soft mask.
-        vec2 q0 = (g + MAP_HALF) / MAP_CELL - .5, f0 = floor(q0), t0 = q0 - f0;
-        ivec2 i0 = clamp(ivec2(f0), ivec2(0), ivec2(2046));
+        vec2 q0 = here.xy - .5, f0 = floor(q0), t0 = q0 - f0;
+        ivec3 i0 = ivec3(clamp(ivec2(f0), ivec2(0), ivec2(int(SHEET_N) - 2)), int(here.z));
         float mask =
-            mix(mix(texelFetch(uClass, i0, 0).b, texelFetch(uClass, i0 + ivec2(1, 0), 0).b, t0.x),
-                mix(texelFetch(uClass, i0 + ivec2(0, 1), 0).b, texelFetch(uClass, i0 + ivec2(1, 1), 0).b, t0.x), t0.y) +
+            mix(mix(texelFetch(uClass, i0, 0).b, texelFetch(uClass, i0 + ivec3(1, 0, 0), 0).b, t0.x),
+                mix(texelFetch(uClass, i0 + ivec3(0, 1, 0), 0).b, texelFetch(uClass, i0 + ivec3(1, 1, 0), 0).b, t0.x),
+                t0.y) +
             (a.b + b.b * .5) * .03;
         float soft = max(fwidth(mask), .02), paved = ss(.47 - soft, .47 + soft, mask);
         bool hard = paved > .5;
         base.rgb = mix(base.rgb, vec3(.325, .272, .212) * (.9 + .5 * a.r + .3 * b.g), paved);  // small setts
         for (int i = 0; i < 2; i++) {
             vec2 j = i == 0 ? a.rg * 5. + b.gr * 1.6 : a.gr * 4.2 - b.rg * 2.4;
-            vec2 cl = texelFetch(uClass, clamp(ivec2((g + j + MAP_HALF) / MAP_CELL), ivec2(0), ivec2(2047)), 0).rg;
+            vec2 cl = texelFetch(uClass, ivec3(clamp(here.xy + j / here.w, 0., SHEET_N - 1.), here.z), 0).rg;
             int c = hard ? 7 : int(cl.r * 255. + .5);
             if (c > 127) c -= 128;
             int l = c == 1              ? 21
@@ -1660,7 +1699,9 @@ inline const char* const TER_FS = R"GLSL(
         n.xy *= near;
         float ao = base.a * mix(1., hollow, near), bare = ss(.2, .12, base.a);
         if (bare > 0. && uMode != 1) {  // outside the model: the colours of the land, woods as a sea of crowns
-            vec4 land = textureGrad(uFar, g / 5120. + .5, dx / 5120., dy / 5120.);
+            float out_ = ss(FAR_NEAR * .42, FAR_NEAR * .48, max(abs(g.x), abs(g.y)));
+            vec4 land = mix(textureGrad(uFar, vec3(g / FAR_NEAR + .5, 0.), dx / FAR_NEAR, dy / FAR_NEAR),
+                            textureGrad(uFar, vec3(g / FAR_SPAN + .5, 1.), dx / FAR_SPAN, dy / FAR_SPAN), out_);
             float lod = max(log2(max(length(dx), length(dy)) * 2.), 0.), c0 = crown(g, lod),
                   wood = ss(.3, .62, land.a + (b.r + a.g) * .5);
             vec2 lean = vec2(crown(g + vec2(.8, 0.), lod) - c0, c0 - crown(g + vec2(0., .8), lod));
@@ -1669,7 +1710,7 @@ inline const char* const TER_FS = R"GLSL(
                   m2 = textureLod(uNoise, g * .093, max(log2(wide * 12.), 0.)).r;
             vec3 k = land.rgb * (.52 + .5 * m0 + .3 * m1 + .2 * m2) *
                      mix(vec3(1), vec3(1.2, 1.05, .78), ss(.5, .7, m1 * .6 + m0 * .4));
-            k *= mix(1., (.3 + 1.05 * (1. - c0)) * (.8 + .5 * a.g), wood);
+            k *= mix(1., (.22 + .72 * (1. - c0)) * (.8 + .5 * a.g), wood);
             alb = mix(alb, k, bare);
             n.xy = mix(n.xy, lean * wood * 2.2, bare);
             ao = mix(ao, mix(1., .5 + .6 * (1. - c0), wood), bare);
@@ -1694,7 +1735,8 @@ inline const char* const GRA_VS = R"GLSL(
     uniform mat4 uVP;
     uniform vec3 uEyeV;
     uniform float uTimeV;
-    uniform sampler2D uHgt, uClassV, uGroundV, uNoiseV;
+    uniform sampler2D uHgt, uNoiseV;
+    uniform sampler2DArray uClassV, uGroundV;
     layout(location = 5) in vec2 aTile;  // the first of eight by eight plants
     uniform int uBlades;                 // of one plant
     uniform vec4 uField;                 // distance between plants, where the field begins and ends, width of a blade
@@ -1712,7 +1754,7 @@ inline const char* const GRA_VS = R"GLSL(
     }
     float H(ivec2 i) {
         vec2 b = texelFetch(uHgt, i, 0).rg;
-        return (b.r * 255. + b.g * 65280.) / 200.;
+        return (b.r * 255. + b.g * 65280.) / 150.;
     }
     vec2 windy(vec2 g, float e, float t) {
         float gust = textureLod(uNoiseV, g * .021 - vec2(t * .06, t * .023), 0.).r - .4;
@@ -1731,14 +1773,15 @@ inline const char* const GRA_VS = R"GLSL(
         vHere = vThere = vec3(0, 0, 1);
         float d = distance(g, here);
         if (d > uField.z || d < uField.y || dot(g - here, uLook.xy) < -uLook.z || length(g) > REACH_END - 2.) return;
-        vec2 o0 = (g + MAP_HALF) / MAP_CELL - .5, o1 = floor(o0),
-             o2 = o0 - o1;  // off the paving, the streets and the houses
-        ivec2 oi = clamp(ivec2(o1), ivec2(0), ivec2(2046));
+        vec4 map = spot(g);
+        vec2 o0 = map.xy - .5, o1 = floor(o0), o2 = o0 - o1;  // off the paving, the streets and the houses
+        ivec3 oi = ivec3(clamp(ivec2(o1), ivec2(0), ivec2(int(SHEET_N) - 2)), int(map.z));
         vec2 off0 = mix(
-            mix(texelFetch(uClassV, oi, 0).ba, texelFetch(uClassV, oi + ivec2(1, 0), 0).ba, o2.x),
-            mix(texelFetch(uClassV, oi + ivec2(0, 1), 0).ba, texelFetch(uClassV, oi + ivec2(1, 1), 0).ba, o2.x), o2.y);
+            mix(texelFetch(uClassV, oi, 0).ba, texelFetch(uClassV, oi + ivec3(1, 0, 0), 0).ba, o2.x),
+            mix(texelFetch(uClassV, oi + ivec3(0, 1, 0), 0).ba, texelFetch(uClassV, oi + ivec3(1, 1, 0), 0).ba, o2.x),
+            o2.y);
         if (off0.x > .44 || off0.y > .46) return;
-        vec4 k = texelFetch(uClassV, clamp(ivec2((g + MAP_HALF) / MAP_CELL), ivec2(0), ivec2(2047)), 0);
+        vec4 k = texelFetch(uClassV, ivec3(clamp(map.xy, 0., SHEET_N - 1.), map.z), 0);
         int cl = int(k.r * 255. + .5);
         float clump = textureLod(uNoiseV, g * .043, 0.).g, dry = textureLod(uNoiseV, g * .017 + .4, 0.).r;
         float h = cl == 0               ? .1 + .5 * clump
@@ -1783,7 +1826,8 @@ inline const char* const GRA_VS = R"GLSL(
         vP = vec3(g.x + off.x, y + h * t * (1. - .18 * t * bend / h) - .01, -(g.y + off.y));
         vec3 up = normalize(vec3(-dr.x * bend * t, h * .55, dr.y * bend * t));
         vN = normalize(up + vec3(across.x, 0, -across.y) * side * .55 + vec3(0, .5, 0));
-        vec3 gc = texture(uGroundV, (g + MAP_HALF) / (2. * MAP_HALF)).rgb;
+        map = spot(g);
+        vec3 gc = textureLod(uGroundV, vec3(map.xy / SHEET_N, map.z), 0.).rgb;
         vec3 tint = mix(vec3(1), vec3(1.26, 1.1, .7), smoothstep(.5, .75, dry + (e - .5) * .3));
         if (cl < 3) tint *= meadow(uNoiseV, g);
         vCol = vec4(gc * hue * tint * mix(.55, cl == 1 ? 1.25 : 1.45, t) * (.72 + .56 * c), t);
@@ -1813,26 +1857,28 @@ inline const char* const IMP_VS = R"GLSL(
     layout(location = 6) in vec4 iB;
     uniform mat4 uVP;
     uniform vec3 uEyeV, uCamF;
-    uniform vec2 uLod, uBox;
-    uniform float uLayer;
-    uniform int uOrtho;  // uBox: half size, centre height of the baked view
+    uniform vec2 uLod, uBox[TREE_KINDS];  // the second: half size and centre height of the baked view, for every kind
+    uniform int uOrtho;
     out vec3 vP;
     out vec3 vT;
     flat out vec3 vR;
     flat out vec3 vU;
     flat out vec3 vF;
     flat out vec2 vI;
+    flat out float vOver;
     void main() {
         vec2 q = vec2(float(gl_VertexID & 1) * 2. - 1., float(gl_VertexID >> 1) * 2. - 1.);
-        vec3 c = iA.xyz + vec3(0, uBox.y * iA.w, 0);
+        int kind = int(iB.w + .5);
+        vec2 box = uBox[kind] * iA.w;
+        vec3 c = iA.xyz + vec3(0, box.y, 0);
         vec3 F = uOrtho == 1 ? -uCamF : normalize(uEyeV - c);
         float d = distance(iA.xyz, uEyeV) * (.92 + .16 * fract(iA.x * .37 + iA.z * .71));
         vec3 R = normalize(cross(vec3(0, 1, 0), abs(F.y) > .999 ? vec3(0, 0, 1) : F)), U = cross(F, R);
         float el = asin(clamp(F.y, -1., 1.)) / 1.5707963;
         float fr = clamp(floor(max(el, 0.) * 3. + fract(iA.x * .53 + iA.z * .29) * .999), 0., 3.);
-        float r = uBox.x * iA.w;
-        vP = c + (R * q.x + U * q.y) * r + F * r * .25;
-        vT = vec3((fract(iB.x * 3.) > .5 ? -q.x : q.x) * .5 + .5, q.y * .5 + .5, uLayer + fr);
+        vP = c + (R * q.x + U * q.y + F * .25) * box.x;
+        vOver = 1.7 * box.x * smoothstep(250., 900., d);
+        vT = vec3((fract(iB.x * 3.) > .5 ? -q.x : q.x) * .5 + .5, q.y * .5 + .5, float(kind * 4) + fr);
         vR = fract(iB.x * 3.) > .5 ? -R : R;
         vU = U;
         vF = F;
@@ -1847,24 +1893,28 @@ inline const char* const IMP_FS = R"GLSL(
     flat in vec3 vU;
     flat in vec3 vF;
     flat in vec2 vI;
+    flat in float vOver;  // of a wood far away one sees the sunlit crowns: its trees do not shade each other there
     uniform sampler2DArray uImpA, uImpN;
     void main() {
         vec4 t = texture(uImpA, vT);
         if (blended(vI.y)) discard;
+        // small pictures of a tree are paler: it would vanish in the distance
+        vec2 dot_ = max(abs(dFdx(vT.xy)), abs(dFdy(vT.xy))) * float(textureSize(uImpA, 0).x);
+        t.a *= 1. + .3 * max(0., log2(max(dot_.x, dot_.y)));
         if (t.a < .3 || (t.a < .7 && t.a - .3 < grain() * .4)) discard;
         vec3 n = texture(uImpN, vT).xyz * 2. - 1.;
         vec3 N = normalize(vR * n.x + vU * n.y + vF * max(n.z, .05));
         vec3 V = normalize(uEye - vP);
         vec3 alb = t.rgb * t.rgb * mix(vec3(1.12, 1., .8), vec3(.86, .98, .92), vI.x) * (.84 + .32 * fract(vI.x * 13.7));
         gFace = normalize(mix(vF, vec3(0, 1, 0), .4));
-        vec3 o = shade(vP, N, V, alb, .2, .03, .95, .6);
+        vec3 o = shade(vP + uSun * vOver, N, V, alb, .2, .03, .95, .6);
         if (uMode == 1) o = mix(o, vec3(lum(o)), .75);
         put(o, N);
     })GLSL";
 // ---------------------------------------------------------------- depth-only versions
 inline const char* const SHA_VS = R"GLSL(
     layout(location = 0) in vec3 aP;
-    layout(location = 2) in uint aM;
+    layout(location = 1) in uvec4 aN;
     layout(location = 3) in vec2 aUV;
     layout(location = 4) in vec4 aC;
     uniform mat4 uVP;
@@ -1881,7 +1931,7 @@ inline const char* const SHA_VS = R"GLSL(
     void main() {
         vec3 p = aP;
         vUV = aUV;
-        vM = int(aM);
+        vM = int(aN.w);
         vA = aC.a * 255.;
 #ifdef INST
         float c = cos(iB.x), s = sin(iB.x);

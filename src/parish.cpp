@@ -56,15 +56,12 @@ void World::raiseTerrace() {
     makeCCW(r);
     const vec2 mid(18, -150);
     ter.decks.push_back({r, mid, 48, terrace});
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (length(p - mid) > 60 || !inside(r, p)) continue;
-            // below the paving near the walls the ground stays as low as in front of them
-            float& h = ter.H(i, j);
-            const float d = std::min({along(NORTH, p), along(SOUTH, p), std::max(0.f, WALL + 6 - across(p))});
-            h = d < 7.2f || across(p) > -6 ? std::min(h, terrace - .4f) : terrace - .06f;
-        }
+    ter.each(mid - vec2(60, 60), mid + vec2(60, 60), [&](vec2 p, float& h) {
+        if (length(p - mid) > 60 || !inside(r, p)) return;
+        // below the paving near the walls the ground stays as low as in front of them
+        const float d = std::min({along(NORTH, p), along(SOUTH, p), std::max(0.f, WALL + 6 - across(p))});
+        h = d < 7.2f || across(p) > -6 ? std::min(h, terrace - .4f) : terrace - .06f;
+    });
 }
 
 // Four corners with their own heights, texture in metres along the wall.

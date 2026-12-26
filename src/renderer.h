@@ -33,6 +33,9 @@ struct Quality {
     int skyW = 3072, skyH = 640, skySteps = 64, seen = 1024;
     PostSettings post;
     int level = 1;  // 0 modest hardware, 1 usual, 2 fast graphics cards
+    // What a phone that closed the page gets the next time: 1 a plain picture, straight from the scene to the screen;
+    // 2 also without shadows, clouds, people and close-up trees.
+    int spare = 0;
     static Quality ultra() {
         Quality q;
         q.level = 2;
@@ -58,7 +61,24 @@ struct Quality {
         return q;
     }
     static int suits(const std::string& gpu);  // the level for a graphics card, by the name that OpenGL gives
-    static Quality of(int level) { return level < 1 ? light() : level > 1 ? ultra() : Quality(); }
+    static Quality of(int level) {             // below 0: how much is spared
+        Quality q = level < 1 ? light() : level > 1 ? ultra() : Quality();
+        q.spare = std::max(0, -level);
+        if (q.spare > 1) {
+            q.crowd = q.detail = q.treeNear = q.treeMid = 0;
+            q.shadow = 64;
+            q.skySteps = 6;
+        }
+        if (LIGHT) {  // phones close a page that takes too much memory
+            q.tex = 256;
+            q.detail = std::min(q.detail, 60.f);
+            q.carClose = 0;
+            q.seen = 256;
+            q.shadow = std::min(q.shadow, 768);
+            q.skyW = std::min(q.skyW, 1024);
+        }
+        return q;
+    }
     static Quality light() {
         Quality q;
         q.level = 0;
@@ -103,18 +123,33 @@ public:
     float programsDone() const {
         return progStart > 7 ? 1 - float(waiting.size()) / float(std::max<size_t>(started, 1)) : 0;
     }
-    bool textureStep();              // makes one texture per call, true while there is more to do
-    void upload(World& w);           // moves the generated town to the GPU and frees the CPU copies
-    size_t prepare(const World& w);  // makes the close-up geometry of every place; the bytes that takes
-    float sharp = 1;                 // share of the resolution of the window that is drawn, less on slow machines
-    float cardMs = 0;                // how long the graphics card works on a picture, 0 where it does not tell
-    void watch(bool begin);          // stands round everything that is drawn for a picture
+    bool textureStep();                // makes one texture per call, true while there is more to do
+    void upload(World& w);             // moves the generated town to the GPU and frees the CPU copies
+    bool uploadPart(World& w, int k);  // the same piece by piece, false after the last one
+    // In a page the first pictures come in parts, with a few more of the graphics programs in each: a phone does not
+    // stand all of them at once.
+    int warm = 99;
+    bool warming() const { return warm < 8; }
+    // Parts of that, which can go ahead of the rest as soon as they are made.
+    void takeSurfaces(World& w);
+    void takeTown(World& w);
+    // Close-up geometry is made ahead of whoever moves about: at once round the place where all begins, then piece by
+    // piece by somebody who has time.
+    size_t prepare(const World& w, vec3 eye);  // tells how many bytes that are
+    Chore next(const World& w, vec3 eye);
+    Chore nextWay(const World& w, vec3 eye) { return walkers.next(w, eye); }
+    float sharp = 1;         // share of the resolution of the window that is drawn, less on slow machines
+    float cardMs = 0;        // how long the graphics card works on a picture, 0 where it does not tell
+    void watch(bool begin);  // stands round everything that is drawn for a picture
     // The same for each part of the work, only while somebody looks at the numbers.
     enum Part { P_SHADOWS, P_MIRROR, P_HOUSES, P_THINGS, P_GRASS, P_GROUND, P_SKY, P_AIR, P_FINISH, PARTS };
     bool perPart = false;
     float partMs[PARTS] = {};
     // `offline`: nothing moves between calls, everything is finished at once and the frames are averaged.
     void draw(const World& w, const Camera& c, const Env& e, int outW, int outH, float time, float dt, bool offline);
+    // The same without a picture: only what drives and walks goes on.
+    void pass(const World& w, const Camera& c, const Env& e, float time, float dt);
+    bool patient = false;  // no picture before all close-up detail that it shows is made
     void flushUi(int W, int H);
     void restart() {  // the next picture has nothing in common with the last one
         post.forget();
@@ -127,22 +162,25 @@ public:
 
 private:
     bool anew = false;  // the whole sky is due in one frame, instead of row by row
-    Program pObj, pObjI, pTer, pImp, pSha, pShaI, pShaImp, pWire, pGlow, pGtxt, pUi, pBake, pGrass, pSign, pObjP, pTerP,
-        pImpP, pPane, pRail, pFolk, pFolkDark;
+    Program pObj{"walls"}, pObjI{"trees and things"}, pTer{"land"}, pImp{"far trees"}, pSha{"shadows of walls"},
+        pShaI{"shadows of things"}, pShaImp{"shadows of trees"}, pWire{"wires"}, pGlow{"lamps"}, pGtxt{"street names"},
+        pUi{"letters"}, pBake{"tree pictures"}, pGrass{"grass"}, pSign{"signs"}, pObjP{"mirrored walls"},
+        pTerP{"mirrored land"}, pImpP{"mirrored trees"}, pPane{"car windows"}, pRail{"glass"}, pFolk{"walkers"},
+        pFolkDark{"shadows of walkers"};
     std::vector<Program*> waiting;
     size_t started = 0;              // programs in all
     const Program* asked = nullptr;  // the one that was asked last whether it is ready, and since when
     std::chrono::steady_clock::time_point askedFrom;
     GLuint tAlb = 0, tNrm = 0, tLeaf = 0, tLeafN = 0, tLamps = 0, tFar = 0, tNoise = 0, tAux = 0, tGround = 0,
-           tClass = 0, tMini = 0, tImpA = 0, tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0,
+           tClass = 0, tMini[2] = {}, tImpA = 0, tImpN = 0, tShadow = 0, tHgt = 0, tCube = 0, fShadow = 0, fCube = 0,
            dCube = 0, vEmpty = 0, plainRead = 0;
     int texStep = 0, progStart = 0;
     vec3 texAvg[TEX_LAYERS];
     GpuMesh gTer, gSurf, gStat, gWater, gWire, gText, gSign, gUi;
     GLsizei boards = 0;  // corners of gSign that belong to names on boards, which come first
     GLuint bInst = 0, bPick = 0, bTile = 0;
-    std::vector<Inst> standing;              // everything in bInst
-    std::vector<std::vector<uint8_t>> turf;  // where grass grows, in squares of 1, 2, 4 and 8 metres
+    std::vector<std::vector<uint8_t>>
+        turf[SHEET_COUNT];  // where grass grows on each sheet, in squares of 1, 2, 4 and 8 cells
     struct Prop {
         GpuMesh lod[4], glass;  // glass: windows of the closest model of a car
         vec2 box;
@@ -150,7 +188,14 @@ private:
     };
     Prop props[I_COUNT];
     std::unordered_map<int, GpuMesh> detail;  // close-up geometry that is drawn now
-    std::unordered_map<int, GpuMesh> made;    // all of it, made before the start so that nothing halts on the way
+    std::unordered_map<int, GpuMesh> made;  // all that is on the card: what lies behind the viewer may be needed again
+    size_t madeBytes = 0;
+    std::vector<uint8_t> ordered;  // somebody is making it
+    Tray<std::pair<int, Mesh>> tray;
+    void keep(int chunk, Mesh& m);
+    std::vector<std::pair<float, int>> around(const World& w, vec3 eye, float reach) const;  // nearest first
+    GLuint bFar = 0;  // the trees of every chunk again, for those that are drawn as pictures
+    std::vector<Range> farTrees;
     Traffic traffic;
     GLuint bMove = 0;
     Range moved[CAR_TYPES][4],
@@ -164,7 +209,12 @@ private:
     uint32_t waits[4] = {0, 0, 0, 0};  // the parts of each picture whose time is not known yet
     int clock = 0, canTell = -1, running = -1;
     std::vector<float> lately;  // the last times of the whole picture
-    void part(Part p);          // what is drawn from here on belongs to it
+    void placeThings(const World& w);
+    void placePeople();
+    void writeNames(World& w);
+    void layGround(World& w);
+    void farCountry(World& w);
+    void part(Part p);  // what is drawn from here on belongs to it
 
     Post post;
     Sky sky;
@@ -203,7 +253,9 @@ private:
     // The standing things that a picture needs, sorted one by one by how closely they are looked at. What is out of
     // sight is left out, so that the graphics card does not work through leaves that nobody sees.
     struct Picked {
-        Range lod[I_COUNT][4];  // the last one: pictures of trees, and the simplest cars
+        Range lod[I_COUNT][4];   // the last one: the simplest cars
+        Range near;              // pictures of trees, one by one
+        std::vector<Range> far;  // and of all trees of a place, in bFar
     } picked;
     enum class For { Picture, Shadow, Mirror };
     void pick(const World& w, const std::vector<int>& vis, const Planes& pl, vec3 eye, For use, float far);

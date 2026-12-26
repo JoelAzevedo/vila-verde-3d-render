@@ -1,4 +1,5 @@
-// Vila Verde Centro - window, input, camera, on-screen information and offscreen screenshots.
+// Vila Verde 3D render - window, input, camera, on-screen information and offscreen screenshots.
+#include "film.h"
 #include "onfoot.h"
 #include "pace.h"
 #include "renderer.h"
@@ -60,10 +61,15 @@ static const Place PLACES[] = {
     {"New parish church", "Igreja nova", {-30, -131.5f}, 5.2f, {-1, -148.6f}, 11},
     {"Chapel of Santo António", "Capela de Santo António", {23, -10.5f}, 2.8f, {41.5f, -1}, 4.2f},
     {"Praça da República", "Praça da República", {96, 78}, 34, {52, 190}, 0},
+#ifndef VV_LIGHT  // these lie further out than the light edition reaches
     {"Fairground", "Campo da Feira", {-112, 452}, 19, {-196, 520}, 0},
+#endif
     {"Fire station", "Quartel dos Bombeiros", {-198.5f, 257.5f}, 2.8f, {-215, 267}, 5.5f},
+#ifndef VV_LIGHT
     {"Hospital", "Hospital da Misericórdia", {205, 425}, 24, {120, 480}, 3},
+    {"Alívio sanctuary", "Santuário do Alívio", {172.5f, -2569}, 3.2f, {183.4f, -2534}, 9},
     {"Secondary school", "Escola Secundária", {262, -395}, 26, {165, -335}, 2},
+#endif
 };
 static const int NPLACES = int(sizeof PLACES / sizeof *PLACES);
 
@@ -78,7 +84,7 @@ static void pixelSize(GLFWwindow* win, int& w, int& h) { glfwGetFramebufferSize(
 #endif
 
 // How far the camera may go, and how far there is ground under it.
-static constexpr float EDGE = float(MODEL_RADIUS), FAR_OUT = EDGE * 2.6f;
+static constexpr float EDGE = MODEL_RADIUS, FAR_OUT = EDGE * 2.2f;
 
 struct App {
     GLFWwindow* win = nullptr;
@@ -93,7 +99,7 @@ struct App {
     int samples = 24;  // frames averaged into a saved picture
     float live = 0;    // seconds for which the town moves before it is saved, as it does in the window
     float speed = 1, timeS = 0, toast = 0, still = 0;
-    std::string toastText, street;
+    std::string toastText, street, parish;
     float streetT = 0;
     double mx = 0, my = 0;
     vec2 mouse;
@@ -118,6 +124,18 @@ struct App {
     void say(const std::string& s, float seconds = 2.6f) {
         toastText = s;
         toast = seconds;
+    }
+    // Held upright, a phone shows little of what lies to the left and right: there the view opens wider.
+    float opened(float fov) const {
+        const float asp = float(fbW) / float(std::max(fbH, 1));
+        if (asp >= 1) return fov;
+        const float wide = 2 * std::atan(std::tan(fov * PI / 360) * std::pow(asp, -.55f)) * 180 / PI;
+        return std::min(wide, std::max(fov, 88.f));
+    }
+    Camera lensed() const {
+        Camera c = cam;
+        c.fov = opened(c.fov);
+        return c;
     }
     // The closest place inside the model, a few steps from its edge.
     vec2 nearestInside(vec2 p) const {
@@ -162,7 +180,7 @@ struct App {
         const Stories::Story& s = stories.all[size_t(k)];
         const bool down = walk || landing;
         Camera c = aim(s.eye, s.h, s.target, s.th);
-        const float focal = float(fbH) / 2 / std::tan(c.fov * PI / 360);
+        const float focal = float(fbH) / 2 / std::tan(opened(c.fov) * PI / 360);
         if (float(fbW) / ui < 620) c.pitch -= std::atan(.24f * float(fbH) / focal);
         else c.yaw -= std::atan(std::min(209 * ui, .22f * float(fbW)) / focal);
         flyTo(c);
@@ -447,6 +465,7 @@ struct App {
         }
     }
     void look(float dx, float dy) {
+        if (fly && landing) return;  // on the way down to the street
         float s = .0042f * cam.fov / 62;
         cam.yaw += dx * s;
         cam.pitch = clampv(cam.pitch - dy * s, -1.55f, 1.4f);
@@ -500,6 +519,15 @@ struct App {
         return at + n * d;
     }
 
+    // Where the light edition ends the town goes on, for those who come back with a computer.
+    float toldAt = -1e9f;
+    void atTheEnd() {
+        if (!LIGHT || length(toMap(cam.eye)) < EDGE - 4 || timeS - toldAt < 25) return;
+        toldAt = timeS;
+        say(tr("The light version ends here. On a computer the town goes on.",
+               "A versão leve acaba aqui. Num computador a vila continua."),
+            6);
+    }
     void move(float dt) {
         auto K = [&](int k) { return win && glfwGetKey(win, k) == GLFW_PRESS; };
         vec3 f = cam.dir(), rt = normalize(cross(f, {0, 1, 0})), in(0);
@@ -588,6 +616,7 @@ struct App {
         const bool bar = page > 0 || !posing,         // the tools at the bottom
             low = H / S < 520 && !narrow,             // a phone held sideways: the card takes the whole height
             above_ = bar && W / S < WIDE && !narrow;  // the credit of the map stands under the first panel
+        const float under = touch ? 54 : 88;          // the lower edge of that panel: with fingers it has only the name
         const Stories::View v{world,
                               r.text,
                               r.viewProj,
@@ -596,8 +625,8 @@ struct App {
                               H,
                               S,
                               (low      ? 14
-                               : above_ ? 118
-                                        : 100) *
+                               : above_ ? under + 30
+                                        : under + 12) *
                                   S,
                               H - (bar ? barHigh + 12 : 52) * S,
                               H - (touch ? 262
@@ -608,7 +637,7 @@ struct App {
                               dt,
                               !fly && cam.eye.y - world.land(toMap(cam.eye)) < 9,
                               held && walk};
-        std::vector<Stories::Box> used = {{0, 0, 330 * S, 100 * S}, {W - 220 * S, 0, W, 80 * S}};
+        std::vector<Stories::Box> used = {{0, 0, 330 * S, (under + 12) * S}, {W - 220 * S, 0, W, 80 * S}};
         if (mini && !touch) used.push_back({W - 210 * S, H - 282 * S, W, H});
         stories.panel(u, v, used);
         if (labelMode < 2) stories.markers(u, v, used);
@@ -647,26 +676,31 @@ struct App {
         double la, lo;
         world.proj.toGeo(m, la, lo);
         streetT -= dt;
-        if (streetT < 0) {
+        if (streetT <= 0) {
             streetT = .3f;
             street = world.in(m) ? world.streetAt(m) : "";
+            parish = world.in(m) ? world.parishAt(m) : "";
         }
         float g = world.land(m);
-        std::string t = street.empty() ? (world.in(m) ? "Vila Verde" : tr("Outside the model", "Fora do modelo"))
-                                       : street,
+        std::string t = !street.empty() ? street
+                        : world.in(m)   ? parish
+                                        : tr("Outside the model", "Fora do modelo"),
                     s = fmt(tr("%.5f° N  %.5f° W", "%.5f° N  %.5f° O"), la, -lo),
                     s3 = length(m) > EDGE ? fmt(tr("%.0f m from the library", "a %.0f m da biblioteca"), length(m))
                          : walk           ? fmt(tr("%.0f m above sea level", "%.0f m acima do nível do mar"), g)
                                           : fmt(tr("%.0f m above ground, %.0f m above sea",
                                                    "%.0f m acima do solo, %.0f m de altitude"),
                                                 cam.eye.y - g, cam.eye.y);
-        float pw =
-            std::max({r.text.width(t, 19 * S), r.text.width(s, 12.5f * S, 1), r.text.width(s3, 12.5f * S, 1)}) + 28 * S;
+        float pw = std::max({r.text.width(t, 19 * S), touch ? 0 : r.text.width(s, 12.5f * S, 1),
+                             touch ? 0 : r.text.width(s3, 12.5f * S, 1)}) +
+                   28 * S;
         if (!low || !stories.reading()) {
-            u.box(14 * S, 14 * S, pw, 74 * S, 10 * S, panel);
+            u.box(14 * S, 14 * S, pw, (under - 14) * S, 10 * S, panel);
             u.text(28 * S, 40 * S, 19 * S, t, ink);
-            u.text(28 * S, 59 * S, 12.5f * S, s, dim, 0, 1);
-            u.text(28 * S, 76 * S, 12.5f * S, s3, dim, 0, 1);
+            if (!touch) {
+                u.text(28 * S, 59 * S, 12.5f * S, s, dim, 0, 1);
+                u.text(28 * S, 76 * S, 12.5f * S, s3, dim, 0, 1);
+            }
         }
         // clock
         static const char* mon[2][12] = {{"January", "February", "March", "April", "May", "June", "July", "August",
@@ -694,17 +728,18 @@ struct App {
         }
         // what the colours mean while the mapped / estimated view is on
         if (env.source) {
-            const char* K[] = {tr("Front seen from the street", "Fachada vista da rua"),
-                               tr("Seen only from the air, walls left plain", "Visto só do ar, paredes deixadas lisas"),
-                               tr("Height measured by surveyors", "Altura medida por topógrafos")};
+            const char* K[] = {
+                tr("Front seen from the street", "Fachada vista da rua"),
+                tr("Seen only from the air, front typical or plain", "Visto só do ar, fachada típica ou lisa"),
+                tr("Height measured by surveyors", "Altura medida por topógrafos")};
             const Color sw[] = {Color(38, 150, 196), Color(236, 138, 44), Color(120, 226, 120)};
             const bool list = W / S < 1180;
-            float w = 0, x, y = narrow ? 98 * S : 14 * S;
+            float w = 0, x, y = (narrow ? under + 10 : 14) * S;
             for (auto k : K)
                 w = list ? std::max(w, r.text.width(k, 14 * S) + 54 * S) : w + r.text.width(k, 14 * S) + 34 * S;
             if (!list) w += 22 * S;
             x = narrow ? 14 * S : (W - w) / 2;
-            if (!narrow && x < pw + 22 * S) x = 14 * S, y = (above_ ? 118 : 100) * S;  // under the first panel
+            if (!narrow && x < pw + 22 * S) x = 14 * S, y = (under + (above_ ? 30 : 12)) * S;
             u.box(x, y, w, (list ? 82 : 34) * S, 10 * S, panel);
             x += 18 * S;
             for (int i = 0; i < 3; i++) {
@@ -737,10 +772,10 @@ struct App {
         if (mini && !narrow && !touch) {
             const bool above = page > 0 ? W / S < 1565 : tools.right > W - 214 * S;  // the bar would touch it
             float R = 84 * S, x = W - R - 20 * S, y = H - R - (above ? barHigh + 20 : 20) * S,
-                  span = walk || cam.eye.y - g < 40 ? 260.f : clampv((cam.eye.y - g) * 2.2f, 330.f, EDGE * .82f);
+                  span = walk || cam.eye.y - g < 40 ? 260.f : clampv((cam.eye.y - g) * 2.2f, 330.f, EDGE * 1.03f);
             u.ring(x, y, R + 4 * S, R + 4 * S, Color(16, 24, 26, 210));
             vec2 centre = span > EDGE * .7f || length(m) > EDGE ? mid : m;
-            if (length(m) > EDGE) span = EDGE * .82f;
+            if (length(m) > EDGE) span = EDGE * 1.03f;
             u.minimap(x, y, R, centre, span, cam.yaw, H);
             stories.onMap(u, centre, span, cam.yaw, x, y, R, S);
             vec2 off = m - centre;
@@ -758,11 +793,12 @@ struct App {
         }
         if (!low || !stories.reading()) {  // the credit the map's licence asks for, wherever there is room
             const std::string credit =
-                tr("Map © OpenStreetMap contributors, Overture Maps, Microsoft; land use © DGT",
-                   "Mapa © colaboradores do OpenStreetMap, Overture Maps, Microsoft; uso do solo © DGT");
+                tr("Map © OpenStreetMap contributors, Overture Maps, Microsoft; land use © DGT, relief © EU Copernicus",
+                   "Mapa © colaboradores do OpenStreetMap, Overture Maps, Microsoft; uso do solo © DGT, relevo © UE "
+                   "Copernicus");
             const float size = 11.5f * S;
             const size_t cut = r.text.width(credit, size, 1) > W - 30 * S ? credit.find("; ") : credit.size();
-            float y = !bar || W / S >= WIDE ? H - 18 * S : (narrow && env.source ? 150 : 106) * S;
+            float y = !bar || W / S >= WIDE ? H - 18 * S : (under + (narrow && env.source ? 110 : 18)) * S;
             u.text(18 * S, y, size, credit.substr(0, cut), Color(255, 255, 255, 200), .3f, 1);
             if (cut < credit.size())
                 u.text(18 * S, y + (bar && W / S < WIDE ? 15 : -15) * S, size, credit.substr(cut + 2),
@@ -835,7 +871,10 @@ struct App {
     void word(float dt, bool bar = true) {  // a word on what has just been done
         if (toast <= 0) return;
         toast -= dt;
-        const float S = ui, W = float(fbW), up = touch ? 306 : bar ? barHigh + 64 : 92;
+        const float S = ui, W = float(fbW),
+                    up = touch ? (float(fbH) < 520 * S ? 196 : 326)  // over the hints of the page, or between them
+                         : bar ? barHigh + 64
+                               : 92;
         float al = std::min(1.f, toast * 2), w = r.text.width(toastText, 15 * S) + 30 * S, y = float(fbH) - up * S;
         r.ui.box((W - w) / 2, y, w, 34 * S, 17 * S, Color(16, 24, 26, int(210 * al)));
         r.ui.text((W - w) / 2 + 15 * S, y + 22 * S, 15 * S, toastText, Color(255, 255, 255, int(255 * al)));
@@ -946,6 +985,15 @@ struct App {
         steps = world.steps();
         steps.insert(steps.begin(), {tr("Opening the files", "A abrir os ficheiros"), .08f,
                                      [this] { badMap = !world.load(mapError) || !r.people.load(mapError); }});
+#ifdef __EMSCRIPTEN__
+        // A page has little memory: what is finished goes to the card before the next part is made.
+        const auto name = [this](int k) { return steps[steps.size() - size_t(k)].name; };
+        steps.insert(steps.end() - 1, {name(2), .04f, [this] { r.takeTown(world); }});
+        steps.insert(steps.end() - 5, {name(6), .03f, [this] {
+                                           world.packSurfaces();
+                                           r.takeSurfaces(world);
+                                       }});
+#endif
         begunAt = stepFrom = glfwGetTime();
     }
     bool buildStep() {  // a part of the town; false when nothing is left
@@ -961,6 +1009,23 @@ struct App {
     static const char* mixing() { return tr("Mixing materials", "A misturar os materiais"); }
     static const char* compiling() { return tr("Preparing the graphics card", "A preparar a placa gráfica"); }
     static const char* lighting() { return tr("Lighting the town", "A iluminar a vila"); }
+    // What will be needed round the viewer, and before that round the place that a flight goes to.
+    Crew crew;
+    void lookAhead() {
+        world.solid.collect();
+        const vec3 eye = fly ? to.eye : cam.eye;
+        const vec2 at = toMap(eye);
+        const float h = eye.y - world.land(at);
+        while (crew.idle()) {
+            Chore c = h < 60 ? world.solid.next(at, 70) : nullptr;  // whoever walks needs that first of all
+            if (!c) c = r.next(world, eye);
+            if (!c && h < 210) c = world.solid.next(at, Walkers::reachOf(h) + 60);
+            if (!c && h < 210) c = r.nextWay(world, eye);
+            if (!c) break;
+            crew.give(std::move(c));
+        }
+        crew.work(fly ? .007 : .0035);
+    }
     bool cardStep() {  // a part for the graphics card; false when nothing is left, or while its driver is busy
         if (mixed || cardFailed) return false;
         const double began = glfwGetTime();
@@ -1013,16 +1078,26 @@ struct App {
         return work < .5f ? .7 : clampv(taken / double(work), .02, 20.);
     }
     void welcome() {
+        if (touch) setWalk(true);  // fingers begin on foot, in front of the library
         say(touch
                 ? tr("Tap a number to read the story of that place", "Toque num número para ler a história desse local")
                 : tr("Press F to walk. Click a number to read the story of that place.",
                      "Prima F para andar a pé. Clique num número para ler a história desse local."),
             9);
     }
-    void show() {  // hands the finished town to the graphics card
+    int handed = 0;
+    bool hand() {  // the finished town to the graphics card, a part a call; false after the last one
+        static const char* const PART[] = {
+            "town", "trees, cars and walkers", "people", "names", "ground", "light around", "far country"};
+        note(PART[handed]);
+        return r.uploadPart(world, handed++);
+    }
+    void show() {
         const double began = glfwGetTime();
-        r.upload(world);
-        const size_t bytes = r.prepare(world);
+        if (!handed) r.upload(world);
+        // where little memory is, close-up detail is only made while one goes about
+        const size_t bytes = LIGHT ? 0 : r.prepare(world, placeCam(1).eye);
+        crew.open();
         if (bytes) logf("%.1f MB of close-up detail made ready\n", double(bytes) / 1e6);
         took(lighting(), began);
         stories.load();
@@ -1055,7 +1130,9 @@ struct App {
         if (told != stage()) return tell();
         const double began = glfwGetTime();
         if (built() && mixed) {
+            if (handed < 7 && hand()) return;
             show();
+            r.warm = 0;
             return welcome();
         }
         next = Next::Later;
@@ -1170,6 +1247,7 @@ struct App {
             return;
         }
         timeS += dt;
+        lookAhead();
         counted++;
         if (const double since = glfwGetTime() - countFrom; since > .5) {
             fps = counted / since;
@@ -1189,6 +1267,7 @@ struct App {
         }
         if (held) mouse = vec2(float(fbW), float(fbH)) / 2;
         move(dt);
+        atTheEnd();
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         const float jump = std::fabs(env.hours - drawnHours);
         if (std::min(jump, 24 - jump) > .9f) r.restart();  // nothing of the old light may linger in the new picture
@@ -1197,7 +1276,7 @@ struct App {
         const double begun = glfwGetTime();
         r.perPart = stats;
         r.watch(true);
-        r.draw(world, cam, env, fbW, fbH, timeS, dt, false);
+        r.draw(world, lensed(), env, fbW, fbH, timeS, dt, false);
         if (uiOn) hud(dt);
         else tools.hide(), word(dt);
 #ifdef __EMSCRIPTEN__
@@ -1343,24 +1422,50 @@ struct App {
     void moved() {
         if (rateHere() != screenRate) follow();
     }
+    // A picture that is drawn without a window.
+    struct Canvas {
+        int W, H;
+        GLuint fb[2], rb[2], tx;
+        std::vector<uint8_t> px;
+        Canvas(int w, int h) : W(w), H(h), px(size_t(w) * size_t(h) * 3) {
+            glGenFramebuffers(2, fb);
+            glGenRenderbuffers(2, rb);
+            glGenTextures(1, &tx);
+            glBindFramebuffer(GL_FRAMEBUFFER, fb[1]);
+            glBindTexture(GL_TEXTURE_2D, tx);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, W, H, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tx, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, fb[0]);
+            glBindRenderbuffer(GL_RENDERBUFFER, rb[0]);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb[0]);
+            glBindRenderbuffer(GL_RENDERBUFFER, rb[1]);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, W, H);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rb[1]);
+        }
+        ~Canvas() {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glDeleteFramebuffers(2, fb);
+            glDeleteRenderbuffers(2, rb);
+            glDeleteTextures(1, &tx);
+        }
+        void begin() const { glBindFramebuffer(GL_FRAMEBUFFER, fb[0]); }
+        const std::vector<uint8_t>& read() {  // the lowest row first
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, fb[0]);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb[1]);
+            glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, fb[1]);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px.data());
+            return px;
+        }
+    };
     // Renders one picture of any size, averaged over several frames.
     bool save(const std::string& file, int W, int H, bool withUi) {
-        GLuint fb[2], rb[2], tx;
-        glGenFramebuffers(2, fb);
-        glGenRenderbuffers(2, rb);
-        glGenTextures(1, &tx);
-        glBindFramebuffer(GL_FRAMEBUFFER, fb[0]);
-        glBindRenderbuffer(GL_RENDERBUFFER, rb[0]);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb[0]);
-        glBindRenderbuffer(GL_RENDERBUFFER, rb[1]);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, W, H);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rb[1]);
-        int ow = fbW, oh = fbH;
-        float ou = ui;
-        fbW = W;
-        fbH = H;
-        ui = std::max(1.f, H / 900.f);
+        Canvas canvas(W, H);
+        const int ow = std::exchange(fbW, W), oh = std::exchange(fbH, H);
+        const float ou = std::exchange(ui, std::max(1.f, float(H) / 900.f));
+        canvas.begin();
         r.restart();
         for (int k = 0; k < (live > 0 ? 1 : samples); k++) r.draw(world, cam, env, W, H, timeS, .016f, true);
         for (int k = 0; k < int(live * 60); k++) r.draw(world, cam, env, W, H, timeS += 1 / 60.f, 1 / 60.f, false);
@@ -1371,24 +1476,68 @@ struct App {
         fbW = ow;
         fbH = oh;
         ui = ou;
-        glBindFramebuffer(GL_FRAMEBUFFER, fb[1]);
-        glBindTexture(GL_TEXTURE_2D, tx);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, W, H, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tx, 0);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, fb[0]);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb[1]);
-        glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        glBindFramebuffer(GL_FRAMEBUFFER, fb[1]);
-        std::vector<uint8_t> px(size_t(W) * H * 3);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px.data());
         stbi_flip_vertically_on_write(1);
-        const bool saved = stbi_write_png(file.c_str(), W, H, 3, px.data(), W * 3) != 0;
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glDeleteFramebuffers(2, fb);
-        glDeleteRenderbuffers(2, rb);
-        glDeleteTextures(1, &tx);
-        return saved;
+        return stbi_write_png(file.c_str(), W, H, 3, canvas.read().data(), W * 3) != 0;
+    }
+    // Films a walk: every picture in turn as raw RGB, the upper row first, into a file or a pipe. With `every` above 1
+    // only some of the pictures are drawn, to look at the walk before it is filmed.
+    bool film(const Route& way, const std::string& file, int W, int H, int rate, int every) {
+        std::FILE* out = std::fopen(file.c_str(), "wb");
+        if (!out) return false;
+        Canvas canvas(W, H);
+        const auto ground = [&](vec2 p) { return world.footAt(p); };
+        const float dt = way.step / float(rate);
+        env.onFoot = true;
+        r.patient = true;
+        r.q.post.shutter = way.shutter;
+        world.solid.prepare(way.at(0, ground).p, 60);
+        float feet = ground(way.at(0, ground).p), swing = 0, phase = 0;
+        vec2 aside;
+        const int before = 4 * rate, count = int(std::lround(way.seconds() * float(rate)));
+        const double began = glfwGetTime();
+        bool ok = true, wasMet = false, wasHit = false;
+        for (int k = -before; k < count && ok; k++) {  // the town has been going on for a while when the film begins
+            const Route::Moment m = way.at(std::max(0.f, float(k) / float(rate)), ground);
+            world.solid.prepare(m.p, 40);
+            const vec2 room = r.around(m.p, .8f) - m.p;  // somebody stands there: past him
+            aside = aside + (room - aside) * (1 - std::exp(-5 * dt));
+            const vec2 p = m.p + aside;
+            const bool met = length(room) > .01f, hit = !world.solid.room(p, OnFoot::R);
+            if (k >= 0 && (k % rate == 0 || (met && !wasMet) || (hit && !wasHit))) {
+                std::string more = hit ? "  THROUGH SOMETHING" : "";
+                if (met) more += fmt("  somebody in the way, %.1f %.1f makes room", double(room.x), double(room.y));
+                logf("%5.2f s  %.1f %.1f  %.1f m/s  heading %.0f%s\n", double(k) / rate, double(p.x), double(p.y),
+                     double(m.speed), double(m.yaw * 180 / PI), more.c_str());
+            }
+            wasMet = met, wasHit = hit;
+            feet += (ground(p) - feet) * (1 - std::exp(-12 * dt));
+            const float speed = k < 0 ? 0 : m.speed;
+            swing += (std::min(speed / OnFoot::WALK, 1.5f) - swing) * (1 - std::exp(-6 * dt));
+            phase = std::fmod(phase + speed * dt * 2 * PI / (1.7f + .33f * speed), 2 * PI);
+            const vec2 right(std::cos(m.yaw), -std::sin(m.yaw));
+            cam.eye = toWorld(p + right * (std::sin(phase) * .009f * swing),
+                              feet + OnFoot::EYES - std::cos(phase * 2) * .013f * swing);
+            cam.yaw = m.yaw;
+            cam.pitch = m.pitch;
+            cam.fov = m.fov;
+            timeS += dt;
+            const float now = float(k) / float(rate);  // a few pictures before the first one, for the blending
+            if (now >= way.part.y || now < way.part.x - (every > 1 ? 0.f : .3f) ||
+                (every > 1 ? k < 0 || k % every : k < -12)) {
+                r.pass(world, cam, env, timeS, dt);
+                continue;
+            }
+            canvas.begin();
+            if (every > 1) r.restart();
+            r.draw(world, cam, env, W, H, timeS, dt, false);
+            if (k < 0 || now < way.part.x) continue;
+            const std::vector<uint8_t>& px = canvas.read();
+            for (int y = H - 1; y >= 0 && ok; y--)
+                ok = std::fwrite(px.data() + size_t(y) * size_t(W) * 3, 3, size_t(W), out) == size_t(W);
+            if (k % 10 == 0) logf("picture %d of %d, %.0f s\n", k + 1, count, glfwGetTime() - began);
+        }
+        std::fclose(out);
+        return ok;
     }
 #endif
 };
@@ -1451,9 +1600,9 @@ static int check() {
     }
     // nobody gets into a house, neither on foot nor from the air, and neither do the people of the town
     for (size_t k = 2; k < steps.size(); k++) steps[k].run();
+    w.solid.prepare({0, 0}, 2 * EDGE);
     Rng g(7);
-    vec2 lo, hi;
-    w.extent(lo, hi);
+    const vec2 lo(-EDGE, -EDGE), hi(EDGE, EDGE);
     auto within = [&](vec2 p, float z) {
         const Building* b = w.buildingAt(p, 0);
         return b && b->kind != BK::Ruin && z < std::max(w.solid.roof(p), b->base + 2);
@@ -1764,9 +1913,10 @@ EMSCRIPTEN_KEEPALIVE void vv_bar(float high) { app.barHigh = high; }  // the bar
 EMSCRIPTEN_KEEPALIVE void vv_language(int portuguese) { app.choose(portuguese); }
 EMSCRIPTEN_KEEPALIVE int vv_state() {
     return app.failed() ? -1
-           : app.ready  ? 1 | (app.walk || app.landing ? 2 : 0) | (app.env.source ? 4 : 0) | (app.measure ? 8 : 0) |
-                              (app.labelMode << 4) | (app.stories.reading() ? 64 : 0)
-                        : 0;
+           : app.ready && !app.r.warming()
+               ? 1 | (app.walk || app.landing ? 2 : 0) | (app.env.source ? 4 : 0) | (app.measure ? 8 : 0) |
+                     (app.labelMode << 4) | (app.stories.reading() ? 64 : 0)
+               : 0;
 }
 }
 EM_JS(int, pageHidden, (), { return document.hidden; });
@@ -1789,6 +1939,7 @@ extern "C" {
 // The page decides when to begin and how large the picture is, in device pixels.
 EMSCRIPTEN_KEEPALIVE void vv_start(int level, int w, int h, float scale) {
     app.r.q = Quality::of(level);
+    if (level < -1) app.env.traffic = false;
     pageW = w;
     pageH = h;
     app.page = scale;
@@ -1813,6 +1964,8 @@ int main(int argc, char** argv) {
 #endif
     useConsole();
     std::vector<std::string> batch;
+    std::string route, reel;
+    int every = 1;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         auto next = [&] { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -1837,12 +1990,14 @@ int main(int argc, char** argv) {
         else if (a == "--batch") batch.push_back(next());
         else if (a == "--samples") app.samples = clampv(std::atoi(next().c_str()), 1, 1024);
         else if (a == "--live") app.live = float(std::atof(next().c_str()));
+        else if (a == "--film") route = next(), reel = next();
+        else if (a == "--every") every = std::max(1, std::atoi(next().c_str()));
         else if (a == "--version") {
             logf("%s\n", VERSION);
             return 0;
         } else {
             logf(
-                "Vila Verde Centro, the centre of the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --live SECONDS        let the town move for so long before the picture is taken, instead of averaging\n  --fullscreen          fill the screen, like F11\n  --fps 144             the most pictures a second, 60 if left out, 0 for no limit\n  --mouse 1.5           speed of the mouse on foot, 1 if left out\n  --version\n");
+                "Vila Verde 3D render, the town at real size\n  (no arguments)        open the model\n  --check               compare distances and heights with geodesy and survey\n  --shot FILE.png       render one picture and quit, with:\n      --view N          a numbered place, 0 to 9\n      --story N         a story of a place, 1 and up; 0 for the list of all\n      --cam E,N,H,YAW,PITCH[,FOV]   metres east and north of the library, metres above ground, degrees\n      --size 1920x1080  --time 18:30  --date 6-13  --source  --no-ui\n  --quality 0|1|2       0 for modest hardware, 2 for fast graphics cards; chosen by the card if left out\n  --lang en|pt          language of the screen, without asking\n  --samples N           frames averaged into a saved picture (24)\n  --live SECONDS        let the town move for so long before the picture is taken, instead of averaging\n  --film ROUTE.txt OUT  film a walk: raw RGB pictures one after another, 30 a second or as many as --fps says\n      --every N         draw only every Nth of them\n  --fullscreen          fill the screen, like F11\n  --fps 144             the most pictures a second, 60 if left out, 0 for no limit\n  --mouse 1.5           speed of the mouse on foot, 1 if left out\n  --version\n");
             return a == "--help" || a == "-h" ? 0 : 1;
         }
     }
@@ -1856,6 +2011,8 @@ int main(int argc, char** argv) {
     glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+    glfwWindowHint(GLFW_DEPTH_BITS, 0);  // everything is drawn into pictures of its own first
+    glfwWindowHint(GLFW_STENCIL_BITS, 0);
 #else
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -1867,7 +2024,7 @@ int main(int argc, char** argv) {
     W = pageW;
     H = pageH;
 #endif
-    bool offscreen = !shot.empty() || !batch.empty();
+    bool offscreen = !shot.empty() || !batch.empty() || !route.empty();
     if (offscreen) glfwWindowHint(GLFW_VISIBLE, 0);
     GLFWmonitor* mon = full ? glfwGetPrimaryMonitor() : nullptr;
     if (mon) {
@@ -1884,7 +2041,7 @@ int main(int argc, char** argv) {
         H = std::max(400, deskH * 84 / 100);
     }
 #endif
-    app.win = glfwCreateWindow(offscreen ? 64 : W, offscreen ? 64 : H, "Vila Verde Centro", mon, nullptr);
+    app.win = glfwCreateWindow(offscreen ? 64 : W, offscreen ? 64 : H, "Vila Verde 3D render", mon, nullptr);
     if (!app.win) {
         complain(tr(
             "This program needs a graphics card with OpenGL 3.3 or newer. Updating its driver may help.",
@@ -1954,6 +2111,17 @@ int main(int argc, char** argv) {
                 bool cam = std::strchr(c, ',');
                 one(f, cam ? "" : c, cam ? c : "");
             }
+        }
+        if (!route.empty()) {
+            bool read;
+            std::string wrong;
+            Route way;
+            if (!way.read(readFile(route, &read), wrong) || !read) {
+                complain(read ? wrong : "Could not read " + route);
+                return 1;
+            }
+            logf("A walk of %.0f m in %.1f s\n", double(way.metres()), double(way.seconds()));
+            if (!app.film(way, reel, W, H, fps > 0 ? fps : 30, every)) complain("Could not write " + reel);
         }
         glfwTerminate();
         return 0;

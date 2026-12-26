@@ -51,10 +51,15 @@ private:
         Was was;
     };
     std::vector<std::vector<Link>> out;
-    std::vector<int> starts;
-    std::vector<float> span;  // half the width of a junction, 0 where only one street goes on
-    int pieces = 0;           // stretches of street of about 8 m
+    struct Patch {  // a square of 128 m
+        std::vector<int> starts;
+        int pieces = 0;  // stretches of street of about 8 m
+    };
+    std::vector<Patch> patches;
+    std::vector<std::pair<int, const Patch*>> near;  // round the camera; the first: starts in this one and those before
+    std::vector<float> span;                         // half the width of a junction, 0 where only one street goes on
     std::vector<Car> all;
+    bool begun = false;
     struct Turn {
         size_t first;  // the car that goes first
         bool now;

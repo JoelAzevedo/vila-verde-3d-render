@@ -177,7 +177,7 @@ inline const char* const AIR_FS = R"GLSL(
             vec3 sky = textureLod(uEnv, v, 3.).rgb;
             float p = min((1. - .5776) / (4. * PI * pow(1.5776 - 1.52 * m, 1.5)), .5);
             vec3 glow = uSunCol * PI * p * uHaze.w * soft.g;
-            a = max(a, smoothstep(1.3, 2.4, length((uEye + W).xz) / REACH_END));  // where the land ends
+            a = max(a, smoothstep(22000., 35000., length((uEye + W).xz)));  // where the land ends
             c.rgb = mix(c.rgb, sky * (.72 + .28 * soft.g) + glow, a);
             // beams are seen even where the haze is thin
             c.rgb += uSunCol * p * soft.g * (1. - exp(-min(far, 700.) * .00016)) * uHaze.w;
@@ -249,6 +249,48 @@ inline const char* const BLEND_FS = R"GLSL(
         oC = vec4(unpack(mix(h, c, w)), 1.);
     })GLSL";
 
+// For films: while the shutter is open, everything moves on a little and leaves a trace.
+inline const char* const TRACE_FS = R"GLSL(
+    in vec2 vQ;
+    uniform sampler2D uSrc, uDepth, uMoves;
+    uniform mat4 uBack;
+    uniform vec2 uOpen;  // share of the time between two pictures; a number that changes with every picture
+    layout(location = 0) out vec4 oC;
+    vec3 way(ivec2 p, ivec2 n) {  // of the thing seen there since the last picture, in pixels; one over its distance
+        p = clamp(p, ivec2(0), n);
+        float z = texelFetch(uDepth, p, 0).r;
+        vec2 size = vec2(n + 1), uv = (vec2(p) + .5) / size;
+        vec4 q = uBack * vec4(uv * 2. - 1., z * 2. - 1., 1.);
+        return vec3((uv - q.xy / q.w * .5 - .5 - texelFetch(uMoves, p, 0).rg) * size * uOpen.x, 1. - z);
+    }
+    void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy), n = textureSize(uSrc, 0) - 1;
+        vec3 me = way(p, n), lead = me;  // the nearest thing close by leads, so that its edge is soft as well
+        for (int k = 0; k < 8; k++) {
+            float a = float(k) * .7854;
+            vec3 o = way(p + ivec2(vec2(cos(a), sin(a)) * (k % 2 == 0 ? 5. : 12.)), n);
+            if (o.z > lead.z * 1.05 && dot(o.xy, o.xy) > dot(lead.xy, lead.xy)) lead = o;
+        }
+        float far = length(lead.xy);
+        vec3 here = texelFetch(uSrc, p, 0).rgb;
+        oC = vec4(here, 1.);
+        if (far < 1.) return;
+        vec2 v = lead.xy * min(1., 70. / far);
+        far = min(far, 70.);
+        int count = int(clamp(far * .5, 4., 14.));
+        float dots = fract(52.9829189 * fract(dot(vec2(p) + uOpen.y * 5.588238, vec2(.06711056, .00583715))));
+        vec4 sum = vec4(here, 1.) * max(.35, 1.5 / float(count));
+        for (int i = 0; i < count; i++) {
+            float t = (float(i) + dots) / float(count) - .5, gone = abs(t) * far;
+            vec2 at = (vec2(p) + .5 + v * t) / vec2(n + 1);
+            vec3 o = way(ivec2(at * vec2(n + 1)), n);
+            // what lies behind shows as far as I have moved myself, what stands before me as far as that has
+            float front = clamp((o.z / me.z - 1.) * 12. + .5, 0., 1.), w = max(1., mix(length(me.xy), length(o.xy), front));
+            sum += vec4(textureLod(uSrc, at, 0.).rgb, 1.) * clamp(1.3 - gone / w, 0., 1.);
+        }
+        oC = vec4(sum.rgb / sum.w, 1.);
+    })GLSL";
+
 inline const char* const DOWN_FS = R"GLSL(
     in vec2 vQ;
     uniform sampler2D uSrc;
@@ -317,16 +359,7 @@ inline const char* const FINAL_FS = R"GLSL(
                     -.0980434501171241, -.0990297440797205, -.0989611768448433, 1.15107367264116) *
                c;
     }
-    void main() {
-        vec2 uv = vQ * .5 + .5, h = 1. / vec2(textureSize(uSrc, 0));
-        vec3 c = textureLod(uSrc, uv, 0.).rgb;
-        // give back the crispness that blending took away
-        vec3 a = textureLod(uSrc, uv + vec2(h.x, 0), 0.).rgb, b = textureLod(uSrc, uv - vec2(h.x, 0), 0.).rgb,
-             d = textureLod(uSrc, uv + vec2(0, h.y), 0.).rgb, e = textureLod(uSrc, uv - vec2(0, h.y), 0.).rgb;
-        vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e)));
-        c = clamp(c + (c * 4. - a - b - d - e) * uLook.z, lo, hi);
-        c = mix(c, textureLod(uGlow, uv, 0.).rgb / 7., uLook.y);  // seven sizes of blur, added up
-        float ev = clamp((log2(.2 / uLook.x) - texelFetch(uAdapt, ivec2(0), 0).r) * uLook.w, -.9, .9);
+    vec3 shown(vec3 c, float ev) {  // on the screen
         c *= uLook.x * exp2(ev) * mix(1.52, 1.1, uNight) *
              mix(vec3(1), vec3(.93, 1.02, 1.03), uNight);  // dusk is blue, not mauve
         vec2 r = vQ * vec2(.82, .74);
@@ -341,7 +374,37 @@ inline const char* const FINAL_FS = R"GLSL(
         c = l + (c - l) * mix(1.22, 1.06, uNight);
         c += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .010) * smoothstep(.4, .05, l)) *
              (1. - .5 * uNight);
-        c = clamp(unagx(c), 0., 1.);
+        return clamp(unagx(c), 0., 1.);
+    }
+#ifdef PLAIN
+    // Straight from the drawn scene. Steps along edges are softened as in the short form of FXAA by Timothy Lottes.
+    vec3 at(vec2 uv) { return shown(textureLod(uSrc, uv, 0.).rgb, 0.); }
+    void main() {
+        vec2 uv = vQ * .5 + .5, h = 1. / vec2(textureSize(uSrc, 0));
+        vec3 c = at(uv);
+        float m = lum(c), a = lum(at(uv + vec2(-.5, .5) * h)), b = lum(at(uv + vec2(.5) * h)),
+              d = lum(at(uv - vec2(.5) * h)), e = lum(at(uv + vec2(.5, -.5) * h)),
+              lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
+        if (hi - lo > max(.03, hi * .1)) {
+            vec2 way = vec2(a + b - d - e, a + d - b - e);
+            way = clamp(way / (min(abs(way.x), abs(way.y)) + max((a + b + d + e) * .03125, .0078)), -8., 8.) * h;
+            vec3 near = (at(uv - way / 6.) + at(uv + way / 6.)) * .5,
+                 wide = near * .5 + (at(uv - way * .5) + at(uv + way * .5)) * .25;
+            float l = lum(wide);
+            c = l < lo || l > hi ? near : wide;
+        }
+#else
+    void main() {
+        vec2 uv = vQ * .5 + .5, h = 1. / vec2(textureSize(uSrc, 0));
+        vec3 c = textureLod(uSrc, uv, 0.).rgb;
+        // give back the crispness that blending took away
+        vec3 a = textureLod(uSrc, uv + vec2(h.x, 0), 0.).rgb, b = textureLod(uSrc, uv - vec2(h.x, 0), 0.).rgb,
+             d = textureLod(uSrc, uv + vec2(0, h.y), 0.).rgb, e = textureLod(uSrc, uv - vec2(0, h.y), 0.).rgb;
+        vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e)));
+        c = clamp(c + (c * 4. - a - b - d - e) * uLook.z, lo, hi);
+        c = mix(c, textureLod(uGlow, uv, 0.).rgb / 7., uLook.y);  // seven sizes of blur, added up
+        c = shown(c, clamp((log2(.2 / uLook.x) - texelFetch(uAdapt, ivec2(0), 0).r) * uLook.w, -.9, .9));
+#endif
         float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 3.7 * uFrame, vec2(.06711056, .00583715))));
         oC = vec4(c + (n - .5) / 200., 1.);
     })GLSL";

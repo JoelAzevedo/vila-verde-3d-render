@@ -43,4 +43,5 @@ def main():
     print(f"{target}: version {version}, {target.stat().st_size / 1e6:.1f} MB")
 
 
-main()
+if __name__ == "__main__":
+    main()

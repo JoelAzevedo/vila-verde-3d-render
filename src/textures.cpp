@@ -112,14 +112,14 @@ static std::vector<uint8_t> picture(const std::string& name, int n, int channels
         if (p) stbi_image_free(p);
         return out;
     }
-    const int f = std::max(1, w / n);  // the pictures are a power of two, never smaller than n
+    const int f = std::max(1, w / n), g = std::max(1, n / w);  // the pictures are a power of two
     for (int j = 0; j < n; j++)
         for (int i = 0; i < n; i++)
             for (int c = 0; c < channels; c++) {
                 int s = 0;
                 for (int b = 0; b < f; b++)
                     for (int a = 0; a < f; a++) {
-                        int x = std::min(w - 1, i * f + a), y = std::min(h - 1, (n - 1 - j) * f + b);
+                        int x = std::min(w - 1, i / g * f + a), y = std::min(h - 1, (n - 1 - j) / g * f + b);
                         s += p[(size_t(y) * w + size_t(x)) * channels + c];
                     }
                 out[(size_t(j) * n + size_t(i)) * channels + c] = uint8_t(s / (f * f));

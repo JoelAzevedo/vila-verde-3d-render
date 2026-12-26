@@ -627,6 +627,132 @@ def justice():
 
 
 @figure
+def madonna():
+    """Our Lady with the Child on her left arm, a veil over her head, her mantle gathered at the hip; she stands on clouds"""
+    F = Field((-0.44, -0.40, -0.34), (0.48, 1.70, 0.42), 0.0072)
+    X, Y, Z = F.x, F.y, F.z
+    y = F.y[0, :, 0]
+    col = lambda v: v[None, :, None]
+    b = Body(WOMAN, 1.60)
+    pose = {
+        'upperarm01.L': (0.30, -0.94, 0.02),
+        'lowerarm01.L': ((-0.12, 0.16, 0.95), -30),
+        'wrist.L': ((-0.40, 0.10, 0.90), -40),
+        'upperarm01.R': (-0.38, -0.90, 0.02),
+        'lowerarm01.R': ((0.52, -0.52, 0.68), 20),
+        'wrist.R': ((0.72, -0.40, 0.45), 30),
+        'neck01': ('turn', (0.2, 0.6, -0.8), 9),
+        'head': ('turn', (0.35, 0.7, -0.6), 11),
+    }
+    pose.update(curl('L', 20)), pose.update(curl('R', 34))
+    b.bend(pose)
+    b.dx = 0.0
+    V, T = b.mesh()
+    she = F.body(V, T, Y > 0.72)
+    t = np.arctan2(X, Z)
+    robe = tunic(F, b, she, 71, 1.03, 0.19, 0.15, 0.0, 13, 0.028, 1.40, 0.24)
+    knee = np.sqrt(((X + 0.085) / 0.085) ** 2 + ((Y - 0.50) / 0.20) ** 2 + ((Z - 0.115) / 0.085) ** 2)  # her right knee comes forward
+    robe = join(robe, (knee - 1) * 0.08 - 0.004 * pleats(t, Y, 5, 12), 0.09)
+    for s in 'LR':
+        robe = join(robe, sleeve(F, b, s, 61, (0.07, 0.072, 0.078)), 0.03)
+    # ---- the child: he sits on her forearm and blesses
+    kid = Body([('caucasian-male-baby', 0.8), ('caucasian-male-child', 0.2), ('universal-male-baby-averagemuscle-averageweight', 0.8), ('universal-male-child-averagemuscle-averageweight', 0.2)], 0.70)
+    kid.bend({
+        'upperleg01.L': (0.30, -0.35, 0.90), 'lowerleg01.L': (0.05, -0.97, 0.22),
+        'upperleg01.R': (-0.24, -0.30, 0.92), 'lowerleg01.R': (0.10, -0.98, 0.12),
+        'upperarm01.R': (-0.62, -0.38, 0.68), 'lowerarm01.R': ((0.20, 0.86, 0.46), 0),
+        'upperarm01.L': (0.50, -0.80, 0.35), 'lowerarm01.L': ((0.0, -0.30, 0.95), 0),
+        'head': ('turn', (0, 1, 0), -12),
+    })
+    seat = (b.at('lowerarm01.L') * 0.35 + b.at('wrist.L') * 0.65)
+    hip = (kid.at('upperleg01.L') + kid.at('upperleg01.R')) / 2
+    m = turn((0, 1, 0), math.radians(-24)) @ turn((0, 0, 1), math.radians(-4))
+    big = 1.0
+    move = lambda p: (np.asarray(p) - hip) @ m.T * big + seat + [0.005, 0.075, -0.045]
+    kV, kT = kid.mesh()
+    kV = move(kV)
+    boy = F.body(kV, kT, (Y > 0.80) & (X > -0.12))
+    kat, ktip = (lambda j: move(kid.at(j))), (lambda j: move(kid.tip(j)))
+    c0, c1 = kat('spine05'), kat('neck01')
+    shirt, u = segment(F, c0 + [0, -0.03, 0.01], c1 + [0, -0.03, 0], 0.088, 0.060)
+    lap = np.minimum(segment(F, kat('upperleg01.L'), kat('lowerleg01.L') + [0, 0.0, 0], 0.066, 0.058)[0], segment(F, kat('upperleg01.R'), kat('lowerleg01.R'), 0.066, 0.058)[0])
+    shirt = join(shirt, lap, 0.05) - 0.005 * pleats(around(F, c0, c1), Y * 3, 9, 11)
+    for s in 'LR':
+        shirt = join(shirt, segment(F, kat('upperarm01.' + s), kat('lowerarm01.' + s), 0.038, 0.042)[0], 0.02)
+    kh = kat('head')
+    curls = np.sqrt((X - kh[0]) ** 2 + (Y - kh[1] - 0.052) ** 2 + (Z - kh[2] + 0.012) ** 2) - 0.083 - 0.006 * np.sin(X * 210 + 2 * np.sin(Y * 90)) * np.sin(Y * 190) * np.sin(Z * 200 + 1)
+    curls = np.maximum(curls, (Z - kh[2] - 0.030) - 1.0 * np.clip(Y - kh[1] - 0.055, -0.05, 0.12))
+    boy = join(join(boy, shirt, 0.006), curls, 0.006)
+    # ---- the mantle: over the shoulders to the ground behind her, drawn across to her right hand in front
+    ax, az, cz = (
+        col(ramp(y, (-0.02, 0.275), (0.45, 0.25), (0.90, 0.238), (1.14, 0.225), (1.30, 0.185), (1.42, 0.10))),
+        col(ramp(y, (-0.02, 0.215), (0.45, 0.195), (0.90, 0.178), (1.14, 0.165), (1.30, 0.13), (1.42, 0.09))),
+        col(ramp(y, (-0.02, -0.005), (0.60, 0.0), (1.10, -0.01), (1.42, -0.015))),
+    )
+    amp = col(ramp(y, (0.0, 0.030), (0.5, 0.025), (0.95, 0.013), (1.25, 0.004), (1.45, 0.0)))
+    g = b.at('wrist.R') + [0.05, -0.05, 0.0]
+    fan = np.arctan2(Y - g[1], X - g[0] + 0.02)
+    r = np.sqrt((X - g[0] + 0.02) ** 2 + (Y - g[1]) ** 2)
+    cross = np.sin(fan * 21 + 2.4 * np.sin(r * 9)) * np.clip(r / 0.12, 0, 1)  # folds that spread from the hand
+    front = (Z > 0.02) & (X > g[0] - 0.02) & (Y < g[1] + 0.12)
+    folds = np.where(front, 0.75 * cross, pleats(t + 0.1 * np.sin(Y * 2.4), Y, 83, 13, 0.66))
+    cloak = skirt(F, ax, az, cz, folds, np.maximum(amp, 0.015 * front))
+    trunk = np.where(np.abs(X) + 0.55 * np.clip(1.24 - Y, 0, 1) < 0.24, she, 0.09)
+    cloak = join(np.maximum(cloak, Y - 1.24), np.maximum(gaussian_filter(trunk, 2.4) - 0.028, 1.04 - Y), 0.06)
+    hem = 0.30 + 0.62 * np.clip(0.21 - X, 0, 0.42) + 0.02 * np.sin(X * 26 + 1)  # its lower edge in front climbs to the hand
+    turned_ = np.clip((np.abs(t - 0.12) - 1.05) / 0.62, 0, 1)  # from the front to the sides it falls to the ground
+    turned_ = turned_ * turned_ * (3 - 2 * turned_)
+    low = hem * (1 - turned_) + (0.045 + 0.012 * np.sin(t * 5)) * turned_
+    cloak = np.maximum(cloak, np.maximum(low - Y, Y - 1.37))
+    chest = np.maximum(np.abs(X - 0.01) - (0.062 + 0.16 * np.clip(1.36 - Y, 0, 0.5)), np.maximum(0.03 - Z, g[1] + 0.045 + 0.25 * np.clip(X - g[0], 0, 0.5) - Y))
+    cloak = cut(cloak, chest, 0.012)
+    thick = skirt(F, ax, az, cz, folds, np.maximum(amp, 0.015 * front))
+    roll = np.maximum(np.abs(Y - low - 0.004) - 0.009, np.abs(thick) - 0.012)  # a turned hem
+    cloak = join(cloak, np.maximum(roll, -0.02 - Y), 0.01)
+    # ---- the head under its veil
+    h = b.at('head')
+    head = lids(F, b, lips(F, b, np.where(Y > 1.30, she, 0.09)), 0.002)
+    crown = np.array([h[0], h[1] + 0.052, h[2] - 0.012])
+    skull = np.sqrt(((X - crown[0]) / 0.088) ** 2 + ((Y - crown[1]) / 0.122) ** 2 + ((Z - crown[2]) / 0.108) ** 2)
+    waves = (skull - 1) * 0.092 + 0.005 - 0.0035 * np.sin((Y + 0.9 * np.abs(X - crown[0])) * 230)  # hair parted in the middle
+    face = np.maximum(np.sqrt(((X - crown[0]) / 0.060) ** 2 + ((Y - crown[1] + 0.034) / 0.084) ** 2) - 1, 0.0) * 0.06
+    waves = np.maximum(waves, 0.012 - face - 0.4 * np.clip(crown[2] + 0.02 - Z, 0, 1))
+    head = join(head, waves, 0.004)
+    fall, _ = segment(F, crown + [0, -0.03, -0.03], (h[0] * 0.4, 1.23, -0.045), 0.088, 0.142)
+    veil = join((skull - 1) * 0.1 - 0.013, fall, 0.05)
+    veil = veil - 0.006 * pleats(t * 1.0, Y * 1.4, 19, 17) * np.clip((crown[1] + 0.02 - Y) / 0.12, 0, 1)
+    open_ = np.maximum(np.sqrt(((X - crown[0]) / (0.074 + 0.10 * np.clip(crown[1] - 0.10 - Y, 0, 0.3))) ** 2 + (np.minimum(Y - crown[1] + 0.012, 0.0) * 0 + np.maximum(Y - crown[1] + 0.012, 0) / 0.098) ** 2) - 1, 0.0) * 0.07
+    veil = cut(veil, np.maximum(open_ - 0.0, crown[2] + 0.028 - Z), 0.008)
+    veil = np.maximum(veil, 1.16 + 0.03 * np.sin(t * 6) - Y)
+    veil = cut(veil, np.maximum((skull - 1) * 0.1 - 0.002, crown[2] - 0.2 - Z) + 0.004, 0.004)
+    # ---- clouds under her feet
+    q = np.random.RandomState(12)
+    cloud = np.maximum(np.maximum(np.sqrt((X / 0.23) ** 2 + (Z / 0.20) ** 2) - 1, 0) * 0.2 + 0.0, np.abs(Y + 0.17) - 0.15)
+    for k in range(34):
+        a, hgt = k * 2.399, q.uniform(-0.31, -0.02)
+        rr = q.uniform(0.055, 0.10)
+        wide = 0.255 - 0.10 * abs(hgt + 0.15) / 0.17
+        p = (wide * math.sin(a), hgt, 0.87 * wide * math.cos(a))
+        s = np.sqrt((X - p[0]) ** 2 + ((Y - p[1]) * 1.15) ** 2 + (Z - p[2]) ** 2)
+        w = np.arctan2(Y - p[1], (X - p[0]) * math.cos(a) - (Z - p[2]) * math.sin(a))
+        cloud = join(cloud, s - rr - 0.0035 * np.sin(w + s * 150), 0.012)
+    plate = np.maximum(np.maximum(np.abs(X) - 0.24, np.abs(Z) - 0.215), np.maximum(-0.36 - Y, Y + 0.29))
+    hands = np.where((Y > 0.72) & (Z > 0.06), she, 0.09)
+    out = join(join(robe, cloak, 0.004), hands, 0.003)
+    out = join(out, head, 0.003)
+    out = join(out, veil, 0.003)
+    out = join(out, boy, 0.003)
+    out = join(out, join(cloud, plate, 0.01), 0.006)
+
+    def close(F, man):
+        X, Y, Z = F.x, F.y, F.z
+        return lids(F, b, lips(F, b, np.where((Y > 1.33) & (Z > crown[2] + 0.035), man, 0.09)), 0.002)
+
+    parts = [('head', *close_up(V, T, (h[0], h[1] + 0.02, h[2] + 0.055), (0.075, 0.105, 0.075), close), 6000)]
+    return F, out, 22000, parts
+
+
+@figure
 def fireman():
     """a volunteer fireman in parade dress: helmet with a crest, buttoned tunic, belt, the axe over his left shoulder"""
     F = Field((-0.42, -0.03, -0.3), (0.42, 1.62, 0.44), 0.0076)

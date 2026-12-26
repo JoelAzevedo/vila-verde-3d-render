@@ -13,25 +13,6 @@ bool Dem::parse(const std::string& text) {
     for (float& v : z) s >> v;
     return bool(s);
 }
-void Dem::smooth(float sg) {
-    int R = int(std::ceil(sg * 3));
-    std::vector<float> w(size_t(R) * 2 + 1), t(z.size());
-    float sum = 0;
-    for (int k = -R; k <= R; k++) sum += w[size_t(k + R)] = std::exp(-k * k / (2 * sg * sg));
-    for (float& x : w) x /= sum;
-    for (int pass = 0; pass < 2; pass++) {
-        for (int r = 0; r < nr; r++)
-            for (int c = 0; c < nc; c++) {
-                float s = 0;
-                for (int k = -R; k <= R; k++) {
-                    int cc = pass ? c : clampv(c + k, 0, nc - 1), rr = pass ? clampv(r + k, 0, nr - 1) : r;
-                    s += w[size_t(k + R)] * z[size_t(rr) * size_t(nc) + size_t(cc)];
-                }
-                t[size_t(r) * size_t(nc) + size_t(c)] = s;
-            }
-        z.swap(t);
-    }
-}
 float Dem::sample(double lat, double lon) const {
     double x = (lon - x0) / cs, y = (y0 + (nr - 1) * cs - lat) / cs;
     int c = int(std::floor(x)), r = int(std::floor(y));
@@ -54,24 +35,30 @@ float Dem::sample(double lat, double lon) const {
     return s;
 }
 
-void Terrain::fromDem(const Dem& d, const Projection& p) {
-    h.resize(size_t(N) * N);
-    for (int j = 0; j < N; j++)
-        for (int i = 0; i < N; i++) {
-            double la, lo;
-            p.toGeo(pos(i, j), la, lo);
-            H(i, j) = d.sample(la, lo);
+void Terrain::widen(const std::function<bool(vec2)>& fine) {
+    for (int b = 0; b < TILES; b++)
+        for (int a = 0; a < TILES; a++) {
+            const int i0 = a * TILE, j0 = b * TILE;
+            if (!(wide[size_t(b) * TILES + size_t(a)] = !fine(pos(i0 + TILE / 2, j0 + TILE / 2)))) continue;
+            for (int j = j0; j < j0 + TILE; j += 2)
+                for (int i = i0; i < i0 + TILE; i += 2) {
+                    const float A = H(i, j), B = H(i + 2, j), C = H(i + 2, j + 2), D = H(i, j + 2);
+                    H(i + 1, j) = (A + B) / 2, H(i, j + 1) = (A + D) / 2, H(i + 1, j + 1) = (A + C) / 2;
+                    H(i + 2, j + 1) = (B + C) / 2, H(i + 1, j + 2) = (D + C) / 2;
+                }
         }
 }
 void Terrain::finish() {
-    nrm.resize(h.size());
+    nrm.resize(h.size() * 3);
     lo = 1e9f;
     hi = -1e9f;
     for (int j = 0; j < N; j++)
         for (int i = 0; i < N; i++) {
-            float l = H(std::max(0, i - 1), j), r = H(std::min(N - 1, i + 1), j), d = H(i, std::max(0, j - 1)),
-                  u = H(i, std::min(N - 1, j + 1));
-            nrm[size_t(j) * N + size_t(i)] = normalize({l - r, 2 * CELL, u - d});  // world z = -north
+            const float l = H(std::max(0, i - 1), j), r = H(std::min(N - 1, i + 1), j), d = H(i, std::max(0, j - 1)),
+                        u = H(i, std::min(N - 1, j + 1));
+            const vec3 n = normalize({l - r, 2 * CELL, u - d});  // world z = -north
+            int8_t* o = &nrm[(size_t(j) * N + size_t(i)) * 3];
+            o[0] = snorm(n.x), o[1] = snorm(n.y), o[2] = snorm(n.z);
             if (length(pos(i, j)) < MODEL_RADIUS) {
                 lo = std::min(lo, H(i, j));
                 hi = std::max(hi, H(i, j));
@@ -94,7 +81,10 @@ vec3 Terrain::normal(vec2 p) const {
     float x = clampv((p.x + HALF) / CELL, 0.f, N - 1.001f), y = clampv((p.y + HALF) / CELL, 0.f, N - 1.001f);
     int i = int(x), j = int(y);
     float fx = x - i, fy = y - j;
-    auto n = [&](int a, int b) { return nrm[size_t(b) * N + size_t(a)]; };
+    auto n = [&](int a, int b) {
+        const int8_t* o = &nrm[(size_t(b) * N + size_t(a)) * 3];
+        return vec3(o[0], o[1], o[2]);
+    };
     return normalize(mix(mix(n(i, j), n(i + 1, j), fx), mix(n(i, j + 1), n(i + 1, j + 1), fx), fy));
 }
 void Terrain::range(const Ring& r, float& mn, float& mx) const {
@@ -128,34 +118,57 @@ static bool tiny(const vec2* p, int n) {
     return std::fabs(a) < 2e-5f;
 }
 
+// The part of a convex polygon in the band from lo to hi, across x or across y.
+static int clipBand(const vec2* in, int n, vec2* out, bool y, float lo, float hi) {
+    vec2 t[24];
+    n = y ? clipHalf(in, n, t, 0, 1, -lo) : clipHalf(in, n, t, 1, 0, -lo);
+    if (n < 3) return 0;
+    n = y ? clipHalf(t, n, out, 0, -1, hi) : clipHalf(t, n, out, -1, 0, hi);
+    return n < 3 ? 0 : n;
+}
 void Terrain::split(vec2 a, vec2 b, vec2 c, const Emit& emit) const {
-    vec2 t[3] = {a, b, c}, r[16], s1[16], s2[16], q[16], w[16];
-    int j0 = std::max(0, int(std::floor((std::min({a.y, b.y, c.y}) + HALF) / CELL))),
-        j1 = std::min(N - 2, int(std::floor((std::max({a.y, b.y, c.y}) + HALF) / CELL)));
-    for (int j = j0; j <= j1; j++) {
-        float y0 = j * CELL - HALF, y1 = y0 + CELL;
-        int n = clipHalf(t, 3, r, 0, 1, -y0);
-        if (n < 3) continue;
-        n = clipHalf(r, n, s1, 0, -1, y1);
-        if (n < 3) continue;
-        float x0 = 1e9f, x1 = -1e9f;
+    const vec2 t[3] = {a, b, c};
+    vec2 row[24], q[24], half[24], cell[24], w[24];
+    auto halves = [&](const vec2* p, int n, float x, float y) {  // either side of the diagonal
+        int e = clipHalf(p, n, w, 1, -1, y - x);
+        if (e >= 3 && !tiny(w, e)) emit(w, e);
+        e = clipHalf(p, n, w, -1, 1, x - y);
+        if (e >= 3 && !tiny(w, e)) emit(w, e);
+    };
+    constexpr float TWO = 2 * CELL;
+    auto span = [](const vec2* p, int n, bool y, int& from, int& to) {
+        float lo = 1e9f, hi = -1e9f;
         for (int k = 0; k < n; k++) {
-            x0 = std::min(x0, s1[k].x);
-            x1 = std::max(x1, s1[k].x);
+            const float v = y ? p[k].y : p[k].x;
+            lo = std::min(lo, v), hi = std::max(hi, v);
         }
-        int i0 = std::max(0, int(std::floor((x0 + HALF) / CELL))),
-            i1 = std::min(N - 2, int(std::floor((x1 + HALF) / CELL)));
+        from = std::max(0, int(std::floor((lo + HALF) / TWO)));
+        to = std::min((N - 1) / 2 - 1, int(std::floor((hi + HALF) / TWO)));
+    };
+    int j0, j1, i0, i1;
+    span(t, 3, true, j0, j1);
+    for (int j = j0; j <= j1; j++) {
+        const float y = float(j) * TWO - HALF;
+        const int n = clipBand(t, 3, row, true, y, y + TWO);
+        if (!n) continue;
+        span(row, n, false, i0, i1);
         for (int i = i0; i <= i1; i++) {
-            float c0 = i * CELL - HALF, c1 = c0 + CELL;
-            int m = clipHalf(s1, n, s2, 1, 0, -c0);
-            if (m < 3) continue;
-            m = clipHalf(s2, m, q, -1, 0, c1);
-            if (m < 3) continue;
-            float D = -(c0 - y0);
-            int e = clipHalf(q, m, w, 1, -1, D);
-            if (e >= 3 && !tiny(w, e)) emit(w, e);
-            e = clipHalf(q, m, w, -1, 1, -D);
-            if (e >= 3 && !tiny(w, e)) emit(w, e);
+            const float x = float(i) * TWO - HALF;
+            const int m = clipBand(row, n, q, false, x, x + TWO);
+            if (!m) continue;
+            if (isWide(2 * i, 2 * j)) {
+                halves(q, m, x, y);
+                continue;
+            }
+            for (int v = 0; v < 2; v++) {
+                const float y0 = y + float(v) * CELL;
+                const int h2 = clipBand(q, m, half, true, y0, y0 + CELL);
+                if (!h2) continue;
+                for (int u = 0; u < 2; u++) {
+                    const float x0 = x + float(u) * CELL;
+                    if (const int c2 = clipBand(half, h2, cell, false, x0, x0 + CELL)) halves(cell, c2, x0, y0);
+                }
+            }
         }
     }
 }
@@ -235,32 +248,41 @@ void Terrain::drapeGrid(const Poly& p, Mesh& m, Mat mat, Color c, float lift) co
         return;
     }
     // Larger shapes are cut into grid cells first: far fewer slivers than triangulating the whole outline.
-    Paths all = toPaths(p);
-    int j0 = std::max(0, int(std::floor((lo.y + HALF) / CELL))),
-        j1 = std::min(N - 2, int(std::floor((hi.y + HALF) / CELL))),
-        i0 = std::max(0, int(std::floor((lo.x + HALF) / CELL))),
-        i1 = std::min(N - 2, int(std::floor((hi.x + HALF) / CELL)));
+    auto lay = [&](const Paths& cell, float x, float y, float size) {
+        if (cell.empty()) return;
+        if (cell.size() > 1) {
+            for (auto& q : toPolys(cell)) cutUp(q);
+            return;
+        }
+        Poly q;
+        for (auto& t : cell[0]) q.outer.push_back({float(t.x / 1000.), float(t.y / 1000.)});
+        const float a = signedArea(q.outer);
+        if (a < 1e-4f) return;
+        if (a < size * size - 1e-3f) return cutUp(q);
+        const vec2 A(x, y), B(x + size, y), C(x + size, y + size), D(x, y + size), t0[3] = {A, B, C}, t1[3] = {A, C, D};
+        fan(t0, 3);
+        fan(t1, 3);
+    };
+    constexpr float TWO = 2 * CELL;
+    const Paths all = toPaths(p);
+    const int last = (N - 1) / 2 - 1, j0 = std::max(0, int(std::floor((lo.y + HALF) / TWO))),
+              j1 = std::min(last, int(std::floor((hi.y + HALF) / TWO))),
+              i0 = std::max(0, int(std::floor((lo.x + HALF) / TWO))),
+              i1 = std::min(last, int(std::floor((hi.x + HALF) / TWO)));
     for (int j = j0; j <= j1; j++) {
-        float y = j * CELL - HALF;
-        Paths row = clipRect(all, {lo.x - 1, y}, {hi.x + 1, y + CELL});
+        const float y = float(j) * TWO - HALF;
+        const Paths row = clipRect(all, {lo.x - 1, y}, {hi.x + 1, y + TWO});
         if (row.empty()) continue;
         for (int i = i0; i <= i1; i++) {
-            float x = i * CELL - HALF;
-            Paths cell = clipRect(row, {x, y}, {x + CELL, y + CELL});
+            const float x = float(i) * TWO - HALF;
+            const Paths cell = clipRect(row, {x, y}, {x + TWO, y + TWO});
             if (cell.empty()) continue;
-            if (cell.size() == 1) {
-                Poly q;
-                for (auto& t : cell[0]) q.outer.push_back({float(t.x / 1000.), float(t.y / 1000.)});
-                float a = signedArea(q.outer);
-                if (a < 1e-4f) continue;
-                if (a > CELL * CELL - 1e-3f) {
-                    vec2 A(x, y), B(x + CELL, y), C(x + CELL, y + CELL), D(x, y + CELL), t0[3] = {A, B, C},
-                                                                                         t1[3] = {A, C, D};
-                    fan(t0, 3);
-                    fan(t1, 3);
-                } else cutUp(q);
-            } else
-                for (auto& q : toPolys(cell)) cutUp(q);
+            if (isWide(2 * i, 2 * j)) lay(cell, x, y, TWO);
+            else
+                for (int k = 0; k < 4; k++) {
+                    const vec2 o(x + float(k & 1) * CELL, y + float(k >> 1) * CELL);
+                    lay(clipRect(cell, o, o + vec2(CELL, CELL)), o.x, o.y, CELL);
+                }
         }
     }
 }

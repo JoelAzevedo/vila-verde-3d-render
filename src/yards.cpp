@@ -6,6 +6,9 @@
 //   rail   "bars #2f5a48 .6"                                 kind as for balconies or "mesh", colour, height
 //   posts  "2.4 #2f5a48 1.6 .06"                             metres from one to the next, colour, top, thickness
 //   hedge  "1.7 .8 green"                                    top above the ground, thickness, plant
+//   chain  "#5a5a55 .5"                                      rough posts of granite, a chain hanging from one to the
+//   next:
+//                                                            its colour and how high it is fixed
 //   gates  "12:3.2 solid #efefe9 1.9 arch; 40:1 bars #222"   metres along the line, width, leaf, colour, height
 //   foot   "#a9a498 .25"                                     strip of stone at the foot: colour and height
 //   slots  "5:14 .45 .2 .36 .8"                              from, to; step, width, height of the holes, their sill
@@ -27,8 +30,8 @@ struct Fence {
     bool mesh = false;
     Color capC{204, 200, 190}, railC{52, 55, 57}, postC{52, 55, 57};
     std::string plant = "green";
-    float foot = 0;
-    Color footC{169, 164, 152};
+    float foot = 0, chain = 0;
+    Color footC{169, 164, 152}, chainC{92, 92, 86};
     std::vector<std::array<float, 6>> slots;
     std::vector<Gate> gates;
 };
@@ -70,6 +73,9 @@ Fence fenceOf(const GeoFeature& g) {
     if (n.size() > 1) f.deep = n[1];
     for (auto& w : words(g.get("hedge"), ' '))
         if (!isNumber(w, v)) f.plant = w;
+    numbers("chain");
+    if (n.size() > 0) f.chain = n[0];
+    for (auto& w : words(g.get("chain"), ' ')) isColour(w, f.chainC);
     numbers("foot");
     if (n.size() > 0) f.foot = n[0];
     for (auto& w : words(g.get("foot"), ' ')) isColour(w, f.footC);
@@ -251,7 +257,49 @@ void meshFence(const World& w, const Drawn& d, Mesh& m, bool detail) {
             if (f.hedge > 0) clippedHedge(m, rnd, a, b, f.deep / 2, f.hedge, f.plant, ground, detail ? 64.f : 0.f);
             s = e;
         }
-        if (f.step > 0 && detail)
+        if (f.chain > 0) {
+            const int n = std::max(1, int(std::lround((to - from) / f.step)));
+            vec3 last;
+            for (int k = 0; k <= n; k++) {
+                vec2 dir;
+                const vec2 p = at(lerp(from + f.post, to - f.post, float(k) / float(n)), &dir);
+                const float z = ground(p), t = h01(uint64_t(k) + 77, int(p.x * 10), int(p.y * 10));
+                const Color c = f.postC.scale(.86f + .2f * t);
+                const vec2 q(dir.x + .16f * (t - .5f), dir.y);
+                m.box(p, normalize(q), f.post / 2, f.post / 2, z - .1f, z + f.postTop * (.93f + .1f * t) - .07f,
+                      M_GRANITE, c, false);
+                // the head is a little narrower, as weather leaves it
+                const vec2 u = normalize(q), v = perpL(u);
+                const float a = f.post / 2, b = a * .72f, z0 = z + f.postTop * (.93f + .1f * t) - .07f, z1 = z0 + .07f;
+                for (int e = 0; e < 4; e++) {
+                    const vec2 o[4] = {u * -1.f - v, u - v, u + v, v - u};
+                    const vec2 A = p + o[e] * a, B = p + o[(e + 1) & 3] * a, C = p + o[(e + 1) & 3] * b,
+                               D = p + o[e] * b;
+                    m.quad(toWorld(A, z0), toWorld(B, z0), toWorld(C, z1), toWorld(D, z1), M_GRANITE, c);
+                }
+                m.quad(toWorld(p + (u * -1.f - v) * b, z1), toWorld(p + (u - v) * b, z1), toWorld(p + (u + v) * b, z1),
+                       toWorld(p + (v - u) * b, z1), {0, 1, 0}, M_GRANITE, c, {0, 0}, {2 * b, 2 * b});
+                const vec3 hook = toWorld(p, z + f.chain);
+                if (k && detail) {
+                    const int links = 26;
+                    vec3 e = last;
+                    for (int i = 1; i <= links; i++) {
+                        const float s = float(i) / links;
+                        vec3 o = mix(last, hook, s);
+                        o.y -= .2f * 4 * s * (1 - s);
+                        const vec3 side(dir.y * .008f, i & 1 ? .008f : -.008f, dir.x * .008f);
+                        m.tube(e - side, o + side, i & 1 ? .014f : .009f, i & 1 ? .014f : .009f, 5, M_STEEL, f.chainC);
+                        e = o;
+                    }
+                } else if (k) {
+                    vec3 low = mix(last, hook, .5f);
+                    low.y -= .2f;
+                    m.tube(last, low, .012f, .012f, 3, M_STEEL, f.chainC);
+                    m.tube(low, hook, .012f, .012f, 3, M_STEEL, f.chainC);
+                }
+                last = hook;
+            }
+        } else if (f.step > 0 && detail)
             for (float s = from; s <= to + .01f;
                  s += std::max(.4f, (to - from) / std::max(1.f, std::round((to - from) / f.step)))) {
                 vec2 dir;

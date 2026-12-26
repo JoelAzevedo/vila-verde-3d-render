@@ -50,7 +50,7 @@ void useConsole() {
 }
 void complain(const std::string& text) {
     std::fprintf(stderr, "%s\n", text.c_str());
-    if (!GetConsoleWindow()) MessageBoxA(nullptr, text.c_str(), "Vila Verde Centro", MB_OK | MB_ICONERROR);
+    if (!GetConsoleWindow()) MessageBoxA(nullptr, text.c_str(), "Vila Verde 3D render", MB_OK | MB_ICONERROR);
 }
 
 // Sleep() alone is coarse: it may take 15 thousandths of a second longer. Windows 10 has had a finer clock since 2018;

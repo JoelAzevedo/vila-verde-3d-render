@@ -1,8 +1,9 @@
 #include "gpu.h"
 
-#include "terrain.h"
+#include "world.h"
 #include "textures.h"
 #ifdef __EMSCRIPTEN__
+#include <emscripten.h>
 #include <emscripten/html5.h>
 #endif
 
@@ -28,9 +29,33 @@ void Program::start(const std::string& vs, const std::string& fs, const std::str
     const auto size = [](const char* name, double v) {
         return "#define " + std::string(name) + " " + std::to_string(v) + "\n";
     };
-    const std::string head = HEAD + ("#define TEXN " + std::to_string(TEX_LAYERS)) + "\n" + size("MAP_HALF", MAP_HALF) +
-                             size("MAP_CELL", MAP_CELL) + size("TER_HALF", Terrain::HALF) +
-                             size("TER_CELL", Terrain::CELL) + size("REACH_END", MODEL_RADIUS) + defs;
+    // Where a point of the map lies on the sheets of the ground: texel, sheet, metres of a cell. See terrain.h.
+    // The maps of what stands around a point know only the two large ones.
+    static const char* const SPOT =
+        "vec4 broad(vec2 g) {\n"
+        "    if (max(abs(g.x), abs(g.y)) < TOWN_HALF - 1.) return vec4(g + TOWN_HALF, 0., 1.);\n"
+        "    g *= WIDE_HALF / max(length(g), WIDE_HALF);\n"  // what lies further out must not meet the small sheet
+        "    return vec4((g + WIDE_HALF) / WIDE_CELL, 1., WIDE_CELL);\n"
+        "}\n"
+#ifdef VV_LIGHT
+        "#define spot broad\n";
+    const std::string nook;
+#else
+        "vec4 spot(vec2 g) {\n"
+        "    vec2 n = g - vec2(NOOK_X, NOOK_Y);\n"
+        "    if (max(abs(n.x), abs(n.y)) < NOOK_HALF - 2.) return vec4(n + NOOK_HALF, 1., 1.);\n"
+        "    return broad(g);\n"
+        "}\n";
+    constexpr Sheet NOOK = SHEETS[SHEET_WIDE + 1];
+    static_assert(SHEET_COUNT == SHEET_WIDE + 2 && NOOK.cell == 1 && NOOK.n % 32 == 0 && NOOK.n < 304);
+    const std::string nook = size("NOOK_X", NOOK.mid.x) + size("NOOK_Y", NOOK.mid.y) + size("NOOK_HALF", NOOK.half());
+#endif
+    const std::string head = HEAD + ("#define TEXN " + std::to_string(TEX_LAYERS)) + "\n#define TREE_KINDS " +
+                             std::to_string(I_SHRUB) + "\n" + size("TOWN_HALF", TOWN_HALF) +
+                             size("WIDE_HALF", WIDE_HALF) + size("WIDE_CELL", WIDE_CELL) + size("SHEET_N", SHEET_N) +
+                             nook + size("TER_HALF", Terrain::HALF) + size("TER_CELL", Terrain::CELL) +
+                             size("REACH_END", MODEL_RADIUS) + size("FAR_NEAR", World::FAR_N * World::FAR_CELL[0]) +
+                             size("FAR_SPAN", World::FAR_N * World::FAR_CELL[1]) + SPOT + defs;
     part[0] = compile(GL_VERTEX_SHADER, head + vs);
     part[1] = compile(GL_FRAGMENT_SHADER, head + fs);
     id = glCreateProgram();
@@ -81,30 +106,50 @@ GLint Program::loc(const char* n) const {
     return cache[n] = glGetUniformLocation(id, n);
 }
 
-GpuMesh makeMesh(const Mesh& m) {
+static GpuMesh makeMesh(size_t vertices, const Vertex* v, size_t indices, const uint32_t* i) {
     GpuMesh g;
-    if (m.empty()) return g;
-    g.count = GLsizei(m.i.size());
+    g.count = GLsizei(indices);
     glGenVertexArrays(1, &g.vao);
     glBindVertexArray(g.vao);
     glGenBuffers(1, &g.vbo);
     glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
-    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m.v.size() * sizeof(Vertex)), m.v.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(vertices * sizeof(Vertex)), v, GL_STATIC_DRAW);
     const GLsizei S = sizeof(Vertex);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, S, (void*)0);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_BYTE, GL_TRUE, S, (void*)12);
-    glEnableVertexAttribArray(2);
-    glVertexAttribIPointer(2, 1, GL_UNSIGNED_BYTE, S, (void*)15);
+    glVertexAttribIPointer(1, 4, GL_UNSIGNED_BYTE, S, (void*)12);
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, S, (void*)16);
     glEnableVertexAttribArray(4);
     glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_TRUE, S, (void*)24);
     glGenBuffers(1, &g.ibo);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(m.i.size() * 4), m.i.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices * 4), i, GL_STATIC_DRAW);
     glBindVertexArray(0);
+    return g;
+}
+GpuMesh makeMesh(const Mesh& m) {
+    return m.empty() ? GpuMesh() : makeMesh(m.v.size(), m.v.data(), m.i.size(), m.i.data());
+}
+GpuMesh makeMesh(MeshList& list) {
+    if (!list.indices) return {};
+    const GpuMesh g = makeMesh(list.vertices, nullptr, list.indices, nullptr);
+    glBindVertexArray(g.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
+    size_t v = 0, i = 0, given = 0;
+    for (Mesh& m : list.parts) {
+        glBufferSubData(GL_ARRAY_BUFFER, GLintptr(v), GLsizeiptr(m.v.size() * sizeof(Vertex)), m.v.data());
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, GLintptr(i), GLsizeiptr(m.i.size() * 4), m.i.data());
+        v += m.v.size() * sizeof(Vertex);
+        i += m.i.size() * 4;
+        given += m.v.size() * sizeof(Vertex) + m.i.size() * 4;
+        m = Mesh();
+        if (given > 4000000) settle(), given = 0;
+    }
+    settle();
+    glBindVertexArray(0);
+    list = MeshList();
     return g;
 }
 void freeMesh(GpuMesh& g) {
@@ -204,8 +249,42 @@ GLuint frameFor(GLuint tex, int level) {
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, level);
     return f;
 }
+#ifdef __EMSCRIPTEN__
+EM_JS(void, pageNote, (const char* what), { Module.note(UTF8ToString(what)); });
+static std::string doing;
+void note(const char* what) {
+    doing = what;
+    pageNote(what);
+}
+void settle() {
+    if (!LIGHT) return;
+    glFinish();
+    glGetError();  // the browser answers when it has got so far
+}
+void Program::first() const {
+    used = true;
+    if (!LIGHT) return;
+    settle();
+    pageNote((doing.empty() ? name : doing + ", " + name).c_str());
+}
+#else
+void note(const char*) {}
+void settle() {}
+void Program::first() const { used = true; }
+#endif
+#ifdef __EMSCRIPTEN__
+// Which corner of a triangle its flat values come from is all the same here, for they are equal in all three. Apple's
+// graphics chips only know the first. To give WebGL the last one, the browser writes the corner numbers of all that is
+// drawn anew, for every picture and into fresh memory each time: that alone was enough for an iPhone to close the page.
+EM_JS(int, firstCorner, (), {
+    const e = GLctx.getExtension("WEBGL_provoking_vertex");
+    if (e) e.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL);
+    return e ? 1 : 0;
+});
+#endif
 bool gpuCheck(std::string& err) {
 #ifdef __EMSCRIPTEN__
+    firstCorner();
     const auto c = emscripten_webgl_get_current_context();
     const bool full = emscripten_webgl_enable_extension(c, "EXT_color_buffer_float"),
                half = emscripten_webgl_enable_extension(c, "EXT_color_buffer_half_float");

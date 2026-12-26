@@ -50,8 +50,8 @@ struct OsmData {
     bool parse(const std::string& xml);
 };
 
-// Local tangent-plane projection on the WGS84 ellipsoid. Over the 2 km radius of the
-// model it stays within a few centimetres of the true ground distance.
+// Local tangent-plane projection on the WGS84 ellipsoid. At the edge of the model, 2.75 km from the library, it is
+// within 20 cm of the true distance on the ground.
 struct Projection {
     double lat0 = 41.64925280, lon0 = -8.43605065;  // library footprint centroid (OSM way 347382497)
     double kx = 1, ky = 1;                          // metres per degree of longitude and latitude

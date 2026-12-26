@@ -60,7 +60,8 @@ public:
     void line(vec2 a, vec2 b, float w, Color c);
     void minimap(float cx, float cy, float r, vec2 centre, float metres, float heading, float screenH);
     // Needlework, see start.cpp. g is the size of a stitch in dots.
-    GLuint shown = 0;  // the picture that picture() puts down, its colours multiplied by their alpha
+    bool whole = false;  // the small map shows more than the town: it needs the one of the whole circle
+    GLuint shown = 0;    // the picture that picture() puts down, its colours multiplied by their alpha
     void picture(float x, float y, float w, float h, float alpha);
     void stitch(float x, float y, float g, Color c, float thread);  // a cross in the square that begins at x, y
     void cloth(float x, float y, float w, float h, float g, Color c, bool lamp = false);

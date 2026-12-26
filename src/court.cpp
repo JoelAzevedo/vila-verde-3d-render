@@ -622,21 +622,19 @@ void World::raiseCourt() {
     Ring terrace = courtTerrace();
     makeCCW(terrace);
     // The square rises from the terrace to the door by a hand's breadth; the street beside it falls away to the west.
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (length(p - at(-4, -14)) > 60) continue;
-            const float west = dot(p - CORNER, WEST), north = dot(p - CORNER, NORTH);
-            float& h = ter.H(i, j);
-            if (north < 5.6f && north > -46 && west < 18.5f && west > -46 && (west < 2 || north > -6.5f)) {
-                const float level = TERRACE + .0052f * clampv(5.6f - north, 0.f, 32.f) - .02f;
-                const float keep = std::max(smoothst(-31, -44, north), std::max(smoothst(-24, -40, west), 0.f));
-                h = lerp(std::max(h, level), h, keep);
-            } else if (north >= 5.6f && north < 8.6f && west < 18.5f && west > -11.5f) h = std::min(h, TERRACE - .2f);
-            else if (north >= 5.6f && north < 12 && west <= -11.5f && west > -28)  // it runs out into the square
-                h = lerp(std::max(h, TERRACE + (west > -14 ? -.012f : .022f)), h,
-                         std::max(smoothst(-14.5f, -28, west), smoothst(8.4f, 12, north)));
-        }
+    const vec2 about = at(-4, -14);
+    ter.each(about - vec2(60, 60), about + vec2(60, 60), [&](vec2 p, float& h) {
+        if (length(p - about) > 60) return;
+        const float west = dot(p - CORNER, WEST), north = dot(p - CORNER, NORTH);
+        if (north < 5.6f && north > -46 && west < 18.5f && west > -46 && (west < 2 || north > -6.5f)) {
+            const float level = TERRACE + .0052f * clampv(5.6f - north, 0.f, 32.f) - .02f;
+            const float keep = std::max(smoothst(-31, -44, north), std::max(smoothst(-24, -40, west), 0.f));
+            h = lerp(std::max(h, level), h, keep);
+        } else if (north >= 5.6f && north < 8.6f && west < 18.5f && west > -11.5f) h = std::min(h, TERRACE - .2f);
+        else if (north >= 5.6f && north < 12 && west <= -11.5f && west > -28)  // it runs out into the square
+            h = lerp(std::max(h, TERRACE + (west > -14 ? -.012f : .022f)), h,
+                     std::max(smoothst(-14.5f, -28, west), smoothst(8.4f, 12, north)));
+    });
     ter.decks.push_back({terrace, centroid(terrace), 30, TERRACE});
 }
 

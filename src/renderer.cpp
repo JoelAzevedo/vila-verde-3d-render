@@ -1,4 +1,6 @@
 #include "renderer.h"
+
+#include <utility>
 #include "facade.h"
 #include "shaders.h"
 
@@ -12,6 +14,8 @@ static constexpr int CUBE = 192;  // edge of the mirror picture
 
 bool Renderer::init(std::string& err) {
     using namespace glsl;
+    post.plain = q.spare > 0;
+    sky.bare = q.spare > 1;
     pUi.start(UI_VS, UI_FS);  // the loading screen needs this one at once, the others follow
     if (!pUi.finish(err) || !gpuCheck(err)) return false;
     if (!text.init()) {
@@ -29,8 +33,7 @@ bool Renderer::init(std::string& err) {
     sky.share(tNoise);
     sky.configure(q.skyW, q.skyH, q.skySteps);
     uint8_t one[4] = {0, 0, 0, 0};
-    tMini = tex2D(RGBA8, 1, 1, one);
-    tAux = tex2D(RGBA8, 1, 1, one);
+    tMini[0] = tex2D(RGBA8, 1, 1, one);
     TexSpec colour{GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true, true};
     tAlb = texLayers(GL_TEXTURE_2D_ARRAY, colour, q.tex, q.tex, TEX_LAYERS);
     texParams(GL_TEXTURE_2D_ARRAY, true, true, true, true);
@@ -41,7 +44,7 @@ bool Renderer::init(std::string& err) {
     tLeafN = texLayers(GL_TEXTURE_2D_ARRAY, grainy, std::min(q.tex, 512), std::min(q.tex, 512), LEAF_LAYERS);
     texParams(GL_TEXTURE_2D_ARRAY, true, true, false, true);
     // the shadow map is read in two ways: compared with a depth, and as plain depths
-    TexSpec depth = DEPTH;
+    TexSpec depth = LIGHT ? TexSpec{GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, false} : DEPTH;
     depth.linear = true;
     tShadow = texLayers(GL_TEXTURE_2D_ARRAY, depth, q.shadow, q.shadow, 5);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
@@ -92,8 +95,11 @@ bool Renderer::init(std::string& err) {
 bool Renderer::startPrograms() {
     using namespace glsl;
     if (progStart > 7) return false;
-    const std::string C = COMMON, S = q.soft ? "#define SOFT\n" : "", F = S + (q.relief ? "#define RELIEF\n" : ""),
-                      M = q.probe ? "#define PROBE\n" : "";
+    const std::string C = COMMON,
+                      S = post.plain ? "#define ONE\n#define PLAIN\n"
+                          : q.soft   ? "#define SOFT\n"
+                                     : "",
+                      F = S + (q.relief ? "#define RELIEF\n" : ""), M = q.probe ? "#define PROBE\n" : "";
     auto go = [&](Program& p) {
         waiting.push_back(&p);
         started++;
@@ -112,13 +118,13 @@ bool Renderer::startPrograms() {
             go(pTer);
             break;
         case 3:
-            pGrass.start(std::string(MEADOW) + GRA_VS, C + GRA_FS, "#define MOVES\n");
+            pGrass.start(std::string(MEADOW) + GRA_VS, C + GRA_FS, S + "#define MOVES\n");
             pBake.start(OBJ_VS, C + OBJ_FS, "#define BAKE\n#define ONE\n");
             go(pGrass);
             go(pBake);
             break;
         case 4:
-            pImp.start(IMP_VS, C + IMP_FS);
+            pImp.start(IMP_VS, C + IMP_FS, S);
             go(pImp);
             sky.start();
             for (Program* p : sky.programs()) go(*p);
@@ -170,6 +176,7 @@ int Renderer::finishPrograms(std::string& err) {
 
 bool Renderer::textureStep() {
     int k = texStep++;
+    if (k % 6 == 0) settle();
     std::vector<uint8_t> a, b;
     glActiveTexture(GL_TEXTURE0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -220,7 +227,7 @@ bool Renderer::textureStep() {
     }
     if (const int t = k - TEX_LAYERS - LEAF_LAYERS - 1; t < CAR_TYPES) {
         Prop& o = props[I_CARS + t];
-        for (int l = 0; l < 4; l++) {
+        for (int l = q.carClose > 0 ? 0 : 1; l < 4; l++) {
             const CarMesh m = carMesh(CarType(t), l);
             o.lod[l] = makeMesh(m.body);
             if (l == 0) o.glass = makeMesh(m.glass);
@@ -273,23 +280,23 @@ void Renderer::bindTextures() const {
     bindTex(T_SHADOW, GL_TEXTURE_2D_ARRAY, tShadow);
     bindTex(T_NOISE, GL_TEXTURE_2D, tNoise);
     bindTex(T_LAMPS, GL_TEXTURE_2D, tLamps ? tLamps : tNoise);
-    bindTex(T_FAR, GL_TEXTURE_2D, tFar ? tFar : tNoise);
-    bindTex(T_AUX, GL_TEXTURE_2D, tAux);
-    bindTex(T_GROUND, GL_TEXTURE_2D, tGround ? tGround : tNoise);
-    bindTex(T_CLASS, GL_TEXTURE_2D, tClass ? tClass : tNoise);
+    bindTex(T_FAR, GL_TEXTURE_2D_ARRAY, tFar ? tFar : tAlb);
+    bindTex(T_AUX, GL_TEXTURE_2D_ARRAY, tAux ? tAux : tLeaf);
+    bindTex(T_GROUND, GL_TEXTURE_2D_ARRAY, tGround ? tGround : tLeaf);
+    bindTex(T_CLASS, GL_TEXTURE_2D_ARRAY, tClass ? tClass : tLeaf);
     bindTex(T_IMPA, GL_TEXTURE_2D_ARRAY, tImpA ? tImpA : tLeaf);
     bindTex(T_IMPN, GL_TEXTURE_2D_ARRAY, tImpN ? tImpN : tLeaf);
     bindTex(T_FONT, GL_TEXTURE_2D, text.atlas);
-    bindTex(T_MINI, GL_TEXTURE_2D, tMini);
+    bindTex(T_MINI, GL_TEXTURE_2D, tMini[tMini[1] ? ui.whole : 0]);
     bindTex(T_HGT, GL_TEXTURE_2D, tHgt ? tHgt : tNoise);
     bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, tShadow);
     glBindSampler(T_SHADOWZ, plainRead);
     bindTex(T_ENV, GL_TEXTURE_2D, sky.env ? sky.env : tNoise);
     bindTex(T_CUBE, GL_TEXTURE_CUBE_MAP, tCube);
     bindTex(T_SEEN, GL_TEXTURE_3D, surround.seen);
-    bindTex(T_BOUNCE, GL_TEXTURE_2D, surround.bounce ? surround.bounce : tNoise);
+    bindTex(T_BOUNCE, GL_TEXTURE_2D_ARRAY, surround.bounce ? surround.bounce : tLeaf);
     bindTex(T_CLOUD, GL_TEXTURE_2D, sky.shadow ? sky.shadow : tNoise);
-    bindTex(T_GNDH, GL_TEXTURE_2D, surround.ground ? surround.ground : tNoise);
+    bindTex(T_GNDH, GL_TEXTURE_2D_ARRAY, surround.ground ? surround.ground : tLeaf);
     bindTex(T_TOWN, GL_TEXTURE_2D, surround.town ? surround.town : tNoise);
     bindTex(T_MOVES, GL_TEXTURE_2D, tMoves ? tMoves : tNoise);
 }
@@ -382,7 +389,7 @@ static vec3 lampHead(int t) { return t == I_LAMP ? vec3(1.78f, 8.2f, 0) : vec3(.
 // Every spot asks for its four nearest street lamps.
 void Renderer::placeLamps(const World& w) {
     constexpr int W = 512, LIST = 16;
-    const float cell = 2 * MAP_HALF / W, reach = 30;
+    constexpr float reach = 30;
     std::vector<vec4> at;
     for (int t : {I_LAMP, I_LAMP2})
         for (auto& c : w.chunks)
@@ -403,28 +410,35 @@ void Renderer::placeLamps(const World& w) {
         }
     elevationLights(w, at);
     if (at.size() > size_t(W * LIST)) at.resize(size_t(W * LIST));
-    std::vector<vec4> d(size_t(W) * (W + LIST), vec4{-1, -1, -1, -1});
+    std::vector<vec4> d(size_t(W) * (2 * W + LIST), vec4{-1, -1, -1, -1});
     std::copy(at.begin(), at.end(), d.begin());
-    std::vector<vec4> away(size_t(W) * W, vec4{1e9f, 1e9f, 1e9f, 1e9f});
-    for (size_t n = 0; n < at.size(); n++) {
-        const vec2 p = toMap({at[n].x, at[n].y, at[n].z});
-        const int i0 = int((p.x - reach + MAP_HALF) / cell), i1 = int((p.x + reach + MAP_HALF) / cell),
-                  j0 = int((p.y - reach + MAP_HALF) / cell), j1 = int((p.y + reach + MAP_HALF) / cell);
-        for (int j = std::max(0, j0); j <= std::min(W - 1, j1); j++)
-            for (int i = std::max(0, i0); i <= std::min(W - 1, i1); i++) {
-                float far =
-                    length(vec2((float(i) + .5f) * cell, (float(j) + .5f) * cell) - vec2(MAP_HALF, MAP_HALF) - p);
-                if (far > reach + cell) continue;
-                float *f = &away[size_t(j) * W + size_t(i)].x, *k = &d[size_t(j + LIST) * W + size_t(i)].x,
-                      who = float(n);
-                for (int s = 0; s < 4; s++)
-                    if (far < f[s]) std::swap(far, f[s]), std::swap(who, k[s]);
-            }
+    for (int sheet : {SHEET_TOWN, SHEET_WIDE}) {
+        const float half = SHEETS[sheet].half(), cell = 2 * half / W;
+        std::vector<vec4> away(size_t(W) * W, vec4{1e9f, 1e9f, 1e9f, 1e9f});
+        for (size_t n = 0; n < at.size(); n++) {
+            const vec2 p = toMap({at[n].x, at[n].y, at[n].z});
+            const int i0 = int((p.x - reach + half) / cell), i1 = int((p.x + reach + half) / cell),
+                      j0 = int((p.y - reach + half) / cell), j1 = int((p.y + reach + half) / cell);
+            for (int j = std::max(0, j0); j <= std::min(W - 1, j1); j++)
+                for (int i = std::max(0, i0); i <= std::min(W - 1, i1); i++) {
+                    float far = length(vec2((float(i) + .5f) * cell, (float(j) + .5f) * cell) - vec2(half, half) - p);
+                    if (far > reach + cell) continue;
+                    float *f = &away[size_t(j) * W + size_t(i)].x,
+                          *k = &d[size_t(j + LIST + W * sheet) * W + size_t(i)].x, who = float(n);
+                    for (int s = 0; s < 4; s++)
+                        if (far < f[s]) std::swap(far, f[s]), std::swap(who, k[s]);
+                }
+        }
     }
-    tLamps = tex2D({GL_RGBA32F, GL_RGBA, GL_FLOAT, false}, W, W + LIST, d.data());
+    tLamps = tex2D({GL_RGBA32F, GL_RGBA, GL_FLOAT, false}, W, 2 * W + LIST, d.data());
 }
 
-void Renderer::upload(World& w) {
+void Renderer::takeSurfaces(World& w) {
+    if (!gSurf.vao) gSurf = makeMesh(w.surf);
+}
+void Renderer::takeTown(World& w) {
+    takeSurfaces(w);
+    if (gTer.vao) return;
     glGenVertexArrays(1, &gTer.vao);
     glBindVertexArray(gTer.vao);
     glGenBuffers(1, &gTer.vbo);
@@ -438,19 +452,62 @@ void Renderer::upload(World& w) {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gTer.ibo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(w.ti.size() * 4), w.ti.data(), GL_STATIC_DRAW);
     glBindVertexArray(0);
-    gSurf = makeMesh(w.surf);
+    w.tv = {};
+    w.ti = {};
     gStat = makeMesh(w.stat);
     gWater = makeMesh(w.water);
+}
+void Renderer::upload(World& w) {
+    for (int k = 0; uploadPart(w, k); k++) {}
+}
+bool Renderer::uploadPart(World& w, int k) {
+    settle();
+    switch (k) {
+        case 0: takeTown(w); return true;
+        case 1: placeThings(w); return true;
+        case 2: placePeople(); return true;
+        case 3: writeNames(w); return true;
+        case 4: layGround(w); return true;
+        case 5: {
+            float tall[I_COUNT], wide[I_COUNT];
+            for (int t = 0; t < I_COUNT; t++) tall[t] = props[t].tall, wide[t] = props[t].wide;
+            surround.build(w, tall, wide, q.seen);
+            return true;
+        }
+        default:
+            placeLamps(w);
+            farCountry(w);
+            settle();
+            return false;
+    }
+}
+void Renderer::placeThings(const World& w) {
     glGenBuffers(1, &bInst);
     glBindBuffer(GL_ARRAY_BUFFER, bInst);
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(w.inst.size() * sizeof(Inst)), w.inst.data(), GL_STATIC_DRAW);
+    std::vector<Inst> trees;
+    for (auto& c : w.chunks) {
+        const uint32_t from = uint32_t(trees.size());
+        for (int t = 0; t < I_SHRUB; t++)
+            for (uint32_t i = c.inst[size_t(t)].first, e = i + c.inst[size_t(t)].count; i < e; i++) {
+                trees.push_back(w.inst[i]);
+                trees.back().a = 0;
+                trees.back().b = float(t);
+            }
+        farTrees.push_back({from, uint32_t(trees.size()) - from});
+    }
+    glGenBuffers(1, &bFar);
+    glBindBuffer(GL_ARRAY_BUFFER, bFar);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(trees.size() * sizeof(Inst)), trees.data(), GL_STATIC_DRAW);
     for (GLuint* b : {&bMove, &bPick, &bTile}) glGenBuffers(1, b);
     traffic.build(w);
     walkers.build(w, people);
     glGenBuffers(1, &bFolk);
+}
+void Renderer::placePeople() {
     glActiveTexture(GL_TEXTURE0);
-    tMoves =
-        tex2D({GL_RGBA32F, GL_RGBA, GL_FLOAT, false}, PEOPLE_BONES * 3, PEOPLE_BODIES * MOVES, people.moves.data());
+    tMoves = tex2D({GLenum(LIGHT ? GL_RGBA16F : GL_RGBA32F), GL_RGBA, GL_FLOAT, false}, PEOPLE_BONES * 3,
+                   PEOPLE_BODIES * MOVES, people.moves.data());
     for (size_t f = 0; f < people.figures.size(); f++)
         for (int l = 0; l < 3; l++) {
             GpuMesh& g = folk[f][l];
@@ -477,6 +534,8 @@ void Renderer::upload(World& w) {
     people.moves = {};
     for (auto& f : people.figures)
         for (int l = 0; l < 3; l++) f.v[l] = {}, f.i[l] = {};
+}
+void Renderer::writeNames(World& w) {
     glGenVertexArrays(1, &gWire.vao);
     glBindVertexArray(gWire.vao);
     glGenBuffers(1, &gWire.vbo);
@@ -485,6 +544,7 @@ void Renderer::upload(World& w) {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, (void*)0);
     gWire.count = GLsizei(w.wires.size());
+    w.wires = {};
     // street names lie flat on the road
     struct T {
         vec3 p;
@@ -542,39 +602,45 @@ void Renderer::upload(World& w) {
         if (board) boards = GLsizei(tv.size());
     }
     letters(gSign, tv);
-    const int N = World::GROUND_N;
+}
+void Renderer::layGround(World& w) {
     glActiveTexture(GL_TEXTURE0);
-    tGround = tex2D({GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, N, N, w.groundRGBA.data(), true);
-    tClass = tex2D({GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, false}, N, N, w.groundKind.data());
-    std::vector<uint8_t> aux(size_t(N) * N * 4, 0);
-    Raster<uint8_t> prov(N, MAP_CELL, 0);
-    for (auto& b : w.buildings) {
-        Poly p;
-        for (auto& r : toPolys(inflate({toPath(b.fp)}, 1.6f, true)))
-            prov.fill(r, [&](uint8_t& c, int, int) { c = std::max<uint8_t>(c, b.seen || b.landmark ? 255 : 128); });
-    }
-    for (int j = 0; j < N; j++)
-        for (int i = 0; i < N; i++) {
-            size_t k = size_t(j) * N + size_t(i);
-            aux[k * 4 + 1] = uint8_t(clampv(w.ter.at(prov.centre(i, j)), 0.f, 255.f));
-            aux[k * 4 + 2] = prov.d[k];
+    const int N = SHEET_N;
+    tGround = texLayers(GL_TEXTURE_2D_ARRAY, {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, N, N, 2);
+    texParams(GL_TEXTURE_2D_ARRAY, true, true, false, true);
+    tClass = texLayers(GL_TEXTURE_2D_ARRAY, {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, false}, N, N, 2);
+    tAux = texLayers(GL_TEXTURE_2D_ARRAY, {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, false}, N, N, 2);
+    auto layer = [&](GLuint t, int k, const std::vector<uint8_t>& d) {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, t);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, std::min(k, SHEET_WIDE), SHEETS[k].n, SHEETS[k].n, 1, GL_RGBA,
+                        GL_UNSIGNED_BYTE, d.data());
+    };
+    for (int sheet = 0; sheet < SHEET_COUNT; sheet++) {  // the small ones go into a corner of the wide one
+        const int N = SHEETS[sheet].n;
+        const World::Ground& gr = w.grounds[size_t(sheet)];
+        layer(tGround, sheet, gr.rgba);
+        layer(tClass, sheet, gr.kind);
+        std::vector<uint8_t> aux(size_t(N) * N * 4, 0);
+        Raster<uint8_t> prov(N, gr.use.cell, 0, gr.use.mid);
+        for (auto& b : w.buildings) {
+            Poly p;
+            for (auto& r : toPolys(inflate({toPath(b.fp)}, 1.6f, true)))
+                prov.fill(r, [&](uint8_t& c, int, int) { c = std::max<uint8_t>(c, b.seen || b.landmark ? 255 : 128); });
         }
-    glDeleteTextures(1, &tAux);
-    tAux = tex2D(RGBA8, N, N, aux.data());
-    tHgt = tex2D({GL_RG8, GL_RG, GL_UNSIGNED_BYTE, false}, Terrain::N, Terrain::N, w.heights.data());
-    glDeleteTextures(1, &tMini);
-    TexSpec small = RGBA8;
-    small.mips = true;
-    tMini = tex2D(small, World::MINI_N, World::MINI_N, w.miniRGBA.data(), true);
-    float tall[I_COUNT], wide[I_COUNT];
-    for (int t = 0; t < I_COUNT; t++) tall[t] = props[t].tall, wide[t] = props[t].wide;
-    surround.build(w, tall, wide, q.seen);
-    {  // where blades can grow, a metre wider than the shader needs it, and the same in larger squares
+        for (int j = 0; j < N; j++)
+            for (int i = 0; i < N; i++) {
+                const size_t k = size_t(j) * N + size_t(i);
+                if (!prov.d[k]) continue;
+                aux[k * 4 + 1] = uint8_t(clampv(w.ter.at(prov.centre(i, j)) / 2, 0.f, 255.f));
+                aux[k * 4 + 2] = prov.d[k];
+            }
+        layer(tAux, sheet, aux);
+        // where blades can grow, a cell wider than the shader needs it, and the same in larger squares
         std::vector<uint8_t> can(size_t(N) * N, 0), a(size_t(N) * N, 0);
         static const bool GREEN[] = {true,  true, true, true, false, true,  false,
                                      false, true, true, true, true,  false, true};
         for (size_t k = 0; k < can.size(); k++) {
-            const uint8_t* g = &w.groundKind[k * 4];
+            const uint8_t* g = &gr.kind[k * 4];
             can[k] = g[0] < std::size(GREEN) && GREEN[g[0]] && g[2] < 235 && g[3] < 235;
         }
         for (int j = 1; j + 1 < N; j++)
@@ -582,34 +648,39 @@ void Renderer::upload(World& w) {
                 const size_t k = size_t(j) * N + size_t(i);
                 a[k] = can[k] | can[k - 1] | can[k + 1] | can[k - size_t(N)] | can[k + size_t(N)];
             }
-        turf = {a};
-        for (int n = N / 2; turf.size() < 4; n /= 2) {
+        auto& levels = turf[sheet];
+        levels = {a};
+        for (int n = N / 2; levels.size() < 4; n /= 2) {
             std::vector<uint8_t> b(size_t(n) * size_t(n));
-            const std::vector<uint8_t>& f = turf.back();
+            const std::vector<uint8_t>& f = levels.back();
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++) {
                     const size_t k = size_t(j) * 2 * size_t(n) * 2 + size_t(i) * 2;
                     b[size_t(j) * size_t(n) + size_t(i)] =
                         f[k] | f[k + 1] | f[k + size_t(n) * 2] | f[k + size_t(n) * 2 + 1];
                 }
-            turf.push_back(std::move(b));
+            levels.push_back(std::move(b));
         }
     }
-    placeLamps(w);
-    tFar =
-        tex2D({GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, World::FAR_N, World::FAR_N, w.farRGBA.data());
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tGround);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    tHgt = tex2D({GL_RG8, GL_RG, GL_UNSIGNED_BYTE, false}, Terrain::N, Terrain::N, w.heights.data());
+    glDeleteTextures(1, &tMini[0]);
+    TexSpec small = RGBA8;
+    small.mips = true;
+    for (size_t k = 0; k < 2; k++) tMini[k] = tex2D(small, w.minis[k].n, w.minis[k].n, w.minis[k].rgba.data(), true);
+}
+void Renderer::farCountry(World& w) {
+    constexpr int F = World::FAR_N;
+    tFar = texLayers(GL_TEXTURE_2D_ARRAY, {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, true, true}, F, F, 2);
+    texParams(GL_TEXTURE_2D_ARRAY, true, true, false, true);
+    for (int k = 0; k < 2; k++)
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, k, F, F, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                        w.farRGBA[size_t(k)].data());
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
     w.farRGBA = {};
-    w.tv = {};
-    w.ti = {};
-    w.surf = Mesh();
-    w.stat = Mesh();
-    w.water = Mesh();
-    standing = std::move(w.inst);
-    w.inst = {};
-    w.wires = {};
-    w.groundRGBA = {};
-    w.groundKind = {};
-    w.miniRGBA = {};
+    w.grounds.clear();
+    for (auto& m : w.minis) m.rgba = {};
     w.heights = {};
 }
 
@@ -700,6 +771,7 @@ void Renderer::common(const Program& p, const mat4& vp, vec3 eye, const Env& e, 
         glUniform4fv(p.loc("uBeamD"), GLsizei(beamTo.size()), &beamTo[0].x);
     }
     p.set("uShTexel", vec4{shTexel[0], shTexel[1], shTexel[2], shTexel[3]});
+    if (post.plain) p.set("uHaze", vec4{q.post.haze, q.post.hazeBase, q.post.hazeThick, q.post.hazeGlow});
     glUniform3fv(p.loc("uTexAvg"), TEX_LAYERS, &texAvg[0].x);
 }
 static_assert(sizeof(Mover) == 48 && sizeof(Shown) == 48 && sizeof(Inst) == 32);
@@ -721,9 +793,12 @@ static void turn(const Program& p, CarType t) {  // the axles, for the wheels
     p.set("uAxle", vec3(f.front, f.rear, f.radius));
 }
 void Renderer::pick(const World& w, const std::vector<int>& vis, const Planes& pl, vec3 eye, For use, float far) {
-    static std::vector<Inst> by[I_COUNT][4];
+    static std::vector<Inst> by[I_COUNT][4], pictures;
     for (auto& t : by)
         for (auto& l : t) l.clear();
+    pictures.clear();
+    static Runs far_;
+    far_.r.clear();
     const bool dark = use == For::Shadow, mirror = use == For::Mirror;
     struct Kind {
         float reach, up, cut[4];  // size, height of the middle, where each level ends
@@ -747,12 +822,14 @@ void Renderer::pick(const World& w, const std::vector<int>& vis, const Planes& p
     for (int c : vis) {
         const Chunk& ch = w.chunks[size_t(c)];
         const float nearest = distBox(eye, ch);
-        for (int t = 0; t < I_COUNT; t++) {
+        const bool away = nearest * .92f > far;  // nothing but pictures of its trees
+        if (away) far_.add(farTrees[size_t(c)]);
+        for (int t = away ? I_SHRUB : 0; t < I_COUNT; t++) {
             const Range& r = ch.inst[size_t(t)];
             const Kind& k = kind[t];
             if (!r.count || (t >= I_SHRUB && nearest * .92f > std::max(k.cut[2], k.cut[3]))) continue;
             for (uint32_t i = r.first; i < r.first + r.count; i++) {
-                const Inst& o = standing[i];
+                const Inst& o = w.inst[i];
                 const float s = k.car ? 1.f : o.s, h = o.p.x * .37f + o.p.z * .71f;
                 // neighbours do not change their level at the same step
                 const float d = length(o.p - eye) * (.92f + .16f * (h - std::floor(h)));
@@ -760,26 +837,33 @@ void Renderer::pick(const World& w, const std::vector<int>& vis, const Planes& p
                 if (l == 3 && t >= I_SHRUB && d > k.cut[3]) continue;
                 if (!k.tree && !k.car) l = 0;
                 if (!pl.holds(o.p + vec3(0, k.up * s, 0), k.reach * s, dark)) continue;
-                by[t][l].push_back(o);
-                if (k.tree) by[t][l].back().a = 0;
+                std::vector<Inst>& to_ = l == 3 && t < I_SHRUB ? pictures : by[t][l];
+                to_.push_back(o);
+                if (k.tree) to_.back().a = 0, to_.back().b = float(t);
                 // where the next model of a tree takes over both are drawn for a few metres, each a part of the dots
                 if (!k.tree || use != For::Picture || l > 2) continue;
                 const float to = k.cut[l], part = (d / to - .88f) / .12f;
                 if (part < .02f) continue;
                 by[t][l].back().a = std::min(part, .98f);
-                if (t == I_SHRUB && l == 2) continue;
-                by[t][l + 1].push_back(o);
-                by[t][l + 1].back().a = -std::min(part, .98f);
+                if (l == 2 && t >= I_SHRUB) continue;
+                std::vector<Inst>& on = l == 2 ? pictures : by[t][l + 1];
+                on.push_back(o);
+                on.back().a = -std::min(part, .98f);
+                on.back().b = float(t);
             }
         }
     }
     static std::vector<Inst> all;
     all.clear();
-    if (!dark)  // the near ones first: they hide others, which then cost nothing
+    if (!dark) {  // the near ones first: they hide others, which then cost nothing
+        auto sort = [&](std::vector<Inst>& v) {
+            std::sort(v.begin(), v.end(),
+                      [&](const Inst& a, const Inst& b) { return length(a.p - eye) < length(b.p - eye); });
+        };
         for (int t = 0; t < I_TREES; t++)
-            for (auto& v : by[t])
-                std::sort(v.begin(), v.end(),
-                          [&](const Inst& a, const Inst& b) { return length(a.p - eye) < length(b.p - eye); });
+            for (auto& v : by[t]) sort(v);
+        sort(pictures);
+    }
     auto put = [&](const std::vector<Inst>& v) {
         const Range r{uint32_t(all.size()), uint32_t(v.size())};
         all.insert(all.end(), v.begin(), v.end());
@@ -788,6 +872,8 @@ void Renderer::pick(const World& w, const std::vector<int>& vis, const Planes& p
     for (int t = 0; t < I_COUNT; t++) {
         for (int l = 0; l < 4; l++) picked.lod[t][l] = put(by[t][l]);
     }
+    picked.near = put(pictures);
+    picked.far = far_.r;
     if (all.empty()) return;
     glBindBuffer(GL_ARRAY_BUFFER, bPick);
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(all.size() * sizeof(Inst)), all.data(), GL_STREAM_DRAW);
@@ -812,17 +898,19 @@ void Renderer::instances(const Program& p, bool shadow) {
 }
 void Renderer::impostors(const Program& p) {
     p.set("uLod", vec2(0, 1e9f));
+    vec2 box[I_SHRUB];
+    for (int t = 0; t < I_SHRUB; t++) box[t] = props[t].box;
+    glUniform2fv(p.loc("uBox"), I_SHRUB, &box[0].x);
     glBindVertexArray(vEmpty);
-    for (int t = 0; t < I_SHRUB; t++) {
-        const Range& x = picked.lod[t][3];
-        if (!x.count) continue;
-        p.set("uBox", props[t].box);
-        p.set("uLayer", float(t * 4));
-        instPointers(bPick, x.first);
+    auto draw = [&](GLuint from, const Range& x) {
+        if (!x.count) return;
+        instPointers(from, x.first);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(x.count));
         drawn++;
         trisDrawn += 2 * x.count;
-    }
+    };
+    draw(bPick, picked.near);
+    for (const Range& x : picked.far) draw(bFar, x);
 }
 // Grass round the camera, in squares of eight by eight plants: only those that lie in the picture and on a lawn.
 void Renderer::lawn(const World& w, const Camera& c, const Planes& pl, const View& v, float height) {
@@ -844,18 +932,19 @@ void Renderer::lawn(const World& w, const Camera& c, const Planes& pl, const Vie
         const Field& g = q.level > 1 ? best[k] : usual[k];
         const float T = g.field.x * 8, half = T / 2 * 1.42f;
         const int R = int(std::ceil(g.field.z / T)), i0 = int(std::floor(here.x / T)), j0 = int(std::floor(here.y / T));
-        size_t level = 0;
-        while (level + 1 < turf.size() && float(1 << level) < T * .7f) level++;
-        const float cell = MAP_CELL * float(1 << level);
-        const int N = World::GROUND_N >> level;
         auto grows = [&](vec2 a, vec2 b) {
-            const int x0 = std::max(0, int((a.x + MAP_HALF) / cell)),
-                      x1 = std::min(N - 1, int((b.x + MAP_HALF) / cell)),
-                      y0 = std::max(0, int((a.y + MAP_HALF) / cell)),
-                      y1 = std::min(N - 1, int((b.y + MAP_HALF) / cell));
+            const int sheet = sheetAt(a) == sheetAt(b) ? sheetAt(a) : SHEET_WIDE;
+            const float half = SHEETS[sheet].half();
+            size_t level = 0;
+            while (level < 3 && SHEETS[sheet].cell * float(1 << level) < T * .7f) level++;
+            const float cell = SHEETS[sheet].cell * float(1 << level);
+            a = a - SHEETS[sheet].mid, b = b - SHEETS[sheet].mid;
+            const int N = SHEETS[sheet].n >> level, x0 = std::max(0, int((a.x + half) / cell)),
+                      x1 = std::min(N - 1, int((b.x + half) / cell)), y0 = std::max(0, int((a.y + half) / cell)),
+                      y1 = std::min(N - 1, int((b.y + half) / cell));
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
-                    if (turf[level][size_t(y) * size_t(N) + size_t(x)]) return true;
+                    if (turf[sheet][level][size_t(y) * size_t(N) + size_t(x)]) return true;
             return false;
         };
         tiles.clear();
@@ -891,59 +980,84 @@ static GpuMesh withGlass(Mesh& m) {
     return g;
 }
 
-size_t Renderer::prepare(const World& w) {
-    size_t bytes = 0;
-    if (q.level < 1) return 0;  // phones have better uses for their memory
-    Mesh m;
+std::vector<std::pair<float, int>> Renderer::around(const World& w, vec3 eye, float reach) const {
+    std::vector<std::pair<float, int>> out;
     for (size_t c = 0; c < w.chunks.size(); c++) {
-        if (!w.chunks[c].used || w.chunks[c].buildings.empty()) continue;
-        w.buildDetail(int(c), m);
-        bytes += m.v.size() * sizeof(Vertex) + m.i.size() * 4;
-        made[int(c)] = withGlass(m);
+        const Chunk& k = w.chunks[c];
+        if (!k.used || (k.buildings.empty() && k.lots.empty() && k.fences.empty())) continue;
+        if (const float d = distBox(eye, k); d < reach) out.push_back({d, int(c)});
     }
-    return bytes;
+    std::sort(out.begin(), out.end());
+    return out;
+}
+void Renderer::keep(int chunk, Mesh& m) {
+    GpuMesh& g = made[chunk];
+    if (g.vao) return;
+    g = withGlass(m);
+    g.used = frame;
+    g.bytes = m.v.size() * sizeof(Vertex) + m.i.size() * 4;
+    madeBytes += g.bytes;
+}
+size_t Renderer::prepare(const World& w, vec3 eye) {
+    ordered.resize(w.chunks.size(), 0);
+    const auto want = around(w, eye, q.detail + (q.level < 1 ? 0.f : 90.f));
+    std::vector<Mesh> m(want.size());
+    parallel(int(want.size()), [&](int k) {
+        for (size_t part = 0; w.detailPart(want[size_t(k)].second, part, m[size_t(k)]); part++) {}
+    });
+    for (size_t k = 0; k < want.size(); k++) {
+        ordered[size_t(want[k].second)] = 1;
+        keep(want[k].second, m[k]);
+        m[k] = {};
+    }
+    return madeBytes;
+}
+Chore Renderer::next(const World& w, vec3 eye) {
+    // as far ahead as somebody gets while a few of them are made
+    for (auto& [d, c] : around(w, eye, q.detail + (q.level < 1 ? 60.f : 260.f))) {
+        if (std::exchange(ordered[size_t(c)], 1)) continue;
+        return [this, &w, c = c, part = size_t(0), m = std::make_shared<Mesh>()]() mutable {
+            if (w.detailPart(c, part++, *m)) return true;
+            tray.put({c, std::move(*m)});
+            return false;
+        };
+    }
+    return nullptr;
 }
 
 void Renderer::updateDetail(const World& w, vec3 eye, float ground, bool all) {
-    float R = q.detail;
-    if (eye.y - ground > R) R = 0;
-    std::vector<std::pair<float, int>> want;
-    if (R > 0)
-        for (size_t c = 0; c < w.chunks.size(); c++)
-            if (w.chunks[c].used && (!w.chunks[c].buildings.empty())) {
-                float d = distBox(eye, w.chunks[c]);
-                if (d < R) want.push_back({d, int(c)});
-            }
-    std::sort(want.begin(), want.end());
+    const float R = eye.y - ground > q.detail ? 0 : q.detail;
+    if (all) prepare(w, eye);
+    std::pair<int, Mesh> t;
+    for (size_t sent = madeBytes; madeBytes - sent < (6u << 20) && tray.take(t);) keep(t.first, t.second);
     auto changed = [&](float away) {  // the shadows of that place are due again, in the squares that reach so far
         for (int k = 0; k < 3; k++)
             if (away < squares[k].radius * 2 + 80) squares[k].stamp = 0;
     };
-    int budget = all ? 1 << 20 : 2;
-    Mesh m;
-    for (auto& k : want) {
-        auto i = detail.find(k.second);
-        if (i != detail.end()) {
-            i->second.used = frame;
-            continue;
-        }
-        if (budget-- <= 0) break;
-        GpuMesh g;
-        if (const auto ready = made.find(k.second); ready != made.end()) g = ready->second;
-        else {
-            w.buildDetail(k.second, m);
-            g = withGlass(m);
-        }
-        g.used = frame;
-        detail[k.second] = g;
-        changed(k.first);
+    for (auto& [d, c] : around(w, eye, R)) {
+        const auto g = made.find(c);
+        if (g == made.end()) continue;
+        g->second.used = frame;
+        if (detail.insert({c, g->second}).second) changed(d);
+        else detail[c].used = frame;
     }
     for (auto i = detail.begin(); i != detail.end();) {
         if (i->second.used + 90 < frame) {
             changed(distBox(eye, w.chunks[size_t(i->first)]));
-            if (!made.count(i->first)) freeMesh(i->second);
             i = detail.erase(i);
         } else ++i;
+    }
+    // what has not been looked at for the longest time makes room
+    const size_t room = LIGHT ? 32u << 20 : q.level > 1 ? 640u << 20 : q.level ? 384u << 20 : 96u << 20;
+    while (madeBytes > room) {
+        auto old = made.end();
+        for (auto i = made.begin(); i != made.end(); ++i)
+            if (!detail.count(i->first) && (old == made.end() || i->second.used < old->second.used)) old = i;
+        if (old == made.end()) break;
+        madeBytes -= old->second.bytes;
+        ordered[size_t(old->first)] = 0;
+        freeMesh(old->second);
+        made.erase(old);
     }
 }
 
@@ -961,7 +1075,7 @@ void Renderer::shadows(const World& w, const Camera& c, float ground, bool all) 
     bool begun = false;
     for (int k = 0; k < 4; k++, r *= k == 3 ? 6.f : 3.9f) {
         const bool whole = r > 1100 || k == 3;
-        const float rad = whole ? 2300.f : r;
+        const float rad = whole ? MODEL_RADIUS + 40 : r;
         vec3 mid = whole ? vec3(0, w.ter.lo + 60, 0) : vec3(c.eye.x, ground + std::min(h, 12.f) * .5f, c.eye.z);
         const float step = rad * .12f;
         vec4 m = V.mul(mid);
@@ -972,7 +1086,9 @@ void Renderer::shadows(const World& w, const Camera& c, float ground, bool all) 
         }
         const vec3 at(m.x, m.y, m.z);
         Square& s = squares[k];
-        const bool fresh = s.radius == rad && length(s.centre - at) < .01f && s.stamp && dot(s.sun, L) > .9999999f;
+        // the widest one shows everything that throws a shadow, so it takes its time while the clock runs
+        const bool fresh = s.radius == rad && length(s.centre - at) < .01f && s.stamp &&
+                           dot(s.sun, L) > (k == 3 ? .999998f : .9999999f);
         if (fresh || (budget <= 0 && s.radius > 0)) continue;
         budget--;
         s.radius = rad;
@@ -1046,6 +1162,14 @@ void Renderer::shadows(const World& w, const Camera& c, float ground, bool all) 
     glViewport(vp[0], vp[1], vp[2], vp[3]);
     bindTex(T_SHADOW, GL_TEXTURE_2D_ARRAY, tShadow);
     bindTex(T_SHADOWZ, GL_TEXTURE_2D_ARRAY, tShadow);
+}
+
+void Renderer::pass(const World& w, const Camera& c, const Env& e, float time, float dt) {
+    const vec2 me = toMap(c.eye);
+    const float height = std::max(.5f, c.eye.y - w.ter.at(me));
+    traffic.step(w, c.eye, height, e.hours, dt, false, walkers.crossing);
+    walkers.step(w, {c.eye, height, e.hours, time, dt, e.month, q.crowd, e.onFoot ? &me : nullptr, false},
+                 traffic.bodies);
 }
 
 // Moves cars and people and draws what they shade.
@@ -1383,6 +1507,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     }
     glBindVertexArray(gStat.vao);
     trisDrawn += st.draw();
+    if (warm <= 3) return;
     part(P_THINGS);
     common(pObjI, v.moved, c.eye, e, time, number);
     pick(w, vis, pl, c.eye, For::Picture, q.treeMid);
@@ -1393,6 +1518,7 @@ void Renderer::solid(const World& w, const Camera& c, const Env& e, const View& 
     common(pImp, v.moved, c.eye, e, time, number);
     pImp.set("uOrtho", 0);
     impostors(pImp);
+    if (warm <= 4) return;
     part(P_GRASS);
     if (height < 20 && q.grass) {
         common(pGrass, v.moved, c.eye, e, time, number);
@@ -1524,6 +1650,12 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
               H = std::max(1, int(std::lround(float(outH) * share)));
     GLint out;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &out);
+    if (warm < 99) {
+        static const char* const PART[] = {"sky", "shadows", "houses", "things", "ground", "air", "finish"};
+        if (++warm > 8) warm = 99;
+        else if (warm < 8) note(("picture: " + std::string(PART[warm - 1])).c_str());
+        else note("picture: whole");
+    }
     frame++;
     drawn = 0;
     trisDrawn = 0;
@@ -1540,6 +1672,13 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     light.dir = sun.dir;
     light.colour = sky.air.sun;
     if (!offline || first) surround.light(light.dir, light.colour, sky.air.skyE);
+    auto enough = [&](int k) {  // while the first pictures are put together
+        if (warm > k) return false;
+        glBindFramebuffer(GL_FRAMEBUFFER, GLuint(out));
+        settle();
+        return true;
+    };
+    if (enough(1)) return;
     // morning mist lies low, summer haze reaches higher
     const float mist = smoothst(15, 3, sun.elevation) * (e.hours < 13 ? 1.f : .4f);
     PostSettings& s = q.post;
@@ -1550,7 +1689,7 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
 
     float ground = w.ter.at(toMap(c.eye)), h = std::max(.5f, c.eye.y - ground), asp = float(W) / float(H);
     if (const float away = length(toMap(c.eye)) - float(MODEL_RADIUS); away > 0) h = std::max(h, away + 10);
-    if (!offline || first) updateDetail(w, c.eye, ground, offline);
+    if (!offline || first) updateDetail(w, c.eye, ground, offline || patient);
     View v;
     v.eye = c.eye;
     v.dir = c.dir();
@@ -1564,29 +1703,39 @@ void Renderer::draw(const World& w, const Camera& c, const Env& e, int outW, int
     viewProj = v.plain = P * V;
     if (offline || post.blended == 0) was = v.plain, timeWas = time;
     const int turn = offline ? post.blended : int(frame);
-    const vec2 j = post.shift(turn);
+    const vec2 j = post.plain ? vec2(0, 0) : post.shift(turn);
     P.m[8] += j.x * 2 / W;
     P.m[9] += j.y * 2 / H;
     v.moved = P * V;
     v.inverse = inverse(v.moved);
-    const float number = float(turn % 64);
+    const float number = post.plain ? 0.f : float(turn % 64);
 
     bindTextures();
     if (!offline || first) {
-        shadows(w, c, ground, offline);
+        if (q.spare < 2) shadows(w, c, ground, offline);
         drivers(w, c, e, ground, h, time, dt, offline);
         part(P_MIRROR);
         if (q.probe && h < 90) mirror(w, c, e, time, offline);
         else cubeDone = 0;
     }
+    if (enough(2)) return;
     part(P_HOUSES);
     post.open(W, H);
     bindTextures();
     solid(w, c, e, v, time, h, number);
+    if (enough(5)) return;
+    if (post.plain) {
+        veils(w, c, e, v, H, time, h);
+        if (!enough(6)) post.show(s, GLuint(out), outW, outH, night);
+        was = v.plain;
+        timeWas = time;
+        return bindTextures();
+    }
     part(P_AIR);
     post.light(v, s, light, tShadow, shM, sky.env, number);
     bindTextures();
     veils(w, c, e, v, H, time, h);
+    if (enough(6)) return;
     part(P_FINISH);
     post.finish(v, s, GLuint(out), outW, outH, dt, offline, night, number);
     was = v.plain;

@@ -5,18 +5,27 @@ namespace vv {
 void Traffic::build(const World& w) {
     out.assign(w.rv.size(), {});
     span.assign(w.rv.size(), 0);
-    starts.clear();
-    pieces = 0;
-    std::vector<Berth> still;  // parked cars: the lanes lead past them
+    patches.assign(w.chunks.size(), {});
+    near.clear();
+    // parked cars: the lanes lead past them
+    constexpr float G = 16;
+    constexpr int GN = int(2 * MODEL_RADIUS / G) + 1;
+    std::vector<std::vector<Berth>> still(size_t(GN) * GN);
+    auto cell = [&](float v) { return clampv(int((v + MODEL_RADIUS) / G), 0, GN - 1); };
     for (int t = 0; t < CAR_TYPES; t++)
         for (auto& c : w.chunks)
-            for (uint32_t i = c.inst[size_t(I_CARS + t)].first, k = 0; k < c.inst[size_t(I_CARS + t)].count; k++)
-                still.push_back(berthOf(CarType(t), toMap(w.inst[i + k].p), w.inst[i + k].yaw));
+            for (uint32_t i = c.inst[size_t(I_CARS + t)].first, k = 0; k < c.inst[size_t(I_CARS + t)].count; k++) {
+                const Berth b = berthOf(CarType(t), toMap(w.inst[i + k].p), w.inst[i + k].yaw);
+                still[size_t(cell(b.c.y)) * GN + size_t(cell(b.c.x))].push_back(b);
+            }
     auto free = [&](vec2 a, vec2 b, float side) {
         const vec2 d = normalize(b - a), m = (a + b) / 2;
         const Berth lane{m + perpR(d) * side, d, length(b - a) / 2 + .4f, 1.f};
-        for (auto& s : still)
-            if (length(s.c - m) < lane.l + 8 && lane.meets(s, 0)) return false;
+        const float R = lane.l + 8;
+        for (int j = cell(m.y - R); j <= cell(m.y + R); j++)
+            for (int i = cell(m.x - R); i <= cell(m.x + R); i++)
+                for (auto& s : still[size_t(j) * GN + size_t(i)])
+                    if (length(s.c - m) < R && lane.meets(s, 0)) return false;
         return true;
     };
     constexpr float SHUT = 99;
@@ -72,8 +81,9 @@ void Traffic::build(const World& w) {
                     if (shut[way]) continue;
                     const int a = o.v[k + size_t(way)], b = o.v[k + size_t(1 - way)];
                     out[size_t(a)].push_back({b, int(r), lane[way][k], limit});
-                    if (way == 0 || shut[0]) pieces++;
-                    for (int q = o.cls <= RC::Tertiary ? 3 : 1; q > 0; q--) starts.push_back(a);
+                    Patch& here = patches[size_t(w.chunkOf(w.rv[size_t(a)].p))];
+                    if (way == 0 || shut[0]) here.pieces++;
+                    for (int q = o.cls <= RC::Tertiary ? 3 : 1; q > 0; q--) here.starts.push_back(a);
                 }
             i = e;
         }
@@ -125,7 +135,10 @@ bool Traffic::place(const World& w, Car& c, vec2 eye, float nearest, float farth
         c.tint = .03f;
     }
     for (int t = 0; t < 40; t++) {
-        const int a = starts[size_t(g.irange(0, int(starts.size()) - 1))];
+        int x = g.irange(0, near.back().first - 1);
+        size_t k = 0;
+        while (near[k].first <= x) k++;
+        const int a = near[k].second->starts[size_t(x - (k ? near[k - 1].first : 0))];
         const float l = length(w.rv[size_t(a)].p - eye);
         if (l < nearest || l > farthest || out[size_t(a)].empty()) continue;
         c.way = {a};
@@ -334,13 +347,24 @@ void Traffic::step(const World& w, vec3 eye, float height, float hours, float dt
                    const std::vector<OnFoot>& people) {
     for (auto& k : cars) k.clear();
     bodies.clear();
-    if (starts.empty()) return;
     const vec2 at = toMap(eye);
     const float reach = clampv(520 + height * 4, 520.f, 1900.f),
                 busy = lerp(.22f, 1.f, smoothst(5.5f, 8.f, hours) * smoothst(24.f, 20.5f, hours));
+    near.clear();
+    int starts = 0, pieces = 0;
+    for (size_t k = 0; k < patches.size(); k++)
+        if (!patches[k].starts.empty() && length((w.chunks[k].lo + w.chunks[k].hi) / 2 - at) < reach + CH * .3f) {
+            near.push_back({starts += int(patches[k].starts.size()), &patches[k]});
+            pieces += patches[k].pieces;
+        }
+    if (near.empty()) {
+        all.clear();
+        return;
+    }
     const float room = float(pieces) * 8 / 95;  // no more than one car on every 95 m of street
     const size_t n = size_t(std::min(room, lerp(90.f, 210.f, smoothst(520, 1900, reach))) * busy);
-    const bool first = all.empty() || still;
+    const bool first = !begun || still;
+    begun = true;
     if (first) {
         g = Rng(uint64_t(2025 + int(at.x) * 31 + int(at.y)));
         all.assign(n, {});

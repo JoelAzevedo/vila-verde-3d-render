@@ -858,7 +858,7 @@ bool isStanding(const Drawn& d) {
 
 void placeModel(Mesh& m, const std::string& model, vec2 p, float turn, float z, bool detail, const GeoFeature* f) {
     const Site s(m, p, turn, z, detail);
-    if (roadside(s, model, f) || streetThing(s, model, f)) return;
+    if (roadside(s, model, f) || streetThing(s, model, f) || alivioThing(s, model)) return;
     auto num = [&](const char* key, float usual) { return f ? f->num(key, usual) : usual; };
     if (model == "phone box") phoneBox(s);
     if (model == "war memorial") warMemorial(s);

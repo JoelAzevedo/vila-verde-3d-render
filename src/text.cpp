@@ -1,4 +1,6 @@
 #include "text.h"
+
+#include "terrain.h"
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 namespace vv {
@@ -145,10 +147,12 @@ void Ui::shade(float x, float y, float w, float h, float soft, Color c) {
 void Ui::minimap(float cx, float cy, float r, vec2 c, float m, float head, float H) {
     vec2 p[4] = {{cx - r, cy - r}, {cx + r, cy - r}, {cx + r, cy + r}, {cx - r, cy + r}}, t[4];
     float s = std::sin(head), k = std::cos(head);
+    whole = std::max(std::fabs(c.x), std::fabs(c.y)) + m > TOWN_HALF - 2;
+    const float half = whole ? WIDE_HALF : TOWN_HALF;
     for (int i = 0; i < 4; i++) {
         float x = (p[i].x - cx) / r * m, y = -(p[i].y - cy) / r * m;
         vec2 q = c + vec2(x * k + y * s, -x * s + y * k);
-        t[i] = {(q.x / MAP_HALF + 1) / 2, (q.y / MAP_HALF + 1) / 2};
+        t[i] = {(q.x / half + 1) / 2, (q.y / half + 1) / 2};
     }
     quad(p, t, Color(255, 255, 255), 2, cx, H - cy, r);
 }

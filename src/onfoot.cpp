@@ -74,17 +74,17 @@ void OnFoot::tick(const World& w, const Wish& k, float h, const Others& others) 
     }
 
     // along, and off everything that is higher than a step
-    const Outline& lines = w.solid.lines;
+    auto lines = [&](vec2 at) -> const Outline& { return w.solid.lines(at); };
     const float over = feet + (ground ? STEP : .25f);
     vec2 q = p + v * h;
     pushed.clear();
-    if (!lines.clear(q, R, over, &pushed)) q = p;
+    if (!lines(q).clear(q, R, over, &pushed)) q = p;
     if (others)
         if (const vec2 far = others(q, R) - q; length(far) > 1e-4f) {
             const int n = clampv(int(length(far) / .08f) + 1, 1, 12);
             for (int i = 0; i < n; i++) {
                 vec2 to = q + far / float(n);
-                if (!lines.clear(to, R, over, &pushed)) break;
+                if (!lines(to).clear(to, R, over, &pushed)) break;
                 q = to;
             }
             const vec2 off = normalize(far);
@@ -99,7 +99,7 @@ void OnFoot::tick(const World& w, const Wish& k, float h, const Others& others) 
         off = normalize(off);
         const vec2 way = v * h;
         q = p + way - off * std::min(0.f, dot(way, off));
-        if (!lines.clear(q, R, over, &pushed) || w.footAt(q) > over) q = p;
+        if (!lines(q).clear(q, R, over, &pushed) || w.footAt(q) > over) q = p;
         pushed.push_back(off);
     }
     for (vec2 n : pushed)
@@ -117,8 +117,9 @@ void OnFoot::tick(const World& w, const Wish& k, float h, const Others& others) 
         auto past = [&](float s) {
             for (float o = .06f; o < .46f; o += .05f) {
                 const vec2 a = q + side * (s * o);
-                if (!lines.room(a, R - .01f, over)) return 0.f;
-                if (lines.room(a + course * .15f, R - .01f, over) && lines.room(a + course * .35f, R - .01f, over))
+                if (!lines(a).room(a, R - .01f, over)) return 0.f;
+                if (lines(a).room(a + course * .15f, R - .01f, over) &&
+                    lines(a).room(a + course * .35f, R - .01f, over))
                     return o;
             }
             return 0.f;
@@ -135,7 +136,7 @@ void OnFoot::tick(const World& w, const Wish& k, float h, const Others& others) 
     if (const vec2 jolt = q - p - v * h; length(jolt) > .012f) aside = aside - jolt;
     p = q;
 
-    const float floor = std::max(under(w, p), lines.top(p, .2f, over));
+    const float floor = std::max(under(w, p), lines(p).top(p, .2f, over));
     if (ground && feet - floor > STEP) {
         ground = false;
         rise = air = 0;

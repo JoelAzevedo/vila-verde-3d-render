@@ -61,7 +61,7 @@ void Stories::load() {
                                                                     : l                      ? f.substr(bar + 1)
                                                                                              : f.substr(0, bar));
             }
-        all.push_back(o);
+        if (World::in(o.at)) all.push_back(o);  // the light edition does not reach all of them
     }
 }
 void Stories::show(int what) {

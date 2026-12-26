@@ -105,6 +105,7 @@ void stationLights(const World& w, const Drawn& d, std::vector<vec4>& out);
 bool roadside(const Site& s, const std::string& model, const GeoFeature* f);
 // street.cpp
 bool streetThing(const Site& s, const std::string& model, const GeoFeature* f);
+bool alivioThing(const Site& s, const std::string& model);                    // alivio.cpp
 bool kerbside(const Site& s, const std::string& model, const GeoFeature* f);  // kerbside.cpp
 void dollSlide(const Site& s);                                                // doll.cpp
 void wovenFountain(const Site& s);                                            // fountain.cpp
@@ -140,6 +141,9 @@ void meshFireStation(const World& w, const Building& b, Mesh& m, int part);  // 
 void meshAvenue(const World& w, const Building& b, Mesh& m, int part);       // avenue.cpp
 Ring avenueOutline(int part);
 Ring fireOutline(int part);
+void meshAlivio(const World& w, const Building& b, Mesh& m);  // alivio.cpp
+Ring alivioOutline(bool old);
+std::vector<Ring> alivioGround();  // the yard, and the lawns in it
 // elevation.cpp: fronts that were measured piece by piece, data/fronts.txt
 struct Elevation;
 const Elevation* elevationOf(const Building& b, const std::string& side);  // its number, or A for the last storey

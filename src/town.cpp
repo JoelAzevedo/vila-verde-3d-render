@@ -17,8 +17,9 @@ Ring World::wayRing(const OsmWay& w) const {
 
 bool World::load(std::string& err) {
     bool ok;
-    std::string p = findData("vila_verde.osm"), q = findData("terrain_srtm1.asc");
-    if (p.empty() || q.empty()) {
+    std::string p = findData("vila_verde.osm"),
+                q[] = {findData("relief_near.asc"), findData("relief_mid.asc"), findData("relief_far.asc")};
+    if (p.empty() || q[0].empty() || q[1].empty() || q[2].empty()) {
         err = "data files not found (run from the repository, or keep data/ next to the program)";
         return false;
     }
@@ -26,10 +27,11 @@ bool World::load(std::string& err) {
         err = "could not read " + p;
         return false;
     }
-    if (!dem.parse(readFile(q, &ok)) || !ok) {
-        err = "could not read " + q;
-        return false;
-    }
+    for (size_t k = 0; k < relief.size(); k++)
+        if (!relief[k].parse(readFile(q[k], &ok)) || !ok) {
+            err = "could not read " + q[k];
+            return false;
+        }
     std::string o = findData("buildings.geojson");
     if (!o.empty()) {
         outlines = readFootprints(readFile(o, &ok));
@@ -42,10 +44,12 @@ bool World::load(std::string& err) {
     if (!o.empty()) landuse = readFeatures(readFile(o, &ok));
     o = findData("traced.geojson");
     if (!o.empty()) traced = readFeatures(readFile(o, &ok));
-    o = findData("centre.geojson");
-    if (!o.empty() && REACH == 1) line = readFeatures(readFile(o, &ok));
+    o = findData("parishes.geojson");
+    if (!o.empty()) parishes = readFeatures(readFile(o, &ok));
     o = findData("heights.csv");
     if (!o.empty()) surveyed = readFile(o, &ok);
+    for (size_t k = 0; k < 2; k++)
+        if (o = findData(k ? "cover_far.png" : "cover_near.png"); !o.empty()) farCover[k] = readFile(o, &ok);
     return true;
 }
 
@@ -170,6 +174,7 @@ void World::parseBuildings() {
             for (vec2& p : r) p.x += OUTLINE_DX;
         r = simplify(r, .12f);
         if (id == 159377839) r = courtOutline();
+        if (id == 185016788 || id == 185016831) r = alivioOutline(id == 185016831);
         if (r.size() < 3) return;
         makeCCW(r);
         vec2 c = centroid(r);
@@ -194,6 +199,8 @@ void World::parseBuildings() {
         else if (id == 347382701) b.landmark = LM_HALL;
         else if (id == 419451257) b.landmark = LM_OLDCHURCH;
         else if (id == 900361977) b.landmark = LM_BARBUDO;
+        else if (id == 185016788) b.landmark = LM_ALIVIO;
+        else if (id == 185016831) b.landmark = LM_ALIVIO_OLD;
         else if (k == "church" || k == "chapel" || am == "place_of_worship") b.landmark = A > 60 ? LM_RURALCHURCH : 0;
         if (b.landmark == LM_TOWNHALL || b.landmark == LM_COURT) {
             b.kind = BK::Public;
@@ -360,10 +367,10 @@ void World::mark(const Ring& r, uint8_t bit, float grow) {
     Poly p;
     if (grow != 0) {
         auto q = toPolys(inflate({toPath(r)}, grow, true));
-        for (auto& k : q) occ.fill(k, [&](uint8_t& c, int, int) { c |= bit; });
+        for (auto& k : q) occ.fill(k, [&](uint8_t& c) { c |= bit; });
     } else {
         p.outer = r;
-        occ.fill(p, [&](uint8_t& c, int, int) { c |= bit; });
+        occ.fill(p, [&](uint8_t& c) { c |= bit; });
     }
 }
 bool World::freeRect(vec2 c, vec2 u, float hu, float hv, uint8_t mask) const {
@@ -380,7 +387,7 @@ bool World::freeRect(vec2 c, vec2 u, float hu, float hv, uint8_t mask) const {
 void World::occupancy() {
     auto put = [&](const Paths& p, uint8_t bit) {
         perChunk(p, [&](int, const Polys& v) {
-            for (auto& q : v) occ.fill(q, [&](uint8_t& c, int, int) { c |= bit; });
+            for (auto& q : v) occ.fill(q, [&](uint8_t& c) { c |= bit; });
         });
     };
     put(pCarriage, OC_ROAD);
@@ -394,8 +401,7 @@ void World::occupancy() {
     for (auto& s : streams)
         if (!s.culvert)
             for (size_t i = 0; i + 1 < s.p.size(); i++)
-                occ.stroke(s.p[i], s.p[i + 1], s.width / 2 + (s.river ? 9 : 5),
-                           [&](uint8_t& c, float, float, int, int) { c |= OC_WATER; });
+                occ.stroke(s.p[i], s.p[i + 1], s.width / 2 + (s.river ? 9 : 5), [&](uint8_t& c) { c |= OC_WATER; });
     for (auto& a : areas) switch (a.kind) {
             case AK::Town:
             case AK::Wood:
@@ -816,39 +822,46 @@ void World::infill() {
             makeCCW(q);
             pDrive.push_back(toPath(q));
         }
-    Paths yd = subtract(subtract(unite(pYard), unite(unite(pCarriage, pSett), pWalk)), unite(pPark, pBed));
-    drapeAll(intersect(yd, circle), cSurf, M_ASPHALT, Color(250, 248, 246), .01f);
     {  // in the centre the ground between shops or flats and the street is paved up to the pavement
         Paths fronts;
         for (auto& b : buildings)
             if (length(b.c) < 450 && !b.landmark &&
                 (b.kind == BK::Apartment || b.kind == BK::Row || (b.flags & BF_SHOPS)))
                 fronts.push_back(toPath(b.fp));
-        const Paths street = unite(unite(pCarriage, pSett), pWalk);
+        const Paths street = unite(paving(STREETS | WALKS, {-500, -500}, {500, 500}));
         for (auto& q : intersect(inflate(unite(fronts), 9), inflate(street, 7))) pApron.push_back(q);
     }
-    const Paths green = gardensDrawn();
-    Paths ap =
-        subtract(subtract(subtract(unite(pApron), unite(unite(unite(pCarriage, pSett), pWalk), yd)), pPark), green);
-    // in the town the pavement goes on to the walls of the houses
-    const Paths inner = circlePath(900, 90);
-    const Paths near_ = intersect(ap, inner);
-    raised.add(toPolys(near_));
-    paveCubes(near_, .125f);
-    drapeAll(intersect(subtract(ap, inner), circle), cSurf, M_CALCADA, Color(214, 200, 180), .01f);
-    // driveways
-    Paths dr = subtract(subtract(unite(pDrive), unite(unite(pCarriage, pSett), pWalk)), unite(pPark, pBed));
     for (auto& b : buildings)
         if (!b.real && b.kind == BK::House) pBuild.push_back(toPath(b.fp));
-    dr = intersect(dr, circle);
-    drapeAll(dr, cSurf, M_PAVER, Color(206, 198, 186), .015f);
-    pDrive = dr;
+    const Paths green = gardensDrawn();
+    const Paths inner = circlePath(900, 90);
+    Paths drives;
+    for (const Tile& t : tiles()) {
+        const Paths here = intersect(circle, {toPath({t.lo, {t.hi.x, t.lo.y}, t.hi, {t.lo.x, t.hi.y}})});
+        auto part = [&](const Paths& p) { return intersect(clipRect(p, t.lo, t.hi), here); };
+        const Paths yards = part(pYard), aprons = part(pApron), ways = part(pDrive);
+        if (yards.empty() && aprons.empty() && ways.empty()) continue;
+        const Paths street = paving(STREETS | WALKS, t.lo, t.hi), taken = paving(PARKING, t.lo, t.hi),
+                    beds = clipRect(pBed, t.lo, t.hi);
+        const Paths yd = subtract(subtract(subtract(yards, street), taken), beds);
+        drapeAll(yd, cSurf, M_ASPHALT, Color(250, 248, 246), .01f);
+        const Paths ap = subtract(subtract(subtract(subtract(aprons, street), yd), taken), green);
+        // in the town the pavement goes on to the walls of the houses
+        const Paths near_ = intersect(ap, inner);
+        raised.add(toPolys(near_));
+        paveCubes(near_, .125f, cSurf);
+        drapeAll(subtract(ap, inner), cSurf, M_CALCADA, Color(214, 200, 180), .01f);
+        const Paths dr = subtract(subtract(subtract(ways, street), taken), beds);
+        drapeAll(dr, cSurf, M_PAVER, Color(206, 198, 186), .015f);
+        drives.insert(drives.end(), dr.begin(), dr.end());
+    }
+    pDrive = drives;
 }
 
 // What is drawn as a garden: no pavement goes over it.
 Paths World::gardensDrawn() const {
-    static const std::set<std::string> SOFT = {"lawn",  "garden", "meadow", "dry",      "soil",   "crop",
-                                               "scrub", "gravel", "dirt",   "vineyard", "orchard"};
+    static const std::set<std::string> SOFT = {"lawn",  "garden", "meadow", "dry",      "soil",    "crop",
+                                               "scrub", "gravel", "dirt",   "vineyard", "orchard", "litter"};
     Paths out = pBed;
     for (auto& d : drawn)
         if (SOFT.count(d.kind) || (d.kind == "paved" && !d.f->get("look").empty())) out.push_back(toPath(d.r));
@@ -889,15 +902,16 @@ static void meshDrawn(const World& w, const Drawn& d, Mesh& m, bool detail) {
 }
 void World::buildFar() {
     for (auto& b : buildings) (b.seen || b.landmark ? stats.seen : stats.aerial)++;
-    for (auto& b : buildings) {
-        size_t c = size_t(b.chunk);
-        if (b.landmark) meshLandmark(*this, b, cAlways[c]);
-        else meshBuilding(*this, b, cFar[c], false);
-    }
-    for (size_t c = 0; c < chunks.size(); c++)
+    parallel(int(chunks.size()), [&](int n) {
+        const size_t c = size_t(n);
+        for (int k : chunks[c].buildings) {
+            const Building& b = buildings[size_t(k)];
+            if (b.landmark) meshLandmark(*this, b, cAlways[c]);
+            else meshBuilding(*this, b, cFar[c], false);
+        }
         for (int k : chunks[c].lots) meshLot(*this, lots[size_t(k)], cFar[c], false);
-    for (size_t c = 0; c < chunks.size(); c++)
         for (int k : chunks[c].fences) meshDrawn(*this, drawn[size_t(k)], cFar[c], false);
+    });
     for (auto& y : yards)
         if (!y.paved) {
             Mesh& m = cAlways[size_t(chunkOf(y.c))];
@@ -909,16 +923,51 @@ void World::buildFar() {
             stripWall(*this, m, c, d, 1.5f, .18f, M_PLASTER, k);
         }
 }
-void World::buildDetail(int c, Mesh& out) const {
-    out.clear();
-    for (int k : chunks[size_t(c)].buildings) meshBuilding(*this, buildings[size_t(k)], out, true);
-    for (int k : chunks[size_t(c)].lots) meshLot(*this, lots[size_t(k)], out, true);
-    for (int k : chunks[size_t(c)].fences) meshDrawn(*this, drawn[size_t(k)], out, true);
+bool World::detailPart(int c, size_t part, Mesh& out) const {
+    const Chunk& k = chunks[size_t(c)];
+    const size_t a = k.buildings.size(), b = a + k.lots.size(), n = b + k.fences.size();
+    if (part >= n) return false;
+    auto make = [&](Mesh& m, bool fine) {
+        if (part < a) meshBuilding(*this, buildings[size_t(k.buildings[part])], m, fine);
+        else if (part < b) meshLot(*this, lots[size_t(k.lots[part - a])], m, fine);
+        else meshDrawn(*this, drawn[size_t(k.fences[part - b])], m, fine);
+    };
+    if (!LIGHT) return make(out, true), true;
+    Mesh m;  // what takes too much memory for a phone is drawn there as it looks from afar
+    make(m, true);
+    if (m.v.size() > 16000) m = {}, make(m, false);
+    out.append(m);
+    return true;
+}
+
+void World::rough(vec2 lo, vec2 hi, Mesh& out) const {
+    auto meets = [&](vec2 a, vec2 b) { return a.x < hi.x && b.x > lo.x && a.y < hi.y && b.y > lo.y; };
+    auto near = [&](const Ring& r, float more) {
+        vec2 a, b;
+        bounds(r, a, b);
+        return meets(a - vec2(more, more), b + vec2(more, more));
+    };
+    for (size_t c = 0; c < chunks.size(); c++) {
+        const Chunk& k = chunks[c];
+        if (!k.used || !meets(k.from, k.to)) continue;
+        for (int n : k.buildings)
+            if (const Building& b = buildings[size_t(n)]; !b.landmark && near(b.fp, 3))
+                meshBuilding(*this, b, out, false);
+        for (int n : k.lots)
+            if (near(lots[size_t(n)].r, 2)) meshLot(*this, lots[size_t(n)], out, false);
+        for (int n : k.fences)
+            if (near(drawn[size_t(n)].r, 15)) meshDrawn(*this, drawn[size_t(n)], out, false);
+        out.append(kept[c]);
+    }
 }
 
 std::vector<World::Step> World::steps() {
+    constexpr int GOES = 4;
+    auto paving = [this](int k) {
+        return Step{tr("Paving streets", "A pavimentar as ruas"), k ? .27f : .8f, [this, k] { surfaces(k, GOES); }};
+    };
     return {
-        {tr("Reading the map", "A ler o mapa"), .27f,
+        {tr("Reading the map", "A ler o mapa"), .1f,
          [this] {
              chunks.resize(NCH * NCH);
              cSurf.resize(NCH * NCH);
@@ -932,50 +981,63 @@ std::vector<World::Step> World::steps() {
                      c.lo = {CH0 + i * CH, CH0 + j * CH};
                      c.hi = c.lo + vec2(CH, CH);
                  }
-             readEdge();
              parseAreas();
              parseBuildings();
              parseRoads();
          }},
-        {tr("Shaping the ground", "A moldar o terreno"), .4f,
+        {tr("Shaping the ground", "A moldar o terreno"), .46f,
          [this] {
-             dem.smooth(1.05f);
-             ter.fromDem(dem, proj);
+             readRelief();
              trustSurvey();
              parseStreams();
              shapeTerrain();
          }},
-        {tr("Paving streets", "A pavimentar as ruas"), .45f, [this] { surfaces(); }},
-        {tr("Painting markings", "A pintar as marcas rodoviárias"), .05f,
+        paving(0),
+        paving(1),
+        paving(2),
+        paving(3),
+        {tr("Painting markings", "A pintar as marcas rodoviárias"), .22f,
          [this] {
              markings();
              bridges();
              waterMesh();
          }},
-        {tr("Placing buildings", "A colocar os edifícios"), .15f,
+        {tr("Placing buildings", "A colocar os edifícios"), .49f,
          [this] {
              occupancy();
              infill();
          }},
-        {tr("Colouring fields", "A colorir os campos"), .6f, [this] { landCover(); }},
-        {tr("Planting trees", "A plantar as árvores"), .03f, [this] { vegetation(); }},
-        {tr("Setting up lamps and benches", "A instalar o mobiliário urbano"), .13f,
+        {tr("Colouring fields", "A colorir os campos"), .78f, [this] { landCover(); }},
+        {tr("Planting trees", "A plantar as árvores"), .1f, [this] { vegetation(); }},
+        {tr("Setting up lamps and benches", "A instalar o mobiliário urbano"), .18f,
          [this] {
              props();
              power();
              sports();
              cemeteries();
          }},
-        {tr("Raising walls", "A levantar as paredes"), .06f, [this] { buildFar(); }},
-        {tr("Naming places", "A dar nome aos lugares"), .5f,
+        {tr("Raising walls", "A levantar as paredes"), .32f,
+         [this] {
+             buildFar();
+             for (auto* list : {&cSurf, &cOver, &cAlways, &cFar})
+                 parallel(int(list->size()), [&](int k) {  // gives back the room that the lists did not need
+                     (*list)[size_t(k)].v.shrink_to_fit();
+                     (*list)[size_t(k)].i.shrink_to_fit();
+                 });
+         }},
+        {tr("Naming places", "A dar nome aos lugares"), .25f,
          [this] {
              labelsPass();
              shopSigns();
-             minimap();
-             finishGround();
+             for (Mini& m : minis) minimap(m);
+             for (Ground& g : grounds) finishGround(g);
          }},
-        {tr("Putting it all together", "A juntar as peças"), .12f, [this] { pack(); }},
-        {tr("Making the walls solid", "A tornar sólidas as paredes"), .6f, [this] { solid.build(*this); }},
+        {tr("Putting it all together", "A juntar as peças"), .18f, [this] { pack(); }},
+        {tr("Making the walls solid", "A tornar sólidas as paredes"), 1.1f,
+         [this] {  // round the place where everything begins; the rest when somebody comes near
+             solid.open(*this);
+             solid.prepare({0, 0}, 260);
+         }},
     };
 }
 

@@ -1,64 +1,38 @@
-// Where the model ends, and the heights that surveyors measured inside.
+// Where the model ends, and how high the ground lies: measured by satellites, and by surveyors in the town.
 #include <sstream>
 
 #include "world.h"
 
 namespace vv {
 
-void World::readEdge() {
-    edge.clear();
-    isles.clear();
-    for (auto& f : line) {
-        if (f.shape != GeoFeature::Area) continue;
-        Ring r;
-        for (auto& q : f.rings[0]) r.push_back(proj.toMap(q.second, q.first));
-        makeCCW(r);
-        if (f.kind == "model") edge = r;
-        else if (f.kind == "place") isles.push_back(r);
-    }
-    if (edge.size() < 3) {
-        edge.clear();
-        for (int k = 0; k < 720; k++)
-            edge.push_back(vec2(std::cos(float(k) * PI / 360), std::sin(float(k) * PI / 360)) * float(MODEL_RADIUS));
-    }
-    makeCCW(edge);
-    std::fill(depth.d.begin(), depth.d.end(), int8_t(-126));
-    auto all = isles;
-    all.push_back(edge);
-    for (auto& r : all) {
-        Poly p;
-        p.outer = r;
-        depth.fill(p, [](int8_t& c, int, int) { c = 126; });
-    }
-    for (auto& r : all)
-        for (size_t i = 0; i < r.size(); i++)
-            depth.stroke(r[i], r[(i + 1) % r.size()], 126, [](int8_t& c, float d, float, int, int) {
-                const int m = std::min(std::abs(int(c)), int(std::lround(d)));
-                c = int8_t(c > 0 ? m : -m);
-            });
-}
-void World::extent(vec2& lo, vec2& hi) const {
-    bounds(edge, lo, hi);
-    for (auto& r : isles)
-        for (vec2 p : r)
-            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)}, hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
+bool World::meets(const Ring& r) {
+    for (size_t i = 0; i < r.size(); i++)
+        if (distToSegment({0, 0}, r[i], r[(i + 1) % r.size()]) < MODEL_RADIUS) return true;
+    return r.size() > 2 && inside(r, {0, 0});
 }
 
-float World::land(vec2 p) const {
-    if (length(p) < MODEL_RADIUS - 5) return ter.at(p);
+float World::land(vec2 p) const { return length(p) < MODEL_RADIUS - 5 ? ter.at(p) : seenFromSpace(p); }
+float World::seenFromSpace(vec2 p) const {
     double lat, lon;
     proj.toGeo(p, lat, lon);
-    return dem.sample(lat, lon) + shift;
+    for (const Dem& d : relief)
+        if (d.holds(lat, lon)) return d.sample(lat, lon) + shift;
+    return relief.back().sample(lat, lon) + shift;
 }
-bool World::meets(const Ring& r) const {
-    for (vec2 p : r)
-        if (in(p)) return true;
-    if (r.size() < 3) return false;
-    auto holds = [&](const Ring& e) { return std::any_of(e.begin(), e.end(), [&](vec2 p) { return inside(r, p); }); };
-    return holds(edge) || std::any_of(isles.begin(), isles.end(), holds);
+// Every second point is looked up, the others lie between: the satellites measured the ground much more coarsely.
+void World::readRelief() {
+    constexpr int N = Terrain::N;
+    ter.h.assign(size_t(N) * N, 0);
+    for (int j = 0; j < N; j += 2)
+        for (int i = 0; i < N; i += 2) ter.H(i, j) = seenFromSpace(ter.pos(i, j));
+    for (int j = 0; j < N; j++)
+        for (int i = j & 1 ? 0 : 1; i < N; i += j & 1 ? 1 : 2) {
+            const int u = i & 1, v = j & 1;  // along the lines and the diagonal of the wider grid, as in Terrain::widen
+            ter.H(i, j) = (ter.H(i - u, j - v) + ter.H(i + u, j + v)) / 2;
+        }
 }
 
-// The satellite sees the ground every 30 m and is some metres off; surveyors measured points about 12 m apart.
+// The satellites saw the ground every 25 m and are some metres off; surveyors measured points about 12 m apart.
 // Where such points are near, a small plane is laid through those round each spot of the grid.
 void World::trustSurvey() {
     using Point = Height;
@@ -101,34 +75,31 @@ void World::trustSurvey() {
                     if (const float d = length(q->p - p); d < r) f(*q, d);
             }
     };
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (p.x < from.x - FAR || p.x > to.x + FAR || p.y < from.y - FAR || p.y > to.y + FAR) continue;
-            float nearest = FAR;
-            for (float r = BOX; nearest == FAR; r = std::min(FAR, r * 2)) {
-                around(p, r, [&](const Point&, float d) { nearest = std::min(nearest, d); });
-                if (r >= FAR) break;
-            }
-            if (nearest >= FAR) continue;
-            // least squares for h = a + b x + c y: close points count most, and the plane is flatter the farther it is
-            // from anything measured
-            const float reach = 42 + 2 * nearest;
-            double s = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sh = 0, sxh = 0, syh = 0;
-            around(p, reach, [&](const Point& q, float d) {
-                const vec2 o = q.p - p;
-                const float t = d / reach;
-                double w = std::pow(1 - t * t, 2) / (d * d + 9) * (q.fine ? 1. : .35);
-                if (q.close) w += .9 * std::exp(-d * d / 7.);
-                s += w, sx += w * o.x, sy += w * o.y, sxx += w * o.x * o.x, syy += w * o.y * o.y, sxy += w * o.x * o.y;
-                sh += w * q.h, sxh += w * o.x * q.h, syh += w * o.y * q.h;
-            });
-            const double mx = sx / s, my = sy / s, mh = sh / s, hold = s * (30 + 2. * nearest * nearest),
-                         cxx = sxx - s * mx * mx + hold, cyy = syy - s * my * my + hold, cxy = sxy - s * mx * my,
-                         cxh = sxh - s * mx * mh, cyh = syh - s * my * mh, det = cxx * cyy - cxy * cxy;
-            const double b = (cxh * cyy - cyh * cxy) / det, c = (cyh * cxx - cxh * cxy) / det;
-            ter.H(i, j) = lerp(ter.H(i, j), float(mh - b * mx - c * my), smoothst(FAR, 60, nearest));
+    ter.each(from - vec2(FAR, FAR), to + vec2(FAR, FAR), [&](vec2 p, float& ground) {
+        float nearest = FAR;
+        for (float r = BOX; nearest == FAR; r = std::min(FAR, r * 2)) {
+            around(p, r, [&](const Point&, float d) { nearest = std::min(nearest, d); });
+            if (r >= FAR) break;
         }
+        if (nearest >= FAR) return;
+        // least squares for h = a + b x + c y: close points count most, and the plane is flatter the farther it is
+        // from anything measured
+        const float reach = 42 + 2 * nearest;
+        double s = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sh = 0, sxh = 0, syh = 0;
+        around(p, reach, [&](const Point& q, float d) {
+            const vec2 o = q.p - p;
+            const float t = d / reach;
+            double w = std::pow(1 - t * t, 2) / (d * d + 9) * (q.fine ? 1. : .35);
+            if (q.close) w += .9 * std::exp(-d * d / 7.);
+            s += w, sx += w * o.x, sy += w * o.y, sxx += w * o.x * o.x, syy += w * o.y * o.y, sxy += w * o.x * o.y;
+            sh += w * q.h, sxh += w * o.x * q.h, syh += w * o.y * q.h;
+        });
+        const double mx = sx / s, my = sy / s, mh = sh / s, hold = s * (30 + 2. * nearest * nearest),
+                     cxx = sxx - s * mx * mx + hold, cyy = syy - s * my * my + hold, cxy = sxy - s * mx * my,
+                     cxh = sxh - s * mx * mh, cyh = syh - s * my * mh, det = cxx * cyy - cxy * cxy;
+        const double b = (cxh * cyy - cyh * cxy) / det, c = (cyh * cxx - cxh * cxy) / det;
+        ground = lerp(ground, float(mh - b * mx - c * my), smoothst(FAR, 60, nearest));
+    });
     // Pictures show some places higher or lower than all this makes them. Such a place is moved as a whole, and what
     // lies more than fifteen metres away stays as it is; or, where a pavement climbs to the doors beside a street that
     // does not, only what lies within four.
@@ -141,18 +112,15 @@ void World::trustSurvey() {
             miss[k] = at[k].h - ter.at(q);
             lo = {std::min(lo.x, q.x), std::min(lo.y, q.y)}, hi = {std::max(hi.x, q.x), std::max(hi.y, q.y)};
         }
-        for (int j = 0; j < Terrain::N; j++)
-            for (int i = 0; i < Terrain::N; i++) {
-                const vec2 p = ter.pos(i, j);
-                if (p.x < lo.x - reach || p.x > hi.x + reach || p.y < lo.y - reach || p.y > hi.y + reach) continue;
-                float s = hold, sum = 0;
-                for (size_t k = 0; k < at.size(); k++) {
-                    const vec2 o = at[k].p - p;
-                    const float d2 = dot(o, o), w = d2 < reach * reach ? std::exp(-d2 / wide) : 0.f;
-                    s += w, sum += w * miss[k];
-                }
-                ter.H(i, j) += sum / s;
+        ter.each(lo - vec2(reach, reach), hi + vec2(reach, reach), [&](vec2 p, float& ground) {
+            float s = hold, sum = 0;
+            for (size_t k = 0; k < at.size(); k++) {
+                const vec2 o = at[k].p - p;
+                const float d2 = dot(o, o), w = d2 < reach * reach ? std::exp(-d2 / wide) : 0.f;
+                s += w, sum += w * miss[k];
             }
+            ground += sum / s;
+        });
     };
     move(late, 40, .08f, 20);
     for (int k = 0; k < 2; k++) move(close, 3.2f, .03f, 6);

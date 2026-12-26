@@ -178,8 +178,25 @@ struct Mesh {
     void append(const Mesh& o) {
         uint32_t b = uint32_t(v.size());
         v.insert(v.end(), o.v.begin(), o.v.end());
-        i.reserve(i.size() + o.i.size());
+        if (const size_t n = i.size() + o.i.size(); n > i.capacity()) i.reserve(std::max(n, i.capacity() * 2));
         for (uint32_t k : o.i) i.push_back(k + b);
+    }
+};
+
+// Many meshes that the graphics card gets as one. They are never joined in memory, which would take up twice as much.
+struct MeshList {
+    std::vector<Mesh> parts;
+    uint32_t vertices = 0, indices = 0;
+    uint32_t add(Mesh& m) {  // takes the mesh; returns the place of its first index
+        const uint32_t first = indices;
+        if (!m.empty()) {
+            for (uint32_t& k : m.i) k += vertices;
+            vertices += uint32_t(m.v.size());
+            indices += uint32_t(m.i.size());
+            parts.push_back(std::move(m));
+        }
+        m = Mesh();
+        return first;
     }
 };
 

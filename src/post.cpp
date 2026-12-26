@@ -8,6 +8,7 @@ namespace vv {
 void Post::start() {
     using namespace glsl;
     const std::string V = VIEW_LIB;
+    if (plain) return pFinal.start(FULL_VS, FINAL_FS, "#define PLAIN\n");
     pCorners.start(FULL_VS, V + CORNERS_FS);
     pSoften.start(FULL_VS, SOFTEN_FS);
     pAir.start(FULL_VS, V + AIR_FS);
@@ -29,6 +30,11 @@ static float halton(int i, int b) {
 vec2 Post::shift(int frame) const { return {halton(frame % 64 + 1, 2) - .5f, halton(frame % 64 + 1, 3) - .5f}; }
 
 void Post::open(int w, int h) {
+    if (plain) {
+        scene.size(w, h, HDR, nullptr, 0, true);
+        if (!vEmpty) glGenVertexArrays(1, &vEmpty);
+        return scene.bind();
+    }
     if (scene.size(w, h, HDR, &RGBA8, 0, true, &MOVED)) {
         blended = 0;
         corners.size((w + 1) / 2, (h + 1) / 2, HDR);
@@ -139,11 +145,27 @@ void Post::finish(const View& v, const PostSettings& s, GLuint out, int w, int h
     pass(pBlend, to);
     turn = 1 - turn;
     blended = std::min(blended + 1, 4096);
+    const Target* seen = &to;
+    if (s.shutter > 0 && !exact && blended > 1) {  // only films need this one, so it is made when a film begins
+        std::string err;
+        if (!pTrace.id) pTrace.start(glsl::FULL_VS, glsl::TRACE_FS), pTrace.finish(err);
+        pTrace.use();
+        bindTex(0, GL_TEXTURE_2D, to.tex[0]);
+        bindTex(1, GL_TEXTURE_2D, scene.depth);
+        bindTex(2, GL_TEXTURE_2D, scene.tex[2]);
+        pTrace.set("uSrc", 0);
+        pTrace.set("uDepth", 1);
+        pTrace.set("uMoves", 2);
+        pTrace.set("uBack", back);
+        pTrace.set("uOpen", vec2(s.shutter, frame));
+        pass(pTrace, from);  // what it holds is not needed any more
+        seen = &from;
+    }
 
     pDown.use();
     pDown.set("uSrc", 0);
     for (int k = 0; k < LEVELS; k++) {
-        bindTex(0, GL_TEXTURE_2D, k ? glow[k - 1].tex[0] : to.tex[0]);
+        bindTex(0, GL_TEXTURE_2D, k ? glow[k - 1].tex[0] : seen->tex[0]);
         pDown.set("uFirst", k ? 0.f : s.exposure);
         pass(pDown, glow[k]);
     }
@@ -166,7 +188,7 @@ void Post::finish(const View& v, const PostSettings& s, GLuint out, int w, int h
     glDisable(GL_BLEND);
 
     pFinal.use();
-    bindTex(0, GL_TEXTURE_2D, to.tex[0]);
+    bindTex(0, GL_TEXTURE_2D, seen->tex[0]);
     bindTex(1, GL_TEXTURE_2D, glow[0].tex[0]);
     bindTex(2, GL_TEXTURE_2D, eye[eyeTurn].tex[0]);
     pFinal.set("uSrc", 0);
@@ -178,6 +200,28 @@ void Post::finish(const View& v, const PostSettings& s, GLuint out, int w, int h
     glBindFramebuffer(GL_FRAMEBUFFER, out);
     glViewport(0, 0, w, h);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    glEnable(GL_DEPTH_TEST);
+    glBindVertexArray(0);
+}
+
+void Post::show(const PostSettings& s, GLuint out, int w, int h, float night) const {
+#ifdef __EMSCRIPTEN__
+    const GLenum depth = GL_DEPTH_ATTACHMENT;
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &depth);  // nobody reads it, so it need not be kept
+#endif
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glBindVertexArray(vEmpty);
+    pFinal.use();
+    bindTex(0, GL_TEXTURE_2D, scene.tex[0]);
+    pFinal.set("uSrc", 0);
+    pFinal.set("uLook", vec4{s.exposure, 0, 0, 0});
+    pFinal.set("uFrame", 0.f);
+    pFinal.set("uNight", night);
+    glBindFramebuffer(GL_FRAMEBUFFER, out);
+    glViewport(0, 0, w, h);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    bindTex(0, GL_TEXTURE_2D, 0);
     glEnable(GL_DEPTH_TEST);
     glBindVertexArray(0);
 }

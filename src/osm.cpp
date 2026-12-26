@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 #ifndef __EMSCRIPTEN__
+#include <atomic>
 #include <chrono>
 #include <thread>
 #endif
@@ -41,6 +42,21 @@ static std::string unpacked(const std::string& path, std::string s, bool* ok) {
     std::free(p);
     return s;
 }
+void parallel(int n, const std::function<void(int)>& f) {
+#ifdef __EMSCRIPTEN__
+    for (int k = 0; k < n; k++) f(k);
+#else
+    std::atomic<int> next{0};
+    auto work = [&] {
+        for (int k = next++; k < n; k = next++) f(k);
+    };
+    std::vector<std::thread> more;
+    for (int t = std::min({n, 12, int(std::thread::hardware_concurrency())}); t > 1; t--) more.emplace_back(work);
+    work();
+    for (auto& t : more) t.join();
+#endif
+}
+
 std::string readFile(const std::string& path, bool* ok) {
     if (!path.empty() && path[0] == '>') {
         std::string s;

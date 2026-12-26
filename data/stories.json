@@ -122,6 +122,44 @@
     ]
   },
   {
+    "name": {"en": "Alívio sanctuary", "pt": "Santuário do Alívio"},
+    "line": {"en": "Vows, pilgrims and snake skins", "pt": "Promessas, romeiros e peles de jiboia"},
+    "at": [184.2, -2541.6], "up": 3.4,
+    "view": [172.5, -2569, 3.2, 183.4, -2534, 9],
+    "events": [
+      {
+        "when": {"en": "18 August 1794", "pt": "18 de agosto de 1794"},
+        "en": "Francisco Xavier Leite Fragoas, priest of Soutelo, had fallen gravely ill in 1790 and promised Our Lady a chapel. On this day the archbishop of Braga allowed him to build it.",
+        "pt": "Francisco Xavier Leite Fragoas, pároco de Soutelo, adoecera gravemente em 1790 e prometera uma capela a Nossa Senhora. Neste dia, o arcebispo de Braga autorizou a obra.",
+        "source": "Wikipedia; All About Braga 2022"
+      },
+      {
+        "when": {"en": "7 September 1798", "pt": "7 de setembro de 1798"},
+        "en": "The chapel was consecrated, and a procession brought the image from the parish church. It still stands behind the large church.",
+        "pt": "A capela foi consagrada e uma procissão trouxe a imagem da igreja paroquial. Ainda hoje está atrás da igreja grande.",
+        "source": "Wikipedia; Portugal Num Mapa"
+      },
+      {
+        "when": "1818",
+        "en": "A man who had emigrated to Brazil sent the skin of a boa. Legend has it that he had sat down on the snake, taking it for a tree trunk. More skins followed, and the sanctuary keeps them.",
+        "pt": "Um emigrante no Brasil enviou a pele de uma jiboia. Diz a lenda que se sentara na cobra, julgando que era um tronco. Vieram outras peles, que o santuário guarda.",
+        "source": "SIPA; Press Minho 2022"
+      },
+      {
+        "when": {"en": "25 July 1872", "pt": "25 de julho de 1872"},
+        "en": "Archbishop José Joaquim de Azevedo e Moura blessed the first stone of the large church. By about 1930 only the front, the towers and the nave were finished. The rest followed later in the 20th century.",
+        "pt": "O arcebispo José Joaquim de Azevedo e Moura benzeu a primeira pedra da igreja grande. Por volta de 1930 só estavam prontas a frontaria, as torres e a nave. O resto veio mais tarde, ainda no século XX.",
+        "source": "SIPA; All About Braga 2022; Música Portuguesa"
+      },
+      {
+        "when": {"en": "Every September", "pt": "Todos os meses de setembro"},
+        "en": "The great pilgrimages are held on the second and third Sundays of the month.",
+        "pt": "As grandes romarias são no segundo e no terceiro domingo do mês.",
+        "source": "Municipality|Município"
+      }
+    ]
+  },
+  {
     "name": {"en": "Chapel of Santo António", "pt": "Capela de Santo António"},
     "line": {"en": "The saint of the municipal holiday", "pt": "O santo do feriado municipal"},
     "at": [33.2, -14.4], "up": 3.2,

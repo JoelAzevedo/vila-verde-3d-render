@@ -37,43 +37,55 @@ static float share(uint64_t h, int k) { return float((h >> (k * 8)) & 0xffff) / 
 void Walkers::build(const World& w, const People& people) {
     figures = &people;
     ways.build(w);
-    goals.clear();
-    stays.clear();
+    patches.clear();
+    patches.resize(w.chunks.size());
+    shops.assign(w.chunks.size(), {});
+    near.clear();
     all.clear();
-    Rng r(2026);
+    begun = false;
+    for (size_t k = 0; k < w.signs.size(); k++) shops[size_t(w.chunkOf(toMap(w.signs[k].p)))].push_back(int(k));
+}
+
+void Walkers::survey(const World& w, int square) {
+    patches[size_t(square)] = std::make_unique<Patch>();
+    Patch& here_ = *patches[size_t(square)];
+    Rng r(uint64_t(2026 + square * 7919));
     auto open = [&](vec2 p) {  // a place for people on foot
         const uint8_t o = w.occ.get(p);
         return w.in(p, 5) && (o & (OC_WALK | OC_PATH)) && !(o & (OC_BUILD | OC_ROAD | OC_WATER)) &&
                w.solid.room(p, .3f);
     };
-    // shop windows
-    for (auto& s : w.signs) {
+    auto goal = [&](vec2 p, vec2 face, float weight) {
+        here_.goals.push_back({p, face, weight});
+        here_.weight += weight;
+    };
+    for (int k : shops[size_t(square)]) {  // their windows
+        const Sign& s = w.signs[size_t(k)];
         const vec2 m = toMap(s.p), u = normalize(toMap(s.along));
         vec2 o = perpR(u);
         if (w.buildingAt(m + o * .9f, 0)) o = -o;
         for (float out : {1.f, 1.4f, 2.f}) {
             const vec2 p = m + o * out + u * r.range(-.3f, .3f) * s.width;
             if (!open(p)) continue;
-            goals.push_back({p, -o, 1});
+            goal(p, -o, 1);
             break;
         }
     }
     // pavements, squares, garden paths
-    vec2 lo, hi;
-    bounds(w.edge, lo, hi);
+    const Chunk& c = w.chunks[size_t(square)];
     std::vector<vec2> wide;
-    for (float y = lo.y; y < hi.y; y += 5)
-        for (float x = lo.x; x < hi.x; x += 5) {
-            const vec2 p(x + r.f() * 5, y + r.f() * 5);
+    for (float y = c.lo.y; y < c.hi.y; y += 5)
+        for (float x = c.lo.x; x < c.hi.x; x += 5) {
+            const vec2 p(std::min(x + r.f() * 5, c.hi.x), std::min(y + r.f() * 5, c.hi.y));
             if (!open(p)) continue;
             bool space = true;  // a square rather than a pavement
             for (int k = 0; k < 8 && space; k++)
                 space = open(p + vec2(std::cos(k * PI / 4), std::sin(k * PI / 4)) * 1.7f);
-            goals.push_back({p, {0, 0}, space ? .5f : .3f});
+            goal(p, {0, 0}, space ? .5f : .3f);
             if (space) wide.push_back(p);
         }
     // where people stop and talk
-    int group = 0;
+    int group = square * 1000;
     for (vec2 p : wide) {
         if (!r.chance(.035f)) continue;
         const int n = r.chance(.6f) ? 2 : 3;
@@ -81,35 +93,58 @@ void Walkers::build(const World& w, const People& people) {
         for (int k = 0; k < n; k++) {
             const float t = a + 2 * PI * (float(k) + r.range(-.07f, .07f)) / float(n);
             const vec2 q = p + vec2(std::cos(t), std::sin(t)) * rad;
-            stays.push_back(
+            here_.stays.push_back(
                 {q, w.footAt(q), yawTo(normalize(p - q)) + r.range(-.12f, .12f), group, k, n, false, false});
         }
         group++;
     }
     // seats: benches and the chairs outside the cafés
-    for (auto& c : w.chunks) {
-        for (int t : {I_BENCH, I_TERRACE})
-            for (uint32_t i = c.inst[size_t(t)].first, e = i + c.inst[size_t(t)].count; i < e; i++) {
-                const Inst& o = w.inst[i];
-                const float cs = std::cos(o.yaw), sn = std::sin(o.yaw);
-                auto seat = [&](float x, float z, float fx, float fz, int k, int n, bool cafe) {
-                    const vec3 p(o.p.x + (cs * x + sn * z) * o.s, o.p.y, o.p.z + (cs * z - sn * x) * o.s);
-                    const vec2 f = toMap({cs * fx + sn * fz, 0, cs * fz - sn * fx});
-                    stays.push_back({toMap(p), p.y, yawTo(f), group, k, n, true, cafe});
-                };
-                if (t == I_BENCH) {
-                    const float gap = r.range(.3f, .5f);
-                    seat(-gap, -.03f, .12f, -1, 0, 2, false);
-                    seat(gap, -.03f, -.12f, -1, 1, 2, false);
-                } else
-                    for (int k = 0; k < 4; k++) {
-                        const float a = PI / 4 + float(k) * PI / 2 + (k & 1 ? .16f : -.1f), x = std::cos(a),
-                                    z = std::sin(a);
-                        seat(x * .68f, z * .68f, -x, -z, k, 4, true);
-                    }
-                group++;
-            }
+    for (int t : {I_BENCH, I_TERRACE})
+        for (uint32_t i = c.inst[size_t(t)].first, e = i + c.inst[size_t(t)].count; i < e; i++) {
+            const Inst& o = w.inst[i];
+            const float cs = std::cos(o.yaw), sn = std::sin(o.yaw);
+            auto seat = [&](float x, float z, float fx, float fz, int k, int n, bool cafe) {
+                const vec3 p(o.p.x + (cs * x + sn * z) * o.s, o.p.y, o.p.z + (cs * z - sn * x) * o.s);
+                const vec2 f = toMap({cs * fx + sn * fz, 0, cs * fz - sn * fx});
+                here_.stays.push_back({toMap(p), p.y, yawTo(f), group, k, n, true, cafe});
+            };
+            if (t == I_BENCH) {
+                const float gap = r.range(.3f, .5f);
+                seat(-gap, -.03f, .12f, -1, 0, 2, false);
+                seat(gap, -.03f, -.12f, -1, 1, 2, false);
+            } else
+                for (int k = 0; k < 4; k++) {
+                    const float a = PI / 4 + float(k) * PI / 2 + (k & 1 ? .16f : -.1f), x = std::cos(a),
+                                z = std::sin(a);
+                    seat(x * .68f, z * .68f, -x, -z, k, 4, true);
+                }
+            group++;
+        }
+}
+
+// Metres from a place to a square of the model.
+static float apart(vec2 p, const Chunk& c) {
+    return length(vec2(std::max({0.f, c.lo.x - p.x, p.x - c.hi.x}), std::max({0.f, c.lo.y - p.y, p.y - c.hi.y})));
+}
+float Walkers::settle(const World& w, vec2 at, float reach, bool all_) {
+    near.clear();
+    float weight = 0;
+    int budget = all_ ? 1 << 20 : 1;
+    if (all_) w.solid.prepare(at, reach + 20);
+    for (size_t k = 0; k < w.chunks.size(); k++) {
+        const Chunk& c = w.chunks[k];
+        const float d = apart(at, c);
+        if (d > reach) continue;
+        const vec2 mid = (c.lo + c.hi) / 2;
+        if (!patches[k] && budget > 0 && w.solid.ready(mid, CH * .5f + 1)) {
+            budget--;
+            survey(w, int(k));
+        }
+        if (!patches[k]) continue;
+        near.push_back(int(k));
+        weight += patches[k]->weight * clampv((reach - length(mid - at)) / CH + .5f, 0.f, 1.f);
     }
+    return weight;
 }
 
 int Walkers::figure(int month, bool child, bool sits) {
@@ -142,10 +177,25 @@ void Walkers::dress(One& o, int month, bool child) {
 }
 
 Walkers::Goal* Walkers::goal(vec2 from, float nearest, float farthest, vec2 ahead) {
-    if (goals.empty()) return nullptr;
+    static std::vector<std::pair<size_t, Patch*>> from_;
+    from_.clear();
+    size_t n = 0;
+    for (int k : near) {
+        Patch& p = *patches[size_t(k)];
+        const vec2 lo(CH0 + float(k % NCH) * CH, CH0 + float(k / NCH) * CH);
+        if (p.goals.empty() || length(vec2(std::max({0.f, lo.x - from.x, from.x - lo.x - CH}),
+                                           std::max({0.f, lo.y - from.y, from.y - lo.y - CH}))) > farthest)
+            continue;
+        n += p.goals.size();
+        from_.push_back({n, &p});
+    }
+    if (!n) return nullptr;
     Goal* second = nullptr;
-    for (int t = 0; t < 900; t++) {
-        Goal& q = goals[g.u32() % goals.size()];
+    for (int t = 0; t < 300; t++) {
+        const size_t x = g.u32() % n;
+        size_t k = 0;
+        while (from_[k].first <= x) k++;
+        Goal& q = from_[k].second->goals[x - (k ? from_[k - 1].first : 0)];
         const vec2 r = q.p - from;
         const float l = length(r);
         if (l < nearest || l > farthest || !g.chance(q.weight)) continue;
@@ -156,6 +206,11 @@ Walkers::Goal* Walkers::goal(vec2 from, float nearest, float farthest, vec2 ahea
         return &q;
     }
     return second;
+}
+
+bool Walkers::lost(Goal& q) const {
+    if (!ways.beyond) q.weight *= .4f;
+    return !ways.beyond;
 }
 
 bool Walkers::ask(size_t who, const One& o, bool fresh) {
@@ -176,7 +231,7 @@ void Walkers::answer(const World& w) {
     std::vector<vec2> way;
     if (found > 0) ways.result(way);
     if (way.size() < 2) {
-        quest.to->weight *= .4f;  // hard to get to: seldom worth another try
+        lost(*quest.to);
         if (!quest.fresh) o.on = false;
         return;
     }
@@ -197,7 +252,7 @@ bool Walkers::onward(One& o) {
         Goal* q = goal(o.p, 25, 130, t ? vec2(0, 0) : o.d);
         if (!q) continue;
         if (!ways.find(o.p, q->p, g.u32() | 1, o.way) || o.way.size() < 2) {
-            q->weight *= .4f;  // hard to get to: seldom worth another try
+            lost(*q);
             continue;
         }
         o.next = 1;
@@ -369,47 +424,75 @@ void Walkers::residents(const Scene& s, float reach, float busy) {
     const vec2 at = toMap(s.eye);
     const int slot = int(s.hours / 2) + 100 * s.month;
     const float evening = smoothst(7.f, 10.f, s.hours) * smoothst(24.f, 22.f, s.hours);
-    for (size_t i = 0; i < stays.size(); i++) {
-        const Stay& q = stays[i];
-        if (length(q.p - at) > reach) continue;
-        const uint64_t party = hashOf(q.group, slot, 7), own = hashOf(int(i), slot, 11);
-        const float many = share(party, 0);  // is anybody here, and how many?
-        if (!q.sits && many > .62f * busy) continue;
-        if (q.sits && !q.cafe && share(own, 0) * (many < .5f ? .8f : 1.6f) > .34f * busy) continue;
-        if (q.cafe && (many > .72f * evening || share(own, 0) > .68f)) continue;
-        g = Rng(own);
-        const int f = figure(s.month, q.sits && !q.cafe && share(own, 2) < .05f, q.sits);
-        const float seed = g.f(), idle = s.time / 7.5f + g.f();
-        // they speak in turns
-        int first = q.number, of = q.of;
-        if (q.sits) {  // who else is there?
-            std::vector<int> party_;
-            for (size_t j = i - size_t(q.number); j < i - size_t(q.number) + size_t(q.of) && j < stays.size(); j++) {
-                const uint64_t h = hashOf(int(j), slot, 11);
-                if (q.cafe ? share(h, 0) <= .68f : share(h, 0) * (many < .5f ? .8f : 1.6f) <= .34f * busy)
-                    party_.push_back(int(j - i) + q.number);
+    for (int k : near)
+        for (size_t i = 0; i < patches[size_t(k)]->stays.size(); i++) {
+            const std::vector<Stay>& stays = patches[size_t(k)]->stays;
+            const Stay& q = stays[i];
+            if (length(q.p - at) > reach) continue;
+            const int base = k * 4096;
+            const uint64_t party = hashOf(q.group, slot, 7), own = hashOf(base + int(i), slot, 11);
+            const float many = share(party, 0);  // is anybody here, and how many?
+            if (!q.sits && many > .62f * busy) continue;
+            if (q.sits && !q.cafe && share(own, 0) * (many < .5f ? .8f : 1.6f) > .34f * busy) continue;
+            if (q.cafe && (many > .72f * evening || share(own, 0) > .68f)) continue;
+            g = Rng(own);
+            const int f = figure(s.month, q.sits && !q.cafe && share(own, 2) < .05f, q.sits);
+            const float seed = g.f(), idle = s.time / 7.5f + g.f();
+            // they speak in turns
+            int first = q.number, of = q.of;
+            if (q.sits) {  // who else is there?
+                std::vector<int> party_;
+                for (size_t j = i - size_t(q.number); j < i - size_t(q.number) + size_t(q.of) && j < stays.size();
+                     j++) {
+                    const uint64_t h = hashOf(base + int(j), slot, 11);
+                    if (q.cafe ? share(h, 0) <= .68f : share(h, 0) * (many < .5f ? .8f : 1.6f) <= .34f * busy)
+                        party_.push_back(int(j - i) + q.number);
+                }
+                of = int(party_.size());
+                for (int j = 0; j < of; j++)
+                    if (party_[size_t(j)] == q.number) first = j;
             }
-            of = int(party_.size());
-            for (int j = 0; j < of; j++)
-                if (party_[size_t(j)] == q.number) first = j;
+            float talk = 0;
+            if (of > 1) {
+                const float beat = 4.2f + 2 * share(party, 1), t = s.time / beat + 50 * share(party, 2),
+                            n = std::floor(t);
+                auto speaks = [&](float turn) { return int(hashOf(q.group, int(turn), 3) % uint64_t(of)) == first; };
+                const float in = smoothst(0, .16f, t - n);
+                talk = speaks(n) ? (speaks(n - 1) ? 1.f : in) : (speaks(n - 1) ? 1 - in : 0.f);
+            }
+            const float t = (idle - std::floor(idle)) * IDLE_N;
+            Shown o;
+            o.p = toWorld(q.p, q.z);
+            o.yaw = q.yaw;
+            o.a = float(q.sits ? MOVE_SIT : MOVE_STAND) + t;
+            o.b = float(q.sits ? MOVE_CHAT : MOVE_TALK) + t;
+            o.mix = talk;
+            o.seed = seed;
+            shown[size_t(f)].push_back(o);
+            here.push_back({q.p, q.sits ? .3f : .24f});
         }
-        float talk = 0;
-        if (of > 1) {
-            const float beat = 4.2f + 2 * share(party, 1), t = s.time / beat + 50 * share(party, 2), n = std::floor(t);
-            auto speaks = [&](float turn) { return int(hashOf(q.group, int(turn), 3) % uint64_t(of)) == first; };
-            const float in = smoothst(0, .16f, t - n);
-            talk = speaks(n) ? (speaks(n - 1) ? 1.f : in) : (speaks(n - 1) ? 1 - in : 0.f);
-        }
-        const float t = (idle - std::floor(idle)) * IDLE_N;
-        Shown o;
-        o.p = toWorld(q.p, q.z);
-        o.yaw = q.yaw;
-        o.a = float(q.sits ? MOVE_SIT : MOVE_STAND) + t;
-        o.b = float(q.sits ? MOVE_CHAT : MOVE_TALK) + t;
-        o.mix = talk;
-        o.seed = seed;
-        shown[size_t(f)].push_back(o);
-        here.push_back({q.p, q.sits ? .3f : .24f});
+}
+
+// Cars look out for the visitor too: for whoever is on the road, and for whoever is about to step on to it, sooner
+// where there is a crossing.
+void Walkers::notice(const World& w, const Scene& s) {
+    if (!s.visitor) {
+        met = false;
+        return;
+    }
+    const vec2 p = *s.visitor;
+    if (!met || length(p - last) > 3) going = {};
+    else if (s.dt > 1e-4f) going = mix(going, (p - last) / s.dt, std::min(1.f, s.dt * 8));
+    last = p;
+    met = true;
+    auto road = [&](vec2 q) { return (w.occ.get(q) & (OC_ROAD | OC_WALK)) == OC_ROAD; };
+    if (road(p)) crossing.push_back({p, 1.f});
+    if (length(going) < .4f) return;
+    for (float t = .2f; t < 1.9f; t += .15f) {
+        const vec2 q = p + going * t;
+        if (!road(q)) continue;
+        if (ways.crossing(q, .4f)) crossing.push_back({q, 1.4f});
+        else if (t < .7f) crossing.push_back({q, 1.f});
     }
 }
 
@@ -418,13 +501,18 @@ void Walkers::step(const World& w, const Scene& s, const std::vector<Traffic::Bo
     crossing.clear();
     here.clear();
     self = SIZE_MAX;
-    if (!figures || goals.empty() || s.height > 210) return;
+    if (!figures || s.height > 210) return;
     const vec2 at = toMap(s.eye);
-    const float reach = clampv(150 + s.height * 1.5f, 150.f, 330.f);
+    const float reach = reachOf(s.height);
     const float h = s.hours, busy = .05f + .95f * smoothst(6.f, 9.5f, h) * smoothst(24.f, 19.f, h) *
                                                (1 - .25f * smoothst(2, 0, std::fabs(h - 13.3f)));
-    const size_t n = size_t(lerp(78, 120, smoothst(150, 330, reach)) * busy * s.share);
-    const bool first = all.empty() || s.still;
+    const bool first = !begun || s.still;
+    begun = true;
+    ways.collect();
+    ways.atOnce = first;
+    // where there is little to walk to there are few people
+    const float much = settle(w, at, reach, first) / (.0035f * PI * reach * reach);
+    const size_t n = size_t(lerp(78, 120, smoothst(150, 330, reach)) * busy * s.share * std::min(1.f, much));
     const Rng keep = g;
     if (first) {
         g = Rng(uint64_t(1931 + int(at.x) * 37 + int(at.y)));
@@ -434,7 +522,6 @@ void Walkers::step(const World& w, const Scene& s, const std::vector<Traffic::Bo
     if (first) quest.who = -1;
     if (!s.still) {
         answer(w);
-        ways.prepare(at, reach + 60);
     }
     // new people, a few at a time
     int tries = first ? 100000 : 1;
@@ -509,7 +596,7 @@ void Walkers::step(const World& w, const Scene& s, const std::vector<Traffic::Bo
             crossing.clear();
             move(std::min(t, .05f));
         }
-    if (s.visitor && (w.occ.get(*s.visitor) & (OC_ROAD | OC_WALK)) == OC_ROAD) crossing.push_back({*s.visitor, 1.f});
+    notice(w, s);
     for (auto& o : all) {
         if (!o.on) continue;
         Shown q;

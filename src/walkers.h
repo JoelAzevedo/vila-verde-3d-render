@@ -23,6 +23,8 @@ public:
         bool still;           // a picture: everybody takes their place at once and nobody moves
     };
     void build(const World& w, const People& people);
+    Chore next(const World& w, vec3 eye) { return ways.next(toMap(eye), reachOf(eye.y - w.land(toMap(eye))) + 40); }
+    static float reachOf(float height) { return clampv(150 + height * 1.5f, 150.f, 330.f); }  // how far they are seen
     void step(const World& w, const Scene& s, const std::vector<Traffic::Body>& cars);
     std::array<std::vector<Shown>, FIGURES> shown;
     std::vector<Round> here;                // everybody around the camera
@@ -52,9 +54,21 @@ private:
     };
     const People* figures = nullptr;
     Ways ways;
-    std::vector<Goal> goals;
-    std::vector<Stay> stays;
+    struct Patch {  // a square of 128 m, looked at when somebody comes near
+        std::vector<Goal> goals;
+        std::vector<Stay> stays;
+        float weight = 0;  // of all goals
+    };
+    std::vector<std::unique_ptr<Patch>> patches;
+    std::vector<std::vector<int>> shops;  // the signs of every square
+    std::vector<int> near;                // the squares round the camera that have been looked at
+    void survey(const World& w, int square);
+    float settle(const World& w, vec2 at, float reach, bool all);  // tells how much there is to walk to
     std::vector<One> all;
+    bool begun = false;
+    void notice(const World& w, const Scene& s);  // tells the cars about the visitor
+    vec2 last, going;                             // where the visitor was, and how fast they walk
+    bool met = false;
     Rng g{1931};
     int figure(int month, bool child, bool sits);
     void dress(One& o, int month, bool child);
@@ -67,6 +81,7 @@ private:
         bool fresh = false;
         Goal* to = nullptr;
     } quest;
+    bool lost(Goal& g) const;  // hard to get to: seldom worth another try
     bool ask(size_t who, const One& o, bool fresh);
     void answer(const World& w);
     void walk(const World& w, size_t k, float dt, const std::vector<Traffic::Body>& cars);

@@ -9,6 +9,58 @@ Sempre a mais recente / Always the newest:
 [browser](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip) ·
 [Windows](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe)
 
+## 3.0.0
+
+2026-12-26 ·
+[browser (.zip)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/3.0.0/vila-verde-3.0.0-browser.zip) ·
+[Windows (.exe)](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/3.0.0/vila-verde-3.0.0-windows.exe)
+
+**Português**
+
+- O modelo deixa de acabar no limite do centro. Passa a ser um círculo completo com 2,75 km de raio à volta da biblioteca, em todas as
+  direções: 24 km² em vez de 56 hectares, com 7456 edifícios e 189 km de ruas. Tem a vila toda, partes de Loureira, Turiz, Sabariz,
+  Gême, Esqueiros e Soutelo, e as duas margens do Homem.
+- O Santuário de Nossa Senhora do Alívio está modelado a partir de imagens da rua e da fotografia aérea: a igreja com as duas torres e a
+  lanterna, a capela com a sua torre sineira, o adro com a balaustrada e as escadas, a fonte, a alameda de plátanos, o parque de
+  estacionamento, o jardim e o parque de merendas. Tem uma história para ler e está em «Ir para», com a tecla `9`.
+- Fora do centro, as casas estão no sítio certo e com o contorno certo, mas as fachadas são as habituais na região e não cópias das
+  verdadeiras. O README explica o que é real em cada zona.
+- O relevo à volta vem do modelo europeu do programa Copernicus. Até 36 km veem-se as serras e os vales com as cores do que lá existe, e as
+  nuvens fazem sombra neles.
+- Há uma página na internet que abre o modelo sem descarregar nada:
+  [joelazevedo.github.io/vila-verde-3d-render](https://joelazevedo.github.io/vila-verde-3d-render/).
+- Nos telemóveis e tablets essa página abre uma edição mais leve, só com o centro à volta da biblioteca. Começa-se a pé: um círculo para
+  andar, arrastar para olhar em volta e uma barra só com quatro botões, com o resto em «Mais». Ainda está em teste e em alguns aparelhos
+  pode fechar ao abrir.
+- Onde a rua não tem nome, o programa mostra a freguesia.
+- Também filma um passeio, a partir de um ficheiro com o caminho: `--film`.
+- Os carros param para quem vai atravessar a rua, nas passadeiras e fora delas, também quando essa pessoa é o visitante.
+- Nenhum carro estacionado fica com uma roda no ar.
+- Demora cerca de um terço mais a abrir do que a 2.15.0, porque há muito mais para construir.
+
+**English**
+
+- The model no longer ends at the edge of the centre. It is now a full circle, 2.75 km around the library in every direction: 24 km²
+  instead of 56 hectares, with 7,456 buildings and 189 km of streets. It has the whole town, parts of Loureira, Turiz, Sabariz, Gême,
+  Esqueiros and Soutelo, and both banks of the river Homem.
+- The sanctuary of Nossa Senhora do Alívio is modelled after street pictures and the aerial photo: the church with its two towers and its
+  lantern, the chapel with its bell tower, the yard with balustrade and stairs, the fountain, the avenue of planes, the car park, the garden and
+  the picnic park. It has a story to read and is in "Go to", with the key `9`.
+- Outside the centre the houses stand in the right place and have the right outline, but their fronts are those usual in the region and not
+  copies of the real ones. The README tells what is real in each part.
+- The relief around comes from the European model of the Copernicus programme. As far as 36 km one sees the hills and valleys in the colours
+  of what is there, and clouds cast shadows on them.
+- A page on the web opens the model with nothing to download:
+  [joelazevedo.github.io/vila-verde-3d-render](https://joelazevedo.github.io/vila-verde-3d-render/).
+- On phones and tablets that page opens a lighter edition with only the centre around the library. You begin on foot: a circle to walk,
+  drag to look around, and a bar with only four buttons, the rest being behind "More". It is still being tested and may close while
+  opening on some devices.
+- Where a street has no name, the program shows the parish.
+- It can also film a walk, from a file that describes the way: `--film`.
+- Cars stop for whoever is about to cross the street, at the crossings and elsewhere, also when that is the visitor.
+- No parked car has a wheel in the air any more.
+- It takes about a third longer to open than 2.15.0, because there is much more to build.
+
 ## 2.15.0
 
 2026-12-25 ·

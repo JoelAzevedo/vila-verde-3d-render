@@ -5,3 +5,4 @@ vila-verde-*.png
 .vs/
 .vscode/
 .idea/
+__pycache__/

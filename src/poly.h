@@ -36,6 +36,7 @@ Paths toPaths(const Poly& p);
 Paths toPaths(const Polys& p);
 Polys toPolys(const Paths& p);  // union, then outer/hole hierarchy
 Paths unite(const Paths& a, const Paths& b = {});
+Paths merge(const Paths& a, const Paths& b);  // the same for two that are tidy already
 Paths subtract(const Paths& a, const Paths& b);
 Paths intersect(const Paths& a, const Paths& b);
 Paths inflate(const Paths& a, float metres, bool miter = false);
@@ -63,7 +64,7 @@ public:
 
 private:
     static constexpr float CELL = .2f;
-    static constexpr int N = 320, SIDE = 64;  // squares of 64 m, as far as 2 km from the middle
+    static constexpr int N = 320, SIDE = 88;  // squares of 64 m, as far as 2.8 km from the middle
     std::vector<std::vector<uint64_t>> bits;
 };
 

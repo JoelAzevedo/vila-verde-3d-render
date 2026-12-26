@@ -248,11 +248,9 @@ void World::raiseYard() {
     if (!in(mid)) return;
     const float z = ter.at({41.5f, -6}) + .72f;
     ter.decks.push_back({YARD, mid, 22, z});
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (length(p - mid) < 24 && inside(YARD, p)) ter.H(i, j) = std::min(ter.H(i, j), z - .18f);
-        }
+    ter.each(mid - vec2(24, 24), mid + vec2(24, 24), [&](vec2 p, float& h) {
+        if (inside(YARD, p)) h = std::min(h, z - .18f);
+    });
 }
 
 void meshChapel(const World& w, const Building&, Mesh& m) {

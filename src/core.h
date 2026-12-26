@@ -20,12 +20,16 @@ namespace vv {
 
 constexpr float PI = 3.14159265358979f;
 
-// How much is built. 1: the centre of the town, inside the line of data/centre.geojson. 2: the whole circle of 2 km
-// round the library that the files in data/ describe; take data/centre.geojson away as well, or draw a wider line.
-constexpr int REACH = 1;
-constexpr double MODEL_RADIUS = 1000. * REACH;  // metres; from the line out to here there is only bare relief
-constexpr float MAP_HALF = 1024.f * REACH;      // the maps of the ground go this far from the library, in cells of
-constexpr float MAP_CELL = 1.f * REACH;         // this size: 2048 x 2048 of them
+// The light edition, for phones: only the centre, on coarser maps of the ground, from the data that tools/light_data.py
+// leaves of the whole.
+#ifdef VV_LIGHT
+constexpr bool LIGHT = true;
+#else
+constexpr bool LIGHT = false;
+#endif
+
+// How far the model reaches from the library, in metres. Beyond lies bare relief.
+constexpr float MODEL_RADIUS = LIGHT ? 380 : 2750;
 
 template <class T>
 inline T clampv(T v, T a, T b) {
@@ -39,8 +43,8 @@ inline float smoothst(float e0, float e1, float x) {
 
 struct vec2 {
     float x = 0, y = 0;
-    vec2() = default;
-    vec2(float a, float b) : x(a), y(b) {}
+    constexpr vec2() = default;
+    constexpr vec2(float a, float b) : x(a), y(b) {}
     vec2 operator+(vec2 o) const { return {x + o.x, y + o.y}; }
     vec2 operator-(vec2 o) const { return {x - o.x, y - o.y}; }
     vec2 operator*(float s) const { return {x * s, y * s}; }
@@ -276,5 +280,7 @@ bool packedFile(const std::string& name, std::string* out);  // a file of data/ 
 void useConsole();                       // on Windows: text goes to the prompt the program came from
 void complain(const std::string& text);  // something went wrong: tells the person, not only the console
 void rest(double seconds);               // lets the processor sleep, to less than a thousandth of a second
+// Calls f for every number below n, on several processors at once where the program may use them. The order is open.
+void parallel(int n, const std::function<void(int)>& f);
 
 }  // namespace vv

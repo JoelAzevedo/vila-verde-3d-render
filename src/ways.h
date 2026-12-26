@@ -16,16 +16,23 @@ public:
     bool begin(vec2 a, vec2 b, uint32_t taste);
     int search(int cells);
     void result(std::vector<vec2>& out) const;
-    void prepare(vec2 p, float reach);  // looks at some more ground around here, so that later searches need not
+    // The ground is looked at in squares of 32 m by somebody who has time. A search takes those that are missing for
+    // closed, unless everything is to happen `atOnce`.
+    Chore next(vec2 p, float reach);
+    void collect();
+    bool atOnce = false;
     const Crossing* crossing(vec2 p, float margin) const;  // the zebra crossing at a place
+    mutable bool beyond = false;                           // the last search came to such a one
 
 private:
-    static constexpr int T = 64, SIDE = 4096 / T,
-                         W = 640;  // cells of a square that is worked out in one go; of a search
+    // Cells of a square that is worked out in one go, squares across the model, cells of a search.
+    static constexpr int T = 64, SIDE = 176, W = 640;
     struct Square {
         std::array<uint8_t, size_t(T) * T> effort;
         std::array<int16_t, size_t(T) * T> height;  // in units of 2 cm
     };
+    static vec2 centre(int i, int j);  // of a cell
+    static int ix(float v);
     const World* world = nullptr;
     mutable std::vector<std::unique_ptr<Square>> squares;
     std::vector<float> cost, guess;
@@ -35,10 +42,12 @@ private:
     std::vector<std::pair<float, int>> open;  // of the search that goes on: what comes next, the best on top
     int oi = 0, oj = 0, bi = 0, bj = 0, left = 0;
     void put(int i, int j, float c, uint8_t way);
-    mutable std::unique_ptr<Square> part;  // a square that is being worked out
-    mutable int partAt = -1, partRow = 0;
     uint8_t cell(int i, int j, int* height = nullptr) const;
-    void work(int i, int j, int rows = T) const;
+    void look(Square& q, int i, int j, int from, int to) const;  // some rows of a square
+    bool known(int i, int j) const;  // what stands in the way in a square has been worked out
+    std::vector<uint8_t> asked;
+    Tray<std::pair<int, std::unique_ptr<Square>>> tray;
+    int made = 0;
     float along(vec2 a, vec2 b) const;  // effort of the straight way, negative when it is blocked
 };
 

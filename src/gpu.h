@@ -8,11 +8,16 @@ namespace vv {
 class Program {
 public:
     GLuint id = 0;
+    std::string name;
+    explicit Program(const char* n) : name(n) {}
     // Compiles in the background. `defs` are #define lines that select a variant of the same source.
     void start(const std::string& vs, const std::string& fs, const std::string& defs = "");
     bool done() const;  // finish() will not have to wait
     bool finish(std::string& err);
-    void use() const { glUseProgram(id); }
+    void use() const {
+        if (!used) first();
+        glUseProgram(id);
+    }
     GLint loc(const char* n) const;
     void set(const char* n, int v) const { glUniform1i(loc(n), v); }
     void set(const char* n, float v) const { glUniform1f(loc(n), v); }
@@ -22,6 +27,8 @@ public:
     void set(const char* n, const mat4& m) const { glUniformMatrix4fv(loc(n), 1, GL_FALSE, m.m); }
 
 private:
+    mutable bool used = false;
+    void first() const;
     GLuint part[2] = {0, 0};
     mutable std::unordered_map<std::string, GLint> cache;
 };
@@ -30,8 +37,10 @@ struct GpuMesh {
     GLuint vao = 0, vbo = 0, ibo = 0;
     GLsizei count = 0, glass = 0;  // corners; those of the glass stand behind the others
     uint64_t used = 0;
+    size_t bytes = 0;
 };
 GpuMesh makeMesh(const Mesh& m);
+GpuMesh makeMesh(MeshList& m);  // empties the list on the way
 void freeMesh(GpuMesh& g);
 
 struct TexSpec {
@@ -60,5 +69,11 @@ struct Target {
 };
 GLuint frameFor(GLuint tex, int level = 0);  // framebuffer object around one level of a 2D texture
 bool gpuCheck(std::string& err);             // floating-point pictures are needed
+// Tells the page around the program what begins now. It writes it down, to know where a phone has closed it; see
+// web/index.html. The light edition also names every graphics program when it is used for the first time.
+void note(const char* what);
+// A browser hands shapes and pictures on to another process, and until that has taken them they are in the memory
+// twice. In the light edition this waits for it.
+void settle();
 
 }  // namespace vv

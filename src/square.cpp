@@ -54,10 +54,9 @@ void World::raiseDrawn() {
             for (vec2 p : k.r) k.rad = std::max(k.rad, length(p - k.c) + .1f);
             ter.decks.push_back(k);
             if (k.pit) continue;
-            for (int j = 0; j < Terrain::N; j++)
-                for (int i = 0; i < Terrain::N; i++)
-                    if (const vec2 p = ter.pos(i, j); length(p - k.c) < k.rad && inside(k.r, p))
-                        ter.H(i, j) = std::min(ter.H(i, j), k.z - .03f);
+            ter.each(k.c - vec2(k.rad, k.rad), k.c + vec2(k.rad, k.rad), [&](vec2 p, float& h) {
+                if (length(p - k.c) < k.rad && inside(k.r, p)) h = std::min(h, k.z - .03f);
+            });
         }
 }
 void World::raisePlaza() {
@@ -71,27 +70,23 @@ void World::raisePlaza() {
     for (int k = 0; k <= 36; k++) avenue.push_back(ter.at(KERB + SOUTH * (float(k) * 5 - 60) + EAST * 2.f));
     for (int it = 0; it < 3; it++)
         for (size_t i = 1; i + 1 < avenue.size(); i++) avenue[i] = (avenue[i - 1] + 2 * avenue[i] + avenue[i + 1]) / 4;
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (length(p - vec2(-14, -46)) > 95) continue;
-            const float d = distToRing(plaza, p), w = along(WEST, p), n = along(NORTH, p),
-                        z = platform(p) + (LIFT - .02f) * (1 - smoothst(3.6f, 9, n));
-            float& h = ter.H(i, j);
-            if (inside(plaza, p)) h = w < 7.2f ? std::min(h, z - .1f) : z;
-            else if (d < 9 && w > d + .5f) h = lerp(z, h, smoothst(0, 9, d));
-        }
+    ter.each(vec2(-109, -141), vec2(81, 49), [&](vec2 p, float& h) {
+        if (length(p - vec2(-14, -46)) > 95) return;
+        const float d = distToRing(plaza, p), w = along(WEST, p), n = along(NORTH, p),
+                    z = platform(p) + (LIFT - .02f) * (1 - smoothst(3.6f, 9, n));
+        if (inside(plaza, p)) h = w < 7.2f ? std::min(h, z - .1f) : z;
+        else if (d < 9 && w > d + .5f) h = lerp(z, h, smoothst(0, 9, d));
+    });
 }
 // The ground as it would be if the square went on beyond its edge: what lies on it is draped over this.
 Terrain World::deck() const {
     Terrain t = ter;
-    for (int j = 0; j < Terrain::N; j++)
-        for (int i = 0; i < Terrain::N; i++) {
-            const vec2 p = ter.pos(i, j);
-            if (length(p - vec2(-14, -46)) > 95 || (!inside(plaza, p) && distToRing(plaza, p) > 7.5f)) continue;
-            t.H(i, j) = platform(p);
-            t.nrm[size_t(j) * Terrain::N + size_t(i)] = {0, 1, 0};
-        }
+    t.each(vec2(-109, -141), vec2(81, 49), [&](vec2 p, float& h) {
+        if (length(p - vec2(-14, -46)) > 95 || (!inside(plaza, p) && distToRing(plaza, p) > 7.5f)) return;
+        h = platform(p);
+        int8_t* n = &t.nrm[size_t(&h - t.h.data()) * 3];
+        n[0] = 0, n[1] = 127, n[2] = 0;
+    });
     return t;
 }
 void World::layDeck(const Terrain& t, const Paths& p, std::vector<Mesh>& out, Mat m, Color c, float lift) const {
@@ -156,6 +151,7 @@ void twig(Mesh& m, Rng& g, vec3 p, vec3 out, float size, int tint, float open) {
 // A clipped hedge from a to b, standing on z(p).
 template <class Z>
 static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Plant& t, Z z, float twigs = 130) {
+    if (LIGHT) twigs *= .07f;
     const float L = length(b - a);
     const vec2 d = normalize(b - a), n = perpL(d);
     const int K = std::max(1, int(std::ceil(L / 2.5f)));
@@ -183,7 +179,7 @@ static void hedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const Pl
                toWorld(p - w, z(p) + h - r * .5f), {x.x, 0, -x.y}, M_HEDGE, t.box, {0, 0}, {2 * half, h});
     }
     const float ends = 4 * half * h, area = L * 2 * half + 2 * L * h + ends,
-                fine = std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs)));
+                fine = (LIGHT ? 1.6f : std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs))));
     for (int k = int(area * twigs); k > 0; k--) {  // the more twigs, the smaller they are
         const float u = g.f() * L, pick = g.f() * area;
         vec2 p = a + d * u;
@@ -212,6 +208,7 @@ void clippedHedge(Mesh& m, Rng& g, vec2 a, vec2 b, float half, float h, const st
 }
 void clippedField(Mesh& m, Rng& g, const Ring& ring, float h, const std::string& plant,
                   const std::function<float(vec2)>& z, float twigs) {
+    if (LIGHT) twigs *= .07f;
     const Plant& t = plantOf(plant);
     Ring r = ring;
     makeCCW(r);
@@ -244,7 +241,7 @@ void clippedField(Mesh& m, Rng& g, const Ring& ring, float h, const std::string&
             m.quad(toWorld(p, zp + h - in), toWorld(q, zq + h - in), toWorld(q + o, zq + h), toWorld(p + o, zp + h),
                    normalize(N + vec3(0, 1, 0)), M_HEDGE, t.box, {u, h}, {u + l, h + in});
         }
-        const float fine = std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs)));
+        const float fine = (LIGHT ? 1.6f : std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs))));
         for (int k = int(L * h * twigs); k > 0; k--) {
             const vec2 p = a + d * (g.f() * L) - n * .03f;
             const float up = g.f() * h;
@@ -253,7 +250,7 @@ void clippedField(Mesh& m, Rng& g, const Ring& ring, float h, const std::string&
         }
         round_ += L;
     }
-    const float fine = std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs)));
+    const float fine = (LIGHT ? 1.6f : std::min(1.f, 7.6f / std::sqrt(std::max(1.f, twigs))));
     for (int k = int((hi.x - lo.x) * (hi.y - lo.y) * twigs); k > 0; k--) {
         const vec2 p(g.range(lo.x, hi.x), g.range(lo.y, hi.y));
         if (!inside(r, p)) continue;
@@ -263,6 +260,7 @@ void clippedField(Mesh& m, Rng& g, const Ring& ring, float h, const std::string&
 }
 void bush(Mesh& m, Rng& g, vec3 foot, float r, float h, int tint, int count,
           float size) {  // a clipped or loose round bush
+    if (LIGHT) count /= 5, size *= 1.7f;
     static const Color CORE[16] = {{120, 62, 54},  {150, 150, 74}, {150, 104, 62}, {118, 130, 104},
                                    {120, 130, 72}, {90, 110, 66},  {74, 96, 60},   {90, 110, 66},
                                    {110, 52, 48},  {90, 110, 66},  {90, 110, 66},  {90, 110, 66},
@@ -379,7 +377,7 @@ void meshSquares(const World& w, Mesh& m) {
             }
         } else if (d.kind == "tree" && (d.f->is("species", "maple") || d.f->is("species", "plum"))) {  // red leaves
             const bool plum = d.f->is("species", "plum");
-            Mesh t = propMesh(I_ORANGE, 1);
+            Mesh t = propMesh(I_ORANGE, LIGHT ? 2 : 1);
             const float k = plum ? d.f->num("crown", 4) / 2.9f : .8f;
             const vec3 at = toWorld(d.c, w.floorAt(d.c));
             for (auto& v : t.v) {

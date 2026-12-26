@@ -15,7 +15,7 @@ namespace vv {
 // Letters of steel or stone on a plane: o is where the first one begins, `along` the way one reads.
 float plainLetters(Mesh& m, const std::string& text, vec3 o, vec3 along, vec3 up, float h, Color c, float thick,
                    float gap) {
-    static std::map<std::string, std::vector<Letter>> known;
+    static thread_local std::map<std::string, std::vector<Letter>> known;
     auto it = known.find(text);
     if (it == known.end()) it = known.emplace(text, letterShapes(text, "Inter-SemiBold-latin.ttf")).first;
     const vec3 N = normalize(cross(along, up));

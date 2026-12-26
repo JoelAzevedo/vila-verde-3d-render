@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Vila Verde Centro</title>
-<meta name="description" content="Interactive 3D model of the official centre of Vila Verde, Braga, Portugal at real scale, on the measured ground. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
+<title>Vila Verde 3D render</title>
+<meta name="description" content="Interactive 3D model of Vila Verde, Braga, Portugal at real scale: a circle of 2.75 km around the library, as far as the sanctuary of Alívio. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 @font-face{font-family:Inter;font-weight:500;src:url(Inter-Medium-latin.ttf)}
@@ -23,7 +23,7 @@ button,select,input{font:inherit;color:inherit}
 .bar select{height:44px;border:0;border-radius:9px;padding:0;white-space:nowrap;appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;padding-right:28px}
 #place{width:78px}
 .bar select option{color:#111;background:#fff}
-.bar button:hover,.pick:hover{background-color:rgba(255,255,255,.14)}
+@media(hover:hover){.bar button:hover,.pick:hover{background-color:rgba(255,255,255,.14)}}
 .bar button[aria-pressed=true]{background:#fff;color:#142022}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .time output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
@@ -36,12 +36,26 @@ input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;ba
 input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;border:0}
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
-.stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:rgba(16,24,26,.42);border:1px solid var(--line);display:none;touch-action:none}
+.stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:rgba(16,24,26,.42);border:1.5px solid rgba(255,255,255,.38);display:none;touch-action:none}
 .stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.82)}
 .lift{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px}
-.lift button{width:56px;height:56px;padding:0;border-radius:50%;border:1px solid var(--line);background:rgba(16,24,26,.5);font-size:20px;touch-action:none}
-.touch.on:not(.reading) .stick{display:block}.touch.on:not(.reading) .lift{display:flex}
-.lift span{font-size:13px}html:not(.foot) .lift span,.foot .lift i{display:none}.lift i{font-style:normal}
+.lift button{width:56px;height:56px;padding:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.38);background:rgba(16,24,26,.5);font-size:20px;touch-action:none}
+.touch.on:not(.reading,.more) .stick{display:block}.touch.on:not(.reading,.more) .lift{display:flex}
+/* on a touch screen the bar has four buttons, and the rest of the tools behind the last of them */
+#more,#full{display:none}
+.touch #more,.touch.wide #full{display:flex}
+html.touch:not(.held) .bar{flex-wrap:wrap;justify-content:center;overflow:visible;width:max-content}
+.touch .bar>.rest{order:-1}
+.touch.more .bar::before{content:"";flex-basis:100%;height:0}   /* the four stay in a row of their own, where they were */
+.touch:not(.more) .bar>.rest{display:none!important}
+.touch.more .time{flex:1 0 100%;padding:0 18px}.touch.more .time input{flex:1}
+.touch .bar button,.touch .pick{touch-action:manipulation}
+.tip{position:fixed;margin:0;padding:8px 13px;max-width:min(44vw,240px);border-radius:10px;background:var(--panel);font-size:14px;line-height:1.3;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s;bottom:calc(224px + env(safe-area-inset-bottom))}
+#tipGo{left:calc(18px + env(safe-area-inset-left))}
+#tipSee{right:calc(18px + env(safe-area-inset-right));text-align:right}
+.touch.on.tips:not(.reading,.more) .tip{opacity:1;visibility:visible;transition:opacity .5s}
+.touch.on.went #tipGo,.touch.on.saw #tipSee{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+.lift span{font-size:13px}html:not(.foot) .lift span,.foot .lift i,.foot #down{display:none}.lift i{font-style:normal}
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #start{position:fixed;inset:0;background:#d6c8ac;color:#342a24;transition:opacity .7s;overflow:hidden}
 .on #start{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
@@ -51,6 +65,13 @@ html:not(.laid) #start>*,#arms:not(.here){opacity:0}
 #start h1,#ask .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #arms,#languages button,#ask,#sheet{position:absolute}
 #ask{left:0;right:0;margin:0;text-align:center;line-height:1.3;transition:opacity .2s}
+#notes{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none}
+#notes.wide{flex-direction:row;justify-content:space-between}
+#notes p{margin:0;text-align:center;text-wrap:balance;font-size:14px;line-height:1.38;color:#4e3f30}
+#notes.wide p{max-width:var(--side)}
+#last{pointer-events:auto;-webkit-user-select:text;user-select:text}
+#last:empty,#lite[hidden]{display:none}
+#notes.wide #last{margin-left:auto}
 #languages button{border:0;background:none;cursor:pointer;outline:0;padding:0;border-radius:4px}
 #sheet{opacity:0;pointer-events:none;transition:opacity .25s}
 :is(.load,.fail) #sheet{opacity:1}
@@ -83,10 +104,11 @@ html:not(.held) .bar{gap:2px;overflow-x:auto;justify-content:flex-start}html:not
 <canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. F to walk, W A S D to move, mouse to look." data-pt-label="Vista 3D de Vila Verde. F para andar a pé, W A S D para mover, rato para olhar."></canvas>
 <div id="start">
   <canvas id="table" aria-hidden="true"></canvas><canvas id="cards" aria-hidden="true"></canvas>
-  <h1>Vila Verde Centro</h1>
+  <h1>Vila Verde 3D render</h1>
   <img id="arms" src="arms.png" alt="Brasão de Vila Verde">
   <div id="languages"><button id="pt" lang="pt-PT" aria-label="Português"></button><button id="en" aria-label="English"></button></div>
   <p id="ask"><span lang="pt-PT">Escolha o idioma</span>&ensp;·&ensp;Choose a language</p>
+  <div id="notes"><p id="lite" hidden></p><p id="last"></p></div>
   <div id="sheet">
     <p id="note"></p>
     <div id="progress" role="progressbar" aria-labelledby="note" aria-valuemin="0" aria-valuemax="100"><canvas></canvas><div id="wipe"><canvas></canvas></div><div id="needle"><canvas></canvas></div></div>
@@ -94,32 +116,59 @@ html:not(.held) .bar{gap:2px;overflow-x:auto;justify-content:flex-start}html:not
   </div>
 </div>
 <div class="stick" id="stick" aria-hidden="true"><i></i></div>
-<div class="lift"><button id="up" aria-label="Go up, or jump" data-pt-label="Subir, ou saltar"><i>↑</i><span data-pt="Salta">Jump</span></button><button id="down" aria-label="Go down, or crouch" data-pt-label="Descer, ou baixar"><i>↓</i><span data-pt="Baixa">Duck</span></button></div>
+<div class="lift"><button id="up" aria-label="Go up, or jump" data-pt-label="Subir, ou saltar"><i>↑</i><span data-pt="Saltar">Jump</span></button><button id="down" aria-label="Go down, or crouch" data-pt-label="Descer, ou baixar"><i>↓</i><span data-pt="Baixar">Duck</span></button></div>
+<p class="tip" id="tipGo" data-pt="Mova o círculo para andar">Move the circle to walk</p><p class="tip" id="tipSee" data-pt="Arraste a imagem para olhar em volta">Drag the picture to look around</p>
 <div class="bar" id="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
   <label class="pick"><kbd aria-hidden="true">1-9</kbd><select id="place" aria-label="Go to a place" data-pt-label="Ir para um local">
-    <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Campo da Feira">Fairground</option><option value="7" data-pt="Quartel dos Bombeiros">Fire station</option><option value="8" data-pt="Hospital da Misericórdia">Hospital</option><option value="9" data-pt="Escola Secundária">Secondary school</option><option value="0" data-pt="Vista geral">Overview</option>
+    <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Campo da Feira">Fairground</option><option value="7" data-pt="Quartel dos Bombeiros">Fire station</option><option value="8" data-pt="Hospital da Misericórdia">Hospital</option><option value="9" data-pt="Santuário do Alívio">Alívio sanctuary</option><option value="10" data-pt="Escola Secundária">Secondary school</option><option value="0" data-pt="Vista geral">Overview</option>
   </select></label>
   <button id="stories" aria-pressed="false"><kbd aria-hidden="true">I</kbd><span data-pt="Histórias">Stories</span></button>
   <button id="walk" aria-pressed="false"><kbd aria-hidden="true">F</kbd><span data-pt="A pé">Walk</span></button>
-  <label class="time"><kbd aria-hidden="true">T</kbd><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
-  <button id="names" aria-pressed="true"><kbd aria-hidden="true">L</kbd><span data-pt="Nomes">Names</span></button>
-  <button id="real" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos."><kbd aria-hidden="true">V</kbd><span data-pt="O que é real">What is real</span></button>
-  <button id="tape" aria-pressed="false"><kbd aria-hidden="true">R</kbd><span data-pt="Medir">Measure</span></button>
-  <label class="pick"><kbd aria-hidden="true">X</kbd><select id="fps" aria-label="Most frames per second" data-pt-label="Máximo de imagens por segundo" title="The most pictures a second. With more of them movement looks smoother, and the computer works harder." data-pt-title="O máximo de imagens por segundo. Com mais, o movimento fica mais fluido e o computador trabalha mais."></select></label>
+  <label class="time rest"><kbd aria-hidden="true">T</kbd><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
+  <button id="names" class="rest" aria-pressed="true"><kbd aria-hidden="true">L</kbd><span data-pt="Nomes">Names</span></button>
+  <button id="real" class="rest" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos."><kbd aria-hidden="true">V</kbd><span data-pt="O que é real">What is real</span></button>
+  <button id="tape" class="rest" aria-pressed="false"><kbd aria-hidden="true">R</kbd><span data-pt="Medir">Measure</span></button>
+  <label class="pick rest"><kbd aria-hidden="true">X</kbd><select id="fps" aria-label="Most frames per second" data-pt-label="Máximo de imagens por segundo" title="The most pictures a second. With more of them movement looks smoother, and the computer works harder." data-pt-title="O máximo de imagens por segundo. Com mais, o movimento fica mais fluido e o computador trabalha mais."></select></label>
+  <button id="full" class="rest" aria-pressed="false"><span data-pt="Ecrã inteiro">Full screen</span></button>
+  <button id="more" aria-expanded="false"><span data-pt="Mais">More</span></button>
   <span class="free"><kbd>Esc</kbd><span data-pt="Usar o rato aqui">Use the mouse here</span></span>
 </div>
 <div id="said" role="status" aria-live="polite"></div>
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,cv=$('canvas'),K={F:70,I:73,L:76,V:86,R:82};
-const touch=matchMedia('(pointer:coarse)').matches;
+let touch=matchMedia('(pointer:coarse)').matches;   // fingers rather than a mouse; see fingers()
 const facts=[/*history*/];                    // data/history.json, put here by web/page.cmake
-const WASM=+'@WASM_BYTES@'||22e6;           // of the program that has to be fetched
+// The web site has a second program next to the first: the light edition, for phones and tablets and for computers with little
+// memory. It holds only the centre. ?full in the address asks for the whole circle all the same, ?light for the light one.
+const ask=w=>new RegExp('[?&]'+w+'\\b').test(location.search),LIGHT=+'@LIGHT_BYTES@'||0;
+const light=LIGHT>0&&!ask('full')&&(ask('light')||touch||(navigator.deviceMemory||8)<4);
+// How far the page has got is written down while it loads and runs. A phone that runs out of memory closes the page without a word
+// and opens it again: then the start screen can tell where that happened. Whoever leaves the page wipes it out.
+const V='@VERSION@',diary={
+  put(at,share){try{localStorage.diary=JSON.stringify({at,share:Math.round(share*100),mb:diary.mb(),v:V,light,spare,l:portuguese?'pt':'en'})}catch(e){}},
+  mb(){try{return Math.round(Module.HEAPU8.length/1048576)}catch(e){return 0}},
+  wipe(){try{delete localStorage.diary}catch(e){}},
+  read(){try{return JSON.parse(localStorage.diary)}catch(e){return null}}
+},last=diary.read();
+diary.wipe();
+// What is left out of the picture on a phone: 1 all that comes after the scene itself has been drawn, 2 also shadows, clouds, people
+// and close-up trees. A phone that has closed the page goes on by itself with the next number, and keeps to it. ?spare=0 asks for all.
+const closed=!!last&&last.light&&light&&last.v===V,again=closed&&last.spare<2;
+let spare=light?1:0;
+if(light){
+  try{const s=JSON.parse(localStorage.spare||'{}');if(s.v===V)spare=s.n}catch(e){}
+  if(closed)spare=Math.min(2,last.spare+1);
+  try{localStorage.spare=JSON.stringify({v:V,n:spare})}catch(e){}
+  const q=/[?&]spare=([012])/.exec(location.search);if(q&&!closed)spare=+q[1];
+}
+const WASM=light?LIGHT:+'@WASM_BYTES@'||22e6; // of the program that has to be fetched
+const from=light?'light/':'',tag=LIGHT?'?v=@VERSION@':'';
 let up=false;                                 // true once the program can be called
 let raw=false;                                // the mouse tells its own steps, not points of the screen
 let portuguese=/^pt/i.test(navigator.language);
 const tr=(en,pt)=>portuguese?pt:en;
-const fail=(en,pt)=>{$('note').textContent=tr(en,pt);root.classList.remove('load','on');root.classList.add('fail');needlework.stop()};
+const fail=(en,pt)=>{$('note').textContent=tr(en,pt);root.classList.remove('load','on');root.classList.add('fail');clearInterval(diary.on);diary.wipe();needlework.place();needlework.stop()};
 
 // The start screen looks like needlework, for Vila Verde is known for its lovers' handkerchiefs: see src/start.h. The program for
 // Windows draws the same by itself. Sizes are in dots of the screen: d of them make a CSS pixel, g a stitch.
@@ -202,10 +251,10 @@ const needlework=(()=>{
     if(document.hidden||(!loop.moves&&up===wing))return;
     wing=up;loop.moves=draw(now);if(chosen&&!loop.moves)stop();
   };
-  const stop=()=>{cancelAnimationFrame(frame);frame=0;chosen=chosen||marked;draw(performance.now()+1e6)};
+  const stop=()=>{cancelAnimationFrame(frame);frame=0;chosen=chosen||marked;draw(performance.now()+1e6);for(const t of tiles.values())t.width=t.height=0;tiles.clear()};   // the thread is not needed any more, the town is
   const lines=(x,s,room)=>{let n=1,l='';for(const w of s.split(' ')){const t=l?l+' '+w:w;if(l&&x.measureText(t).width>room){n++;l=w}else l=t}return n};
   const place=()=>{
-    d=Math.min(devicePixelRatio||1,3);W=Math.round(innerWidth*d);H=Math.round(innerHeight*d);
+    d=Math.min(devicePixelRatio||1,light?2:3);W=Math.round(innerWidth*d);H=Math.round(innerHeight*d);
     g=Math.max(2,Math.floor(Math.min(W/164,H/168)));tiles.clear();linen=weave(LINEN);
     for(const c of[table,cards]){c.width=W;c.height=H}
     const letter=Math.max(4.4*g/d,15),small=Math.max(3.2*g/d,12.5);let most=2;
@@ -231,6 +280,9 @@ const needlework=(()=>{
     const v=art.vine,w=v[0].length,bar=$('progress'),[pale,green,steel]=bar.querySelectorAll('canvas');put(bar,0,13*g,VINE*g,v.length*g);
     for(const c of[pale,green]){c.width=VINE*g;c.height=v.length*g;put(c,0,0,c.width,c.height);const q=c.getContext('2d');for(let n=0;n*w<VINE;n++)sew(q,v,n*w*g,0,c===green?1:-1,()=>0)}
     needle(steel);draw(performance.now());
+    // the notes: below the sheet on a screen that stands, at both sides of the arms on one that lies
+    const wide=W>1.25*H,edge=(room[1]?p.length+6:4)*g,low=Math.max(b.y+b.h+2*g,card('en').y+(HIGH+6)*g+Math.max(3.4*g/d,13)*1.3*d),end=H-(room[0]?gap+p.length+1:1)*g,n=$('notes');
+    n.classList.toggle('wide',wide);if(wide)put(n,edge,top,W-2*edge,ARMS*g);else put(n,edge,low,W-2*edge,Math.max(end-low,40*d));n.style.setProperty('--side',Math.max(120,((W-aw)/2-edge)/d-14)+'px');
   };
   const needle=c=>{                          // its point is at the left, in the middle of the vine
     c.width=16*g;c.height=20*g;Object.assign(c.style,{width:16*g/d+'px',height:20*g/d+'px',top:-3.5*g/d+'px'});const x=c.getContext('2d');x.scale(g,g);x.lineCap='round';
@@ -246,6 +298,7 @@ const needlework=(()=>{
   const arms=$('arms').decode().catch(()=>{}).then(()=>$('arms').classList.add('here'));
   Promise.race([Promise.all([document.fonts&&document.fonts.load('500 20px Inter'),arms]),new Promise(r=>setTimeout(r,900))]).then(()=>{for(const l of['en','pt'])state[l].sewn=state[l].lift=0;if(!up)place();loop.moves=true;root.classList.add('laid')});
   return{
+    free(){if(root.classList.contains('on'))for(const c of[table,cards,...$('progress').querySelectorAll('canvas')])c.width=c.height=1;tiles.clear();linen=null},   // the town needs the memory more
     place,stop,mark(l){marked=l;loop.moves=true},run(){before=performance.now();loop.moves=true;frame=requestAnimationFrame(loop)},
     open(l,now){root.classList.add('open');marked=chosen=l;openedAt=now?-1e9:performance.now();if(calm||now||!frame){stop();return Promise.resolve()}loop.moves=true;return new Promise(r=>done=r)}
   };
@@ -265,6 +318,8 @@ const turn=()=>{if(facts.length&&root.classList.contains('load')&&performance.no
 const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));
 const begin=async(l,quick)=>{
   portuguese=l==='pt';root.lang=portuguese?'pt-PT':'en';
+  if(light)$('lite').textContent=again?tr('The page closed while it was loading. Now a simpler picture is on its way.','A página fechou-se ao carregar. Agora vem uma imagem mais simples.'):
+    tr('Light version for phones. On a computer you see much more.','Versão leve para telemóvel. Num computador vê muito mais.');
   if(portuguese)for(const e of document.querySelectorAll('[data-pt],[data-pt-label],[data-pt-title]')){const d=e.dataset;if(d.pt)e.textContent=d.pt;if(d.ptLabel)e.setAttribute('aria-label',d.ptLabel);if(d.ptTitle)e.title=d.ptTitle}
   try{fact=+localStorage.fact||0}catch(e){}
   await needlework.open(l,quick);
@@ -274,13 +329,21 @@ const begin=async(l,quick)=>{
   fetchProgram();setInterval(turn,250);
 };
 const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'});
+addEventListener('pagehide',()=>diary.wipe());
+{let line='';                                 // where it was closed; stays there until there is a new version
+  if(last)line=(portuguese?'Da última vez a página fechou-se em: «'+last.at+'», '+last.share+' %, '+last.mb+' MB':'Last time the page closed at: “'+last.at+'”, '+last.share+'%, '+last.mb+' MB')+(last.light?' · light ':' · ')+last.v+(last.light?' '+last.spare:'');
+  try{if(line)localStorage.closed=JSON.stringify({v:V,line});else{const c=JSON.parse(localStorage.closed||'{}');if(c.v===V)line=c.line}}catch(e){}
+  $('last').textContent=line;
+}
 // 0 for phones and small machines, 2 for graphics cards made for games
 const level=(()=>{const q=/[?&]quality=([012])/.exec(location.search);if(q)return+q[1];if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
   return/RTX|RX\s?[5-9]\d{3}|GTX 1[06][6-9]0|Arc.*[AB]\d{3}|Apple M\d+ (Pro|Max|Ultra)/i.test(n)?2:/SwiftShader|llvmpipe|Basic Render/i.test(n)?0:1})(),low=level<1;
-const size=()=>{const d=Math.min(devicePixelRatio||1,2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
+if(light){$('lite').hidden=false;$('lite').innerHTML='<span lang="pt-PT">Versão leve para telemóvel. Num computador vê muito mais.</span><br>Light version for phones. On a computer you see much more.'}
+if(gl){const e=gl.getExtension('WEBGL_lose_context');if(e)e.loseContext()}   // it has told what the card can do
+const size=()=>{const d=Math.min(devicePixelRatio||1,light?1.5:2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
 // Small machines with a fine screen draw the town with fewer dots than it has. Text stays sharp.
-const focus=()=>Module._vv_sharp(low?Math.min(1,1.5/size()[2]):1);
-var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
+const focus=()=>Module._vv_sharp(low?Math.min(1,(light?[1.15,1.5,1.25][spare]:1.5)/size()[2]):1);
+var Module={canvas:cv,locateFile:f=>from+f,print(){},printErr:t=>console.warn(t),
   onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.','O modelo parou. Este dispositivo pode não ter memória livre suficiente. Recarregue a página para tentar de novo.'),
   // On foot the mouse belongs to the view: the browser hides it and tells only how far it moves, unchanged by the settings of
   // the system where it can. Escape always gives it back.
@@ -291,15 +354,16 @@ var Module={canvas:cv,locateFile:f=>f,print(){},printErr:t=>console.warn(t),
     try{ask({unadjustedMovement:true})}catch(e){}
   },
   keep(name,value){try{localStorage[name]=value}catch(e){}},
-  stage(name,from,to,s){$('note').textContent=name;slide(OPEN+(1-OPEN)*from,OPEN+(1-OPEN)*to,s);turn()},   // the program says what comes next
+  note(what){diary.put(what,.96)},
+  stage(name,from,to,s){diary.put(name,OPEN+(1-OPEN)*from);$('note').textContent=name;slide(OPEN+(1-OPEN)*from,OPEN+(1-OPEN)*to,s);turn()},   // the program says what comes next
   onRuntimeInitialized(){
-    if(touch){root.classList.add('touch');Module._vv_touch(1)}
+    root.classList.toggle('touch',touch);Module._vv_touch(touch);
     Module._vv_language(portuguese);
     let mouse=1,fps=60;try{mouse=+localStorage.mouse||1;fps=+(localStorage.fps||60)}catch(e){}
     Module._vv_settings(mouse,matchMedia('(prefers-reduced-motion:reduce)').matches,fps>=0?fps:60);
     painted().then(()=>{
       up=true;
-      try{focus();Module._vv_start(level,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e,'Não foi possível iniciar a vista 3D: '+e)}
+      try{focus();Module._vv_start(spare?-spare:level,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e,'Não foi possível iniciar a vista 3D: '+e)}
     });
   }};
 window.Module=Module;
@@ -310,21 +374,26 @@ const fetchProgram=async()=>{
   if(!whole){                                 // on a web server: the bar follows what has arrived
     Module.instantiateWasm=(imports,done)=>{
       let got=0;const count=new TransformStream({transform(c,to){got+=c.length;const at=FIRST+(OPEN-FIRST)*Math.min(1,got/WASM);slide(at,Math.min(OPEN,at+.005),.4);to.enqueue(c)}});
-      fetch('vila_verde.wasm').then(r=>{if(!r.ok)throw r.status;return WebAssembly.instantiateStreaming(new Response(r.body.pipeThrough(count),{headers:{'content-type':'application/wasm'}}),imports)}).then(o=>done(o.instance,o.module)).catch(lost);
+      fetch(from+'vila_verde.wasm'+tag).then(r=>{if(!r.ok)throw r.status;return WebAssembly.instantiateStreaming(new Response(r.body.pipeThrough(count),{headers:{'content-type':'application/wasm'}}),imports)}).then(o=>done(o.instance,o.module)).catch(lost);
       return{};
     };
-    return run({src:'vila_verde.js',onerror:lost});
+    return run({src:from+'vila_verde.js'+tag,onerror:lost});
   }
   // the one-file version (tools/standalone.py) carries the program and the map at the end of the page, compressed
   if(document.readyState==='loading')await new Promise(r=>addEventListener('DOMContentLoaded',r));
-  if(!window.DecompressionStream)return fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.','Este navegador é demasiado antigo para a vista 3D. Um Chrome, Edge, Firefox ou Safari atual consegue abri-la.');
+  if(!window.DecompressionStream)return old();
   const unpack=i=>{const e=packed(i),t=atob(e.textContent),b=new Uint8Array(t.length);for(let k=0;k<t.length;k++)b[k]=t.charCodeAt(k);e.remove();return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')))};
   try{Module.wasmBinary=await unpack('wasm').arrayBuffer();run({textContent:await unpack('js').text()})}catch(e){fail('The file is damaged. Download it again. ('+e+')','O ficheiro está danificado. Descarregue-o outra vez. ('+e+')')}
 };
+const old=()=>fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.','Este navegador é demasiado antigo para a vista 3D. Um Chrome, Edge, Firefox ou Safari atual consegue abri-la.');
+// a tiny program with the instructions that work on four numbers at once, which iPhones have since iOS 16.4
+const four=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){return false}};
 if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.','Este navegador não tem WebGL 2, de que a vista 3D precisa.');
+else if(!four())old();
 else{
   const asked=/[?&]lang=(en|pt)/.exec(location.search),two=[$('pt'),$('en')];
   if(asked)begin(asked[1],true);                   // the address can choose as well: ?lang=pt
+  else if(again)begin(last.l==='pt'?'pt':'en',true);
   else{
     for(const b of two){b.onclick=()=>begin(b.id);b.onpointerenter=()=>b.focus();b.onfocus=()=>needlework.mark(b.id)}
     addEventListener('keydown',function key(e){if(root.classList.contains('open'))return removeEventListener('keydown',key);const k=e.key.toLowerCase();if(k==='e'||k==='p')begin(k==='p'?'pt':'en');else if(k==='arrowleft'||k==='arrowright')two[+(k==='arrowright')].focus()});
@@ -341,7 +410,7 @@ const rates=()=>{const e=$('fps'),all=[];for(let k=0,v;(v=Module._vv_choice(k))>
   if(e.all!==String(all)){e.all=String(all);e.replaceChildren(...all.map(v=>new Option(v?tr('Max ','Máx. ')+v+' FPS':tr('No FPS limit','Sem limite de FPS'),v)))}
   if(document.activeElement!==e||e.value==='')e.value=Module._vv_limit()};
 $('fps').onchange=e=>{if(up)Module._vv_fps(+e.target.value);cv.focus()};
-const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){rates();Module._vv_bar(innerHeight-$('bar').getBoundingClientRect().top);if(!root.classList.contains('on'))painted().then(painted).then(()=>{root.classList.add('on');cv.focus()});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){rates();Module._vv_bar(innerHeight-$('bar').getBoundingClientRect().top);if(!root.classList.contains('on'))painted().then(painted).then(()=>{if(!root.classList.contains('on'))setTimeout(()=>root.classList.remove('tips'),16e3);root.classList.add('on','tips');cv.focus();setTimeout(()=>needlework.free(),900);if(!diary.on)diary.on=setInterval(()=>diary.put(tr('in the town for ','na vila há ')+Math.round((performance.now()-begun)/1000)+' s',1),4e3)});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
 const key=k=>up&&Module._vv_key(k,0);
 $('stories').onclick=()=>key(K.I);$('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
 $('place').onchange=e=>{if(up&&e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};
@@ -350,13 +419,24 @@ for(const b of document.querySelectorAll('.bar button'))b.addEventListener('clic
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv;root.classList.toggle('held',on);if(on)cv.focus();if(up)Module._vv_held(on)});
 document.addEventListener('mousemove',e=>{if(up&&document.pointerLockElement===cv&&Math.abs(e.movementX)<900)Module._vv_turn(e.movementX,e.movementY,raw)});
-if(touch){                                   // one finger looks or taps, two fingers pinch, the stick moves
-  const P=new Map();let gap=0,went=0;const ax=(i,v)=>up&&Module._vv_axis(i,v);
-  cv.addEventListener('pointerdown',e=>{went=P.size?99:0;P.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);gap=0});
-  cv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;went+=Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY);if(P.size===1)up&&Module._vv_look((e.clientX-o.clientX)*-1.1,(e.clientY-o.clientY)*-1.1);P.set(e.pointerId,e);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap&&up)Module._vv_dolly((d-gap)/26);gap=d}});
+// A screen can be touched and a computer have both: whatever was used last decides which controls there are.
+const fingers=on=>{touch=on;root.classList.toggle('touch',on);more(false);if(on&&document.pointerLockElement)document.exitPointerLock();if(up)Module._vv_touch(on)};
+const more=on=>{root.classList.toggle('more',on);$('more').setAttribute('aria-expanded',on)};
+addEventListener('pointerdown',e=>{if(up&&(e.pointerType!=='mouse')!==touch)fingers(!touch)},true);
+$('more').onclick=()=>more(!root.classList.contains('more'));
+if(root.requestFullscreen){
+  root.classList.add('wide');
+  $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  document.addEventListener('fullscreenchange',()=>press($('full'),!!document.fullscreenElement));
+}
+{const p=$('place');for(const v of light?[6,8,9,10]:[])p.querySelector(`[value="${v}"]`).remove();[...p.options].filter(o=>+o.value).forEach((o,k)=>o.value=k+1)}   // places that the light edition does not reach
+{                                            // one finger looks or taps, two fingers pinch, the stick moves
+  const P=new Map();let gap=0,went=0,seen=0;const ax=(i,v)=>up&&Module._vv_axis(i,v),mine=e=>touch&&e.pointerType!=='mouse';
+  cv.addEventListener('pointerdown',e=>{if(!mine(e))return;more(false);went=P.size?99:0;P.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);gap=0});
+  cv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;const by=Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY);went+=by;if(P.size===1&&up){Module._vv_look((e.clientX-o.clientX)*-1.1,(e.clientY-o.clientY)*-1.1);if((seen+=by)>150)root.classList.add('saw')}P.set(e.pointerId,e);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap&&up)Module._vv_dolly((d-gap)/26);gap=d}});
   const end=e=>{P.delete(e.pointerId);gap=0};
-  cv.addEventListener('pointerup',e=>{if(P.size===1&&went<9&&up){const d=size()[2];Module._vv_tap(e.clientX*d,e.clientY*d)}end(e)});cv.addEventListener('pointercancel',end);
-  const st=$('stick'),nub=st.firstElementChild;let id=null;const move=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*36}px,${y*36}px)`;ax(0,x);ax(1,-y)};
+  cv.addEventListener('pointerup',e=>{if(P.has(e.pointerId)&&P.size===1&&went<9&&up){const d=size()[2];Module._vv_tap(e.clientX*d,e.clientY*d)}end(e)});cv.addEventListener('pointercancel',end);
+  const st=$('stick'),nub=st.firstElementChild;let id=null;const move=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*36}px,${y*36}px)`;ax(0,x);ax(1,-y);if(l>.5)root.classList.add('went')};
   st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);move(e)});st.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});const off=()=>{id=null;nub.style.transform='';ax(0,0);ax(1,0)};st.addEventListener('pointerup',off);st.addEventListener('pointercancel',off);
   $('up').addEventListener('pointerdown',()=>up&&Module._vv_jump());
   for(const[b,v]of[['up',1],['down',-1]]){$(b).addEventListener('pointerdown',()=>ax(2,v));for(const t of['pointerup','pointercancel','pointerleave'])$(b).addEventListener(t,()=>ax(2,0))}

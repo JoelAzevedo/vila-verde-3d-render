@@ -2,27 +2,29 @@
 
 ## The edge of the model
 
-`data/centre.geojson` holds two outlines. `official` is the "zona central", 56.26 hectares, of the strategic programme for the
-urban renewal area of Vila Verde (*Programa estratégico de reabilitação urbana*, GeoAtributo for the town council, November
-2022, pages 27 and 28, map drawn at 1:5,000), read by eye. `model` is where the model ends, 57.67 hectares: the same line,
-widened so that the streets that run along it keep both their sides and the houses that stand on it stay whole. A feature of
-the kind `place` is a piece of ground of its own beyond that line, for a building that has a story: the old church of São Paio.
+The model is a circle of 2,750 m around the middle of the library, `MODEL_RADIUS` in `src/core.h`: just wide enough to take in
+the sanctuary of Alívio, whose furthest corner is 2.6 km away. What touches a circle of 2,850 m is kept whole in `data/`, so that
+nothing is cut off at the edge. Beyond it the program shows the lie of the land as far as 36 km, in the colours of what grows
+there, with woods as a sea of tree tops, but without houses, streets or single trees. With the `V` key that land turns into plain
+relief with a contour line for every 5 metres of height.
 
-The program builds what lies inside `model`. Outside it shows the lie of the land in the colours of the land-use map (see
-[Land use](#land-use)), without houses, streets or trees; the texture on the woods only looks like tree tops. With the `V` key
-the land outside turns into plain relief with a contour line for every 5 metres of height. Everything it knows about the 2 km around the
-library stays in `data/`, so the model can grow again:
+The circle can grow to about 2,800 m by changing that one number; the maps of the ground end there. To go further, cut the data
+again with a larger `KEEP_RADIUS` in `tools/clip_region.py` and make the wide sheet of the ground larger (`WIDE_CELL` in
+`src/terrain.h`).
 
-- **Up to 1 km from the library:** draw the outline `model` wider, for example in [QGIS](https://qgis.org) or
-  [geojson.io](https://geojson.io), and start the program again.
-- **The whole circle of 2 km, as in version 1.2.0:** change `REACH` from 1 to 2 in `src/core.h` and build. The outline is then
-  not used, and the maps of the ground get twice as coarse.
+**The centre** is the "zona central", 56.26 hectares, of the strategic programme for the urban renewal area of Vila Verde (*Programa
+estratégico de reabilitação urbana*, GeoAtributo for the town council, November 2022, pages 27 and 28, map drawn at 1:5,000), read
+by eye. Versions 2.0.0 to 2.15.0 ended there. Its outline is in [centre.geojson](centre.geojson): `official` as the programme
+draws it, and `model`, 57.67 hectares, widened so that the streets along it keep both their sides. In it nearly everything was
+looked at one by one. Outside it the houses stand where they really stand, but how they look is estimated; see
+[House fronts](#house-fronts).
 
-Of the 4,774 buildings of the whole circle, 385 have a front that was seen from the street.
+`data/parishes.geojson` holds the limits of the fifteen parishes that the circle touches, from OpenStreetMap, simplified to 3 m. The
+program shows the name of the parish where the street has none.
 
 ## Map
 
-`data/vila_verde.osm` holds everything from OpenStreetMap that touches the circle of 2 km around the library: 11,713 points, 1,154 lines and outlines
+`data/vila_verde.osm` holds everything from OpenStreetMap that touches the circle of 2.85 km around the library: 17,111 points, 1,680 lines and outlines
 and 2 relations. The latest edit in it is from 13 October 2026. User names and edit history were removed; positions and
 tags are unchanged.
 
@@ -40,7 +42,7 @@ next time the data is refreshed.
 
 ## Building outlines
 
-OpenStreetMap has only about 200 of the buildings in the circle. `data/buildings.geojson` adds 4,284 outlines from the
+OpenStreetMap has only about 250 of the buildings in the circle. `data/buildings.geojson` adds 7,087 outlines from the
 building layer of Overture Maps, release 2026-12-16.0. All of them come from Microsoft ML Buildings, which a computer
 traced from aerial images. The file has positions only: this source gives no heights, floors or uses for Vila Verde.
 
@@ -49,7 +51,7 @@ about 0.45 m. To replace them with the original download:
 
 ```sh
 pip install overturemaps
-overturemaps download --bbox=-8.4602,41.6312,-8.4119,41.6673 -f geojson --type=building -o data/buildings.geojson
+overturemaps download --bbox=-8.4703,41.6236,-8.4018,41.6749 -f geojson --type=building -o data/buildings.geojson
 ```
 
 This route was tested with a small file written by the same tool, not with the full download.
@@ -70,16 +72,19 @@ used there.
 
 ## Land use
 
-`data/landuse.geojson` holds 565 areas of the Carta de Uso e Ocupação do Solo 2025 (COS2025) of the Direção-Geral do
+`data/landuse.geojson` holds 1,117 areas of the Carta de Uso e Ocupação do Solo 2025 (COS2025) of the Direção-Geral do
 Território, the Portuguese mapping office, read from its public web service in December 2026 and simplified to about 2 m.
 Licence: CC BY 4.0. It says where woods are and of which trees, and where fields, vineyards, orchards, scrub and built-up
 land lie. The program divides large areas into single fields; their crops and borders are invented unless they were traced.
-Outside the model the areas are only painted onto the relief, one colour for each kind of use.
+
+What one sees beyond the circle comes from OpenStreetMap: woods, scrub, fields, vineyards, water, towns and bare rock, as two grey
+pictures of 1024 by 1024 cells, `data/cover_near.png` 8 km and `data/cover_far.png` 72 km across. `tools/clip_region.py cover` makes
+them, and its list `COVER` tells what the numbers mean. Where nobody has mapped anything yet, the land is drawn as a mixture of fields.
 
 ## Traced by eye on the aerial photo of 2025
 
-`data/traced.geojson` has 8,249 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
-Direção-Geral do Território publishes under CC BY 4.0: 1,304 building outlines with their roofs, 2,091 single trees, car
+`data/traced.geojson` has 8,639 points, lines and areas drawn by eye over the orthophoto of 2025 (25 cm per pixel) that the
+Direção-Geral do Território publishes under CC BY 4.0: 1,321 building outlines with their roofs, 2,183 single trees, car
 parks, lawns, fields, vineyards, pools, solar panels, garden walls, and the beds, walls and paving strips of Praça do
 Município. The photo itself was not copied into the repository.
 
@@ -96,7 +101,9 @@ the changes at the next start. Useful properties of a building:
 ### House fronts
 
 610 buildings carry notes, opening by opening. 330 of them come from street pictures; the other 280 stand where no street sees
-them, are marked `unseen` and have plain walls. `src/front.h` explains the notation. An example:
+them, are marked `unseen` and have plain walls. The other buildings of the model have no notes: the program gives them a height, a
+roof, windows, doors, balconies, colours and materials after what is usual in the region, by their size and by what the land-use map
+says about the place. `src/front.h` explains the notation. An example:
 
 ```json
 {"storeys": "3.9 3.4", "side0": "S2.2.S2.2.S2.2.S2.2|t.(F.F).t", "walls": "plaster #eceae3",
@@ -189,7 +196,7 @@ courses.
 
 | Kind | What it does |
 |---|---|
-| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way; `5.4/33` lets the bays slant by 33 degrees, `@2.8` sets the distance from one to the next), `surface`, `laid` for the direction of the setts, `moved` if the line itself, with all its corners, replaces the mapped one, `posts` = `0` where the houses carry the lanterns |
+| `street` | Changes an OpenStreetMap way: `width` of the carriageway, `walk` of the pavement, `bays` such as `left 5 18 144` (side, depth, from and to in metres along the way; `5.4/33` lets the bays slant by 33 degrees, `@2.8` sets the distance from one to the next), `surface`, `laid` for the direction of the setts, `moved` if the line itself, with all its corners, replaces the mapped one, `posts` = `0` where the houses carry the lanterns, `middle` = `solid` for an unbroken line in the middle |
 | `cubes` | Shade of the granite cubes on the pavements inside it |
 | `paved`, `bed`, `island`, `mark` | Yards of concrete, tiles, setts or asphalt; small lawns with an edge, with `rim` one of granite as wide as it says, and with `look` = `soil` bare earth; traffic islands; painted lines with a `dash` |
 | `inset`, `sign` | Cubes of another colour let into a street, for crossings, or other paving: `look` is `white`, `concrete`, `slabs`, `asphalt` or `cubes`; the sign beside a crossing |
@@ -198,12 +205,13 @@ courses.
 | `lane`, `pavement` | The carriageway and the raised pavements of such a junction |
 | `terrace`, `pit` | Ground raised or sunk to the height `level`, with its walls |
 | `zebra` | A crossing from kerb to kerb: `length` along the street, `step` from stripe to stripe, `stripe` its width, `turn` its heading; `paint` = `0` if the stripes are of white cubes, drawn as `inset` |
-| `fence` | A garden wall, railing or clipped hedge with its gates; `src/yards.cpp` lists the words |
-| `tree` | `species` and `crown` in metres; `umbrella`, `ball` and `cone` are clipped trees |
+| `fence` | A garden wall, railing or clipped hedge with its gates, or `chain`: posts of rough granite with a chain between them; `src/yards.cpp` lists the words |
+| `litter` | Trodden earth under old trees, with leaves on it |
+| `tree` | `species` and `crown` in metres; `cedar` is a true cedar; `umbrella`, `ball` and `cone` are clipped trees |
 | `lawn`, `verge` | Grass; a strip of it beside a carriageway. `look` = `worn` lets bare soil show |
 | `platform` | A raised floor at `top` metres above the sea, on a wall of `look`; `rail` lists the edges that have a railing |
 | `roofbox`, `solar`, `pool`, `canopy` | What stands on a roof; solar panels, which lie flat on a sloping roof; swimming pools; roofs on posts |
-| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up, `up` the height at which it begins, `wall` the side with a wall), `glass terrace`, `rope terrace`, `corner awning` (sheets on a frame that goes round the corner of a house, with the tables below it), `zone sign`, `name board`, `way signs`, `arrow sign`, `crossing light`, `twin lamp`, `phone box`, `waste drum`, `no entry`, `stairwell` (steps down along `line` to `depth`, with a railing), `tables` (café tables with their chairs), `drum bin`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp`, `src/kerbside.cpp` and `src/station.cpp` |
+| `monument` | Something with a model of its own, `model`, that looks to the compass heading `turn`: `war memorial`, `fountain`, `doll`, `woven fountain`, `old gateway`, `fireman`, `post box`, `flight` (an outside stair, `turn` is the way up, `up` the height at which it begins, `wall` the side with a wall), `glass terrace`, `rope terrace`, `corner awning` (sheets on a frame that goes round the corner of a house, with the tables below it), `zone sign`, `name board`, `way signs`, `arrow sign`, `crossing light`, `twin lamp`, `phone box`, `waste drum`, `no entry`, `stairwell` (steps down along `line` to `depth`, with a railing), `tables` (café tables with their chairs), `drum bin`, `granite table`, `notice pillar`, `old steps`, `lady fountain`, `plate` (a sign, or letters on a wall if its `colour` is `none`) and others at the end of `src/park.cpp`, `src/street.cpp`, `src/kerbside.cpp`, `src/station.cpp` and `src/alivio.cpp` |
 | `hedge`, `shrubs`, `lilies`, `flowers` | Clipped hedges, along a line or over a whole area; loose bushes; beds of flowers |
 | `lamp`, `bench`, `bin`, `cable` | Single lamps, benches and bins; slim posts with a wire between them |
 | `noway`, `nosign` | No street, or no sign and no bus stop, is put here by the program |
@@ -265,9 +273,22 @@ The canopy measures 15.0 by 7.0 m, with 4.3 m of clear height, and its long side
 corners were found on six street pictures of 2024 and 2026 at once and checked against the aerial photo. The pumps, the kiosk, the
 price board and the smaller things around them were placed from the same pictures.
 
+### The sanctuary of Alívio
+
+The church was measured on street pictures from eight places round it and on two round pictures that visitors took in its yard. Where
+each was taken was worked out from the front, whose corners the aerial photo of 2025 shows as well. The front is 22 m wide and 33 m
+high with the crosses; readings from two places agree to about 15 cm at its foot and 30 cm on the towers. Plan, buttresses,
+transept, lantern and the low wings round the chancel follow the aerial photo. The yard with its balustrade, its obelisks and stairs, the
+chapel with its bell tower, the fountain, the avenue of planes, the car park, the garden and the picnic park were read from the same
+pictures, tree by tree and table by table, and stand to about half a metre. The ground was judged on them at 120 places: the main
+yard is 75.1 m above the sea, the car park before it three metres lower.
+
+The image of Our Lady on the gable and the one at the fountain are figures of our own (`madonna` in `tools/make_figures.py`), not
+copies. What is behind the building, as far as no picture shows it, and everything inside is a guess.
+
 ## Ground
 
-`data/heights.csv` has 1,378 heights inside and around the centre: longitude, latitude, metres above the sea and the scale of the
+`data/heights.csv` has 1,498 heights inside and around the centre and at the sanctuary: longitude, latitude, metres above the sea and the scale of the
 map they come from. 889 were read by eye from the public planning documents of the town council:
 
 - **787 at 1:1,000.** Survey by Infoportugal, approved by the Direção-Geral do Território on 16 June 2017, on the plans of the
@@ -276,7 +297,7 @@ map they come from. 889 were read by eye from the public planning documents of t
 - **102 at 1:10,000**, from the municipal map on page 8 of the same document, for the parts the survey does not reach. Its
   heights are given to half a metre.
 
-Another 234, marked with the scale 5000, were judged on street pictures. 18 lie round the chapel of Santo António, where the
+Another 354, marked with the scale 5000, were judged on street pictures. 120 of them lie round the sanctuary of Alívio, 18 round the chapel of Santo António, where the
 ground rises by a metre and a half between two points of the survey. 49 lie round the green with the old gateway, which the
 survey does not reach: seen from Rua Dr. João Macedo da Cunha, the foot of the gateway is three metres higher than the street.
 38 lie round the old church and its terrace, and 21 on the main street before the granite manor, whose pavement rises 37 cm from
@@ -295,13 +316,21 @@ only the four metres round them.
 
 Around each spot of the ground the program lays a small plane through the nearest points, with less weight for the coarser map.
 A height judged on a picture counts for the ground right beside it, and streets are levelled only as far as their kerbs there.
-Between 60 and 150 m from the nearest point it goes over to the satellite heights. It then levels the streets and pitches a
+Between 60 and 150 m from the nearest point it goes over to the relief measured from space. It then levels the streets and pitches a
 little, so that they are not bumpy. `--check` compares the result with the points of the survey: half of them are met within
-11 cm, nine in ten within 42 cm.
+10 cm, nine in ten within 46 cm.
 
-`data/terrain_srtm1.asc` is a 227 by 170 clip of NASA SRTM 1 arc-second tile N41W009, from the public repository
-`U-Shift/Declives-RedeViaria`. It is a plain ESRI grid that any GIS program opens. It gives the relief outside the centre.
-Compared with the survey, it was off by 0.8 m on average and by up to 5.4 m.
+Three plain ESRI grids, which any GIS program opens, give the relief everywhere else, each wider and coarser than the one before:
+
+| File | Reaches | A point every | Source |
+|---|---|---|---|
+| `relief_near.asc` | 7 km | 23 by 31 m | EU-DEM v1.1 |
+| `relief_mid.asc` | 24 km | 69 by 93 m | NASA SRTM, 1 arc-second, tile N41W009 |
+| `relief_far.asc` | 72 km | 280 by 370 m | the same |
+
+`tools/clip_region.py dem` cuts them. EU-DEM is a model of the Copernicus programme with a point every 25 m: *produced with funding by the
+European Union, © European Union, Copernicus Land Monitoring Service, European Environment Agency (EEA)*. SRTM is in the public domain.
+Compared with the survey, relief measured from space is off by about a metre on average and by up to five.
 
 The heights were compared with known places in the same tile: the library is at 81.5 m, Bom Jesus do Monte at 413 m, Sameiro
 at 564 m and Braga cathedral at 192 m.
@@ -317,6 +346,7 @@ together with photographs found on the web. They decided:
 - what the streets and pavements of the centre are made of, how the stones are laid, kerbs, parking bays and markings;
 - garden walls, stairs, lamps, benches, hedges and the kinds of trees in the squares, along the avenue and round the library;
 - the outline of the chapel of Santo António, its yard and stairs, and that of the granite manor beside it;
+- the sanctuary of Alívio with everything round it;
 - the monuments, fountains, beds and the playground of the park, and the small chapel of Senhor do Ribeiro.
 
 For the landmarks and the fronts drawn piece by piece, the same view was drawn with the program and compared with the street
@@ -416,6 +446,7 @@ metres on the towers.
 | Bus station | Three volumes of raw concrete, the letters on the wall, the long canopy on round columns, the bays; from two pictures and the aerial photo | The inside; the side towards the fairground |
 | Fairground | The pattern of light cubes, the stone house with its yard, the masts and the rows of cars, from the aerial photo and pictures of 2024 | The stalls of the fair, which are not there |
 | Steel blades by the secondary school | Place, height, rusted steel, the idea of tall blades that hold pierced shapes | The shapes themselves, which are our own |
+| Sanctuary of Alívio | Front between two towers with their clocks, bells and spires, portal, rose window and lancets, gable with its shield and statue; nave with buttresses and pinnacles, transept, white octagonal lantern, low wings with their doors; every dressed stone of the front laid by itself; the chapel with its bell tower; yard with balustrade, obelisks and three stairs; see [above](#the-sanctuary-of-alívio) | The rear of the wings in part; the exact shape of the carved shield; the images of Our Lady, which are our own |
 | Church of Barbudo | White with granite, tower towards the rear with a bulb-shaped top | Height, sides |
 
 The descriptions come from the municipality's website, cm-vilaverde.pt, and from visitors on Google Maps.
@@ -428,7 +459,7 @@ original; its architect, Ernesto Korrodi, died in 1944.
 
 ## Stories of the places
 
-`data/stories.json` holds the twenty-two places with a marker, the most important first, each with its events in English and in
+`data/stories.json` holds the twenty-three places with a marker, the most important first, each with its events in English and in
 Portuguese. `at` is where the marker stands, in metres east and north of the library, `up` its height, and `view` the place and
 the target of the camera. To add a place, copy an entry. Only what a source says is told; where sources disagree or say nothing,
 the text says so.
@@ -439,6 +470,7 @@ the text says so.
 | Town square | Azevedo 1958; [Municipality](https://www.cm-vilaverde.pt/visitar/cultura/historia/?lang=en); Library; [RTP/Lusa, 7 May 2005](https://www.rtp.pt/noticias/cultura/sete-escultores-fazem-pecas-ao-ar-livre-para-implantar-no-concelho-de-vila-verde_n153671); the name of Rua 24 de Outubro on OpenStreetMap |
 | New parish church | Azevedo 1958 |
 | Old church | Azevedo 1958; [municipality](https://www.cm-vilaverde.pt/locais/igreja-velha-igreja-de-sao-paio), which dates it to the 18th century; the list of heritage in annex V of a plan of the Comunidade Intermunicipal do Cávado (cimcavado.pt), which tells of a rebuilding in the 16th |
+| Sanctuary of Alívio | [Wikipedia](https://pt.wikipedia.org/wiki/Nossa_Senhora_do_Al%C3%ADvio) (1790, 18 August 1794, 7 September 1798); [All About Braga, 2 August 2022](https://allaboutbraga.wordpress.com/2022/08/02/santuario-de-nossa-senhora-do-alivio/); [Portugal Num Mapa](https://www.portugalnummapa.com/santuario-do-alivio/) (the first chapel still stands behind the church; the building was finished late in the 20th century); [SIPA 21743](http://www.monumentos.gov.pt/Site/APP_PagesUser/SIPA.aspx?id=21743) (the offering of 1818, the first stone); [Press Minho](https://www.pressminho.pt/jiboias-crocodilos-mocas-e-vestidos-de-noiva-nos-caminhos-da-fe/) on the snake skins; [Música Portuguesa](https://www.musica-portuguesa.com/oh-senhora-do-alivio-daniel-cristo-musica-tradicional/) (front, towers and nave done by about 1930); the council's page on the pilgrimages. An information panel at the place says that building began in 1813, against all the others; the story leaves that out |
 | Chapel of Santo António | [Wikipedia](https://en.wikipedia.org/wiki/Vila_Verde); [Chapel](https://www.cm-vilaverde.pt/locais/capela-de-santo-antonio/?lang=en); Azevedo 1958; *O Vilaverdense*, 22 November 1964 |
 | War memorial | Azevedo 1958; what the street pictures show |
 | Praça da República | Azevedo 1958; the names of both squares from OpenStreetMap; the planes were counted on street pictures of 2024 and on the aerial photo |

@@ -1,16 +1,16 @@
 #!/bin/bash
-# Makes the two downloads of the version written in VERSION and puts them on GitHub under that number.
+# Makes the two downloads of the version written in VERSION and the web page, and puts them on GitHub.
 #
-#   tools/release.sh           build, test and push both files to the branch "downloads"
+#   tools/release.sh           build, test and push the files to the branches "downloads" and "gh-pages"
 #   tools/release.sh --build   only build and test; the files stay in dist/
 #
 # The branch "downloads" has a history of its own, apart from the code. It holds one folder for each version and the folder
-# "latest" with the newest one, so the links to the newest version never change. Each commit there names the commit of main
-# that the files were built from.
+# "latest" with the newest one, so the links to the newest version never change.
+# The branch "gh-pages" holds only the newest page, which GitHub Pages shows at https://joelazevedo.github.io/vila-verde-3d-render/
 #
 # Before a new version: raise the number in VERSION, describe it in CHANGELOG.md with its two links, commit and push.
 # Runs on Ubuntu, also inside Windows (WSL), and needs:
-#   sudo apt install build-essential cmake ninja-build libglfw3-dev emscripten g++-mingw-w64-x86-64 python3 git
+#   sudo apt install build-essential cmake ninja-build libglfw3-dev emscripten g++-mingw-w64-x86-64 python3 python3-pil git
 # If Wine is installed, the Windows program is started as well.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -39,7 +39,7 @@ if [[ ${1:-} != --build ]]; then
   fi
 fi
 
-echo "== Vila Verde Centro $V: scale check"
+echo "== Vila Verde 3D render $V: scale check"
 cmake -S . -B build-check -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build-check
 ctest --test-dir build-check --output-on-failure
@@ -50,6 +50,11 @@ emcmake cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build-web
 python3 tools/standalone.py build-web "dist/${BROWSER%.zip}.html"
 (cd dist && python3 -m zipfile -c "$BROWSER" "${BROWSER%.zip}.html")  # GitHub would show an .html as text instead of saving it
+
+echo "== Light edition for phones, and the web page with both"
+emcmake cmake -S . -B build-light -G Ninja -DCMAKE_BUILD_TYPE=Release -DVV_LIGHT=ON >/dev/null
+cmake --build build-light
+python3 tools/site.py build-web dist/site build-light
 
 echo "== Windows"
 cmake -S . -B build-windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DVV_STANDALONE=ON \
@@ -90,9 +95,17 @@ The folder \`latest\` holds the newest, which is $V.
 [O que mudou em cada versão / What changed in each version](https://github.com/JoelAzevedo/vila-verde-3d-render/blob/main/CHANGELOG.md)
 END
 )" README.md
-COMMIT=$(git commit-tree "$(git write-tree)" ${EARLIER:+-p "$EARLIER"} -m "Version $V, built from $(git rev-parse --short HEAD)")
+COMMIT=$(git commit-tree "$(git write-tree)" ${EARLIER:+-p "$EARLIER"} -m "Version $V")
+rm -f "$GIT_INDEX_FILE"
+while read -r F; do put "$(git hash-object -w --no-filters "dist/site/$F")" "$F"; done < <(cd dist/site && find . -type f -printf '%P\n')
+PAGE=$(git commit-tree "$(git write-tree)" -m "Web page, version $V")  # without the earlier ones, which nobody needs
 unset GIT_INDEX_FILE
 git push -q origin "$COMMIT:refs/heads/downloads"
+git push -q --force origin "$PAGE:refs/heads/gh-pages"
+# the tag starts .github/workflows/releases.yml, which gives the version its release
+git tag "v$V" 2>/dev/null || true
+git push -q origin "v$V" 2>/dev/null || echo "The tag v$V could not be pushed. The release has to be made by hand on GitHub."
 echo "Version $V is on GitHub:"
 echo "  $LINKS/$V/$BROWSER"
 echo "  $LINKS/$V/$WINDOWS"
+echo "The web page follows in a minute or two: https://joelazevedo.github.io/vila-verde-3d-render/"

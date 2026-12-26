@@ -165,7 +165,9 @@ inline const char* const CSHADOW_FS = R"GLSL(
     in vec2 vQ;
     layout(location = 0) out vec4 oC;
     void main() {
-        vec3 L = normalize(vec3(uSun.x, max(uSun.y, .09), uSun.z)), p = vec3(vQ.x, 0., vQ.y) * 3.2;
+        // The whole country in one picture, finest in the middle; cloudShade() in shaders.h reads it back.
+        float open = 1. - min(length(vQ), .98);
+        vec3 L = normalize(vec3(uSun.x, max(uSun.y, .09), uSun.z)), p = vec3(vQ.x, 0., vQ.y) * (3.2 / open);
         float t0 = LOW / L.y, t1 = (LOW + THICK) / L.y, dt = (t1 - t0) / 12., od = 0.;
         for (int i = 0; i < 12; i++) od += dens(p + L * (t0 + dt * (float(i) + .5)), false);
         oC = vec4(exp(-od * dt * 9.));
@@ -209,6 +211,7 @@ inline const char* const SEEN_FS = R"GLSL(
     in vec2 vQ;
     uniform sampler2D uTop, uGndH;  // roofs and terrain, tree tops; ground
     uniform vec4 uStorey;
+    uniform vec2 uSpan;  // metres across the map, and to the first look around
     layout(location = 0) out vec4 o0;
     layout(location = 1) out vec4 o1;
     layout(location = 2) out vec4 o2;
@@ -221,11 +224,11 @@ inline const char* const SEEN_FS = R"GLSL(
         vec2 uv = vQ * .5 + .5, own = textureLod(uTop, uv, 0.).rg;
         vec4 z = textureLod(uGndH, uv, 0.).r + uStorey, a = vec4(0), mx = vec4(0), my = vec4(0);
         for (int i = 0; i < 8; i++) {
-            float an = (float(i) + .3) * PI / 4., r = 3.;
+            float an = (float(i) + .3) * PI / 4., r = uSpan.y;
             vec2 d = vec2(cos(an), sin(an));
             vec4 hs = vec4(0), ht = vec4(0);
             for (int k = 0; k < 8; k++) {
-                vec2 h = textureLod(uTop, uv + d * r / (2. * MAP_HALF), 0.).rg;
+                vec2 h = textureLod(uTop, uv + d * r / uSpan.x, 0.).rg;
                 hs = max(hs, (h.r - z) / r);
                 ht = max(ht, (h.g - z) / r);
                 r *= 1.68;
@@ -249,6 +252,8 @@ inline const char* const SEEN_FS = R"GLSL(
 inline const char* const BOUNCE_FS = R"GLSL(
     in vec2 vQ;
     uniform sampler2D uTop, uGndH, uAlbedo;
+    uniform vec2 uSpan;
+    uniform float uSheet;
     uniform sampler3D uVis;
     uniform vec3 uSun, uSunCol, uSkyE;
     layout(location = 0) out vec4 oC;
@@ -256,11 +261,11 @@ inline const char* const BOUNCE_FS = R"GLSL(
         vec2 uv = vQ * .5 + .5, d = normalize(vec2(uSun.x, -uSun.z) + 1e-5);
         float tn = uSun.y / max(length(uSun.xz), 1e-3), g = textureLod(uGndH, uv, 0.).r + .3, lit = 1., r = 2.5;
         for (int k = 0; k < 26; k++) {
-            vec2 h = textureLod(uTop, uv + d * r / (2. * MAP_HALF), 0.).rg;
+            vec2 h = textureLod(uTop, uv + d * r / uSpan.x, 0.).rg;
             lit = min(lit, clamp((g + r * tn - max(h.r, mix(g, h.g, .8))) / (r * .025 + .7) + .5, 0., 1.));
             r *= 1.21;
         }
-        vec4 v = textureLod(uVis, vec3(uv, .5 / 8.), 0.), c = textureLod(uAlbedo, uv, 0.);
+        vec4 v = textureLod(uVis, vec3(uv, (.5 + 8. * uSheet) / 16.), 0.), c = textureLod(uAlbedo, uv, 0.);
         vec3 E = uSunCol * max(uSun.y, 0.) * lit + uSkyE * pow(clamp(v.r / max(v.a, .01), 0., 1.), .38);
         oC = vec4(c.rgb * c.rgb * E, 1.) * (c.a + .004);
     })GLSL";

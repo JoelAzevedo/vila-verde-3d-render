@@ -1,0 +1,19 @@
+# From the town hall past the library, over the square, along the footpath by the playground, to the filling station
+way -23.5 -27  -24.6 -19.5  -22.3 -7  -17.6 9  -9 21.5  10 42.5  29.5 61.2  35.4 69  38.1 75  39.4 82.5  43.2 96.5  46.9 105.2  48 112  50.4 121.5  57.5 145.5  62.6 162  67.4 170.6  71.5 175.2  75.3 177.4
+pace 0 2  3 7  5.5 9.15  25.9 9.15  28.4 1.6  30 .5
+time 1.15
+shutter .45
+look 0 227 5 64
+look .6 228 5 64
+look 4 382 7 64
+look 5.4 378 6 64
+look 7.4 452 6 64
+look 8.4 455 6 64
+look 10.9 402 4 64
+look 15.4 385 3 64
+look 18 366 2 64
+look 20 352 2 64
+look 22.8 377 2.5 64
+look 25.2 388 3 62
+lookat 27.6 102.3 209.9 4 54
+lookat 30 102.6 209.9 3.4 38

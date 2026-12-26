@@ -44,8 +44,7 @@ static float cells3(vec3 q, int p, int k) {  // 1 at the middle of a cell, 0 far
 void Sky::start() {
     using namespace glsl;
     const std::string L = SKY_LIB, C = CLOUD_LIB, P = PANO_LIB;
-    pCloud.start(FULL_VS, L + C + CLOUD_FS);
-    pShade.start(FULL_VS, L + C + CSHADOW_FS);
+    if (!bare) pCloud.start(FULL_VS, L + C + CLOUD_FS), pShade.start(FULL_VS, L + C + CSHADOW_FS);
     pEnv.start(FULL_VS, L + P + ENV_FS);
     pSky.start(FULL_VS, L + P + SKY_FS);
 }
@@ -53,6 +52,7 @@ void Sky::start() {
 bool Sky::prepare() {
     if (made >= VN) return false;
     if (voxels.empty()) voxels.resize(size_t(VN) * VN * VN * 4);
+    if (bare) made = VN;
     for (int end = std::min(VN, made + 4); made < end; made++)
         for (int j = 0; j < VN; j++)
             for (int i = 0; i < VN; i++) {
@@ -164,7 +164,15 @@ void Sky::update(vec3 sd, float cloudiness, float nightness, float t, bool atOnc
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Air::W, Air::H, GL_RGBA, GL_FLOAT, air.sky.data());
         redraw = true;
     }
-    if (first || atOnce) {
+    if (bare) {
+        if (first) {
+            const float through[4] = {0, 0, 0, 1}, sunny[4] = {1, 1, 1, 1};
+            for (const GLuint f : {fPano[0], fPano[1], fPano[2], fShade}) {
+                glBindFramebuffer(GL_FRAMEBUFFER, f);
+                glClearBufferfv(GL_COLOR, 0, f == fShade ? sunny : through);
+            }
+        }
+    } else if (first || atOnce) {
         uniforms(pCloud);
         refresh(0, ph);
         turn();
@@ -189,10 +197,12 @@ void Sky::update(vec3 sd, float cloudiness, float nightness, float t, bool atOnc
             redraw = true;
         }
     }
-    uniforms(pShade);
-    glBindFramebuffer(GL_FRAMEBUFFER, fShade);
-    glViewport(0, 0, SHADE_N, SHADE_N);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    if (!bare) {
+        uniforms(pShade);
+        glBindFramebuffer(GL_FRAMEBUFFER, fShade);
+        glViewport(0, 0, SHADE_N, SHADE_N);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
     if (redraw) {
         uniforms(pEnv);
         glBindFramebuffer(GL_FRAMEBUFFER, fEnv);

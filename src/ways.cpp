@@ -6,10 +6,17 @@ constexpr float STEP = .5f, UNIT = 8;  // metres of a cell; one byte holds the e
 constexpr float SHOULDER = .24f;
 constexpr int LEDGE = 21;  // 42 cm up or down from one cell to the next is too much
 
+vec2 Ways::centre(int i, int j) {
+    return vec2(float(i) + .5f, float(j) + .5f) * STEP - vec2(STEP, STEP) * float(T * SIDE / 2);
+}
+int Ways::ix(float v) { return int(std::floor(v / STEP)) + T * SIDE / 2; }
+
 void Ways::build(const World& w) {
+    static_assert(T * SIDE * STEP / 2 > MODEL_RADIUS);
     world = &w;
     squares.clear();
     squares.resize(size_t(SIDE) * SIDE);
+    asked.assign(squares.size(), 0);
     cost.assign(size_t(W) * W, 0);
     guess.assign(size_t(W) * W, 0);
     from.assign(size_t(W) * W, 0);
@@ -25,36 +32,27 @@ const Crossing* Ways::crossing(vec2 p, float margin) const {
     return nullptr;
 }
 
-void Ways::work(int si, int sj, int rows) const {
+void Ways::look(Square& q, int si, int sj, int from_, int to_) const {
     const World& w = *world;
-    const int here = sj * SIDE + si;
-    std::unique_ptr<Square> q;
-    int row = 0;
-    if (partAt == here) {
-        q = std::move(part);
-        row = partRow;
-        partAt = -1;
-    } else q = std::make_unique<Square>();
-    const int end = std::min(T, row + rows);
-    const vec2 lo = w.occ.centre(si * T, sj * T), mid = lo + vec2(T, T) * (STEP / 2);
+    const vec2 lo = centre(si * T, sj * T), mid = lo + vec2(T, T) * (STEP / 2);
     std::vector<const Crossing*> zebra;
     for (auto& c : w.crossings)
         if (length(c.p - mid) < T * STEP * .75f + c.half + 3) zebra.push_back(&c);
     std::vector<const Area*> parking;
     for (auto& a : w.areas) {
         if (a.kind != AK::Parking) continue;
-        vec2 from_, to;
-        bounds(a.p.outer, from_, to);
-        if (from_.x < lo.x + T * STEP && to.x > lo.x && from_.y < lo.y + T * STEP && to.y > lo.y) parking.push_back(&a);
+        vec2 p, q0;
+        bounds(a.p.outer, p, q0);
+        if (p.x < lo.x + T * STEP && q0.x > lo.x && p.y < lo.y + T * STEP && q0.y > lo.y) parking.push_back(&a);
     }
-    for (int j = row; j < end; j++)
+    for (int j = from_; j < to_; j++)
         for (int i = 0; i < T; i++) {
             const size_t at = size_t(j) * T + size_t(i);
-            q->effort[at] = 0;
-            q->height[at] = 0;
+            q.effort[at] = 0;
+            q.height[at] = 0;
             const int ci = si * T + i, cj = sj * T + j;
-            const vec2 p = w.occ.centre(ci, cj);
-            const uint8_t o = w.occ.at(ci, cj);
+            const vec2 p = centre(ci, cj);
+            const uint8_t o = w.occ.get(p);
             const bool road = (o & OC_ROAD) != 0, hard = (o & (OC_ROAD | OC_WALK | OC_PATH)) != 0;
             if (!w.in(p, 3) || (o & OC_BUILD) || ((o & OC_WATER) && !hard)) continue;
             const bool wide = w.solid.room(p, .8f);
@@ -78,37 +76,60 @@ void Ways::work(int si, int sj, int rows) const {
             const float z = w.footAt(p), up = z - w.floorAt(p);
             if (up > .24f && up < .42f && !(o & (OC_WALK | OC_PATH))) e *= 5;  // a flower bed, not a stair
             e *= wide ? 1.f : w.solid.room(p, .5f) ? 1.2f : 1.6f;              // nobody likes to scrape along a wall
-            q->effort[at] = uint8_t(clampv(e * UNIT, 1.f, 255.f));
-            q->height[at] = int16_t(z * 50);
+            q.effort[at] = uint8_t(clampv(e * UNIT, 1.f, 255.f));
+            q.height[at] = int16_t(z * 50);
         }
-    if (end < T) {
-        part = std::move(q);
-        partAt = here;
-        partRow = end;
-    } else squares[size_t(here)] = std::move(q);
 }
 
-void Ways::prepare(vec2 p, float reach) {
-    if (partAt >= 0) return work(partAt % SIDE, partAt / SIDE, 14);
-    const int si = world->occ.ix(p.x) / T, sj = world->occ.ix(p.y) / T, R = int(reach / (T * STEP)) + 1;
+bool Ways::known(int i, int j) const {
+    return world->solid.ready(centre(i * T, j * T) + vec2(T, T) * (STEP / 2), T * STEP * .72f + 2);
+}
+Chore Ways::next(vec2 p, float reach) {
+    if (++made > 5000) {  // whoever has come far leaves the old squares behind
+        made = 0;
+        for (size_t k = 0; k < squares.size(); k++)
+            if (length(centre(int(k % SIDE) * T, int(k / SIDE) * T) - p) > 700 && squares[k])
+                squares[k].reset(), asked[k] = 0;
+    }
+    const int si = ix(p.x) / T, sj = ix(p.y) / T, R = int(reach / (T * STEP)) + 1;
     for (int r = 0; r <= R; r++)
         for (int v = -r; v <= r; v++)
             for (int u = -r; u <= r; u += std::abs(v) == r || !r ? 1 : 2 * r) {
-                const int i = si + u, j = sj + v;
-                if (i < 0 || j < 0 || i >= SIDE || j >= SIDE || squares[size_t(j) * SIDE + size_t(i)]) continue;
-                return work(i, j, 14);
+                const int i = si + u, j = sj + v, k = j * SIDE + i;
+                if (i < 0 || j < 0 || i >= SIDE || j >= SIDE || squares[size_t(k)] || asked[size_t(k)] || !known(i, j))
+                    continue;
+                asked[size_t(k)] = 1;
+                return [this, i, j, k, row = 0,
+                        q = std::make_shared<std::unique_ptr<Square>>(std::make_unique<Square>())]() mutable {
+                    look(**q, i, j, row, row + 16);
+                    if ((row += 16) < T) return true;
+                    tray.put({k, std::move(*q)});
+                    return false;
+                };
             }
+    return nullptr;
+}
+void Ways::collect() {
+    std::pair<int, std::unique_ptr<Square>> t;
+    while (tray.take(t)) squares[size_t(t.first)] = std::move(t.second);
 }
 
 uint8_t Ways::cell(int i, int j, int* height) const {
     if (i < 0 || j < 0 || i >= SIDE * T || j >= SIDE * T) return 0;
     const size_t k = size_t(j / T) * SIDE + size_t(i / T);
-    if (!squares[k]) work(i / T, j / T);
+    if (!squares[k]) {
+        if (!atOnce) {
+            beyond = true;
+            return 0;
+        }
+        squares[k] = std::make_unique<Square>();
+        look(*squares[k], i / T, j / T, 0, T);
+    }
     const size_t at = size_t(j % T) * T + size_t(i % T);
     if (height) *height = squares[k]->height[at];
     return squares[k]->effort[at];
 }
-float Ways::effort(vec2 p) const { return float(cell(world->occ.ix(p.x), world->occ.ix(p.y))) / UNIT; }
+float Ways::effort(vec2 p) const { return float(cell(ix(p.x), ix(p.y))) / UNIT; }
 
 float Ways::along(vec2 a, vec2 b) const {
     const float l = length(b - a);
@@ -118,7 +139,7 @@ float Ways::along(vec2 a, vec2 b) const {
     for (int k = 0; k <= n; k++) {
         const vec2 p = mix(a, b, float(k) / float(n));
         int z = 0;
-        const uint8_t e = cell(world->occ.ix(p.x), world->occ.ix(p.y), &z);
+        const uint8_t e = cell(ix(p.x), ix(p.y), &z);
         if (!e || (k && std::abs(z - last) > LEDGE)) return -1;
         last = z;
         sum += float(e) / UNIT;
@@ -140,12 +161,11 @@ void Ways::put(int i, int j, float c, uint8_t way) {
 static const int U[8] = {1, 1, 0, -1, -1, -1, 0, 1}, V[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 
 bool Ways::begin(vec2 a, vec2 b, uint32_t taste) {
-    const auto& g = world->occ;
     const vec2 mid = (a + b) / 2;
-    oi = g.ix(mid.x) - W / 2;
-    oj = g.ix(mid.y) - W / 2;
+    oi = ix(mid.x) - W / 2;
+    oj = ix(mid.y) - W / 2;
     auto spot = [&](vec2 p, int& i, int& j) {  // the closest cell where one can stand
-        const int pi = g.ix(p.x), pj = g.ix(p.y);
+        const int pi = ix(p.x), pj = ix(p.y);
         for (int r = 0; r < 4; r++)
             for (int v = -r; v <= r; v++)
                 for (int u = -r; u <= r; u++)
@@ -157,6 +177,7 @@ bool Ways::begin(vec2 a, vec2 b, uint32_t taste) {
         return false;
     };
     int ai, aj;
+    beyond = false;
     open.clear();
     if (!spot(a, ai, aj) || !spot(b, bi, bj)) return false;
     round++;
@@ -199,11 +220,10 @@ bool Ways::find(vec2 a, vec2 b, uint32_t taste, std::vector<vec2>& out) {
     return true;
 }
 void Ways::result(std::vector<vec2>& out) const {
-    const auto& g = world->occ;
     out.clear();
     std::vector<vec2> all;
     for (int i = bi, j = bj;;) {
-        all.push_back(g.centre(oi + i, oj + j));
+        all.push_back(centre(oi + i, oj + j));
         const uint8_t d = from[size_t(j) * W + size_t(i)];
         if (d > 7) break;
         i -= U[d];

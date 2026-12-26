@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-"""Cut the two real-world inputs of the model out of larger public datasets.
+"""Cut the real-world inputs of the model out of larger public datasets.
 
-  python3 tools/clip_region.py osm  <region.osm.pbf>  data/vila_verde.osm
-  python3 tools/clip_region.py dem  <N41W009.hgt>     data/terrain_srtm1.asc
+  python3 tools/clip_region.py osm    <region.osm.pbf>            data/vila_verde.osm
+  python3 tools/clip_region.py cover  <region.osm.pbf>            data
+  python3 tools/clip_region.py dem    <EU-DEM.tif> <N41W009.hgt>  data
 
 * OSM: any OpenStreetMap extract that contains Vila Verde works, for example
   https://download.geofabrik.de/europe/portugal-latest.osm.pbf  (needs `pip install osmium`).
   Every way or multipolygon that touches the circle is kept whole. User names,
   changesets and timestamps are dropped, the geometry and tags are untouched.
-* DEM: NASA SRTM 1 arc-second tile N41W009 (3601 x 3601 big-endian int16).
-  The clip is written as a plain ESRI ASCII grid, readable by any GIS.
+* Cover: what grows on the land that one sees from the model but cannot walk on, from the same extract, as two grey
+  pictures of 1024 x 1024 cells, north at the top: cover_near.png 8 km across, cover_far.png 72 km. The numbers are those
+  of COVER below; 0 is land that nobody has mapped. Needs `pip install osmium numpy opencv-python`.
+* DEM: three plain ESRI ASCII grids of ground heights, readable by any GIS, each wider and coarser than the one before:
+    relief_near.asc   7 km across, every arc second (25-30 m): EU-DEM v1.1 of the Copernicus programme, any GeoTIFF of it
+    relief_mid.asc   24 km across, every 3 arc seconds, and
+    relief_far.asc   72 km across, every 12 arc seconds: NASA SRTM, 1 arc-second tile N41W009 (3601 x 3601 big-endian int16)
+  Needs `pip install rasterio pyproj scipy`.
 """
 import math, sys
 from xml.sax.saxutils import quoteattr
 
 LAT0, LON0 = 41.64925280, -8.43605065      # centroid of the library footprint (OSM way 347382497)
-KEEP_RADIUS = 2150.0                       # metres; the model itself is cut at exactly 2000
+KEEP_RADIUS = 2850.0                       # metres; the model itself ends at exactly 2750
 
 def metres_per_degree(lat):
     a, f = 6378137.0, 1 / 298.257223563
@@ -76,20 +83,86 @@ def clip_osm(src, dst):
     Pass4().apply_file(src)
     out.write('</osm>\n'); out.close(); print(dst, count)
 
-def clip_dem(src, dst):
-    import array
-    n = 3601; a = array.array('h'); a.frombytes(open(src, 'rb').read())
-    if sys.byteorder == 'little': a.byteswap()
-    assert len(a) == n * n, 'expected a 1 arc-second .hgt tile'
-    step = 1 / 3600; m = 2600.0
-    c0 = math.floor((LON0 - m / KX + 9) / step); c1 = math.ceil((LON0 + m / KX + 9) / step)
-    r0 = math.floor((42 - LAT0 - m / KY) / step); r1 = math.ceil((42 - LAT0 + m / KY) / step)
-    with open(dst, 'w') as f:
-        f.write(f'ncols {c1-c0+1}\nnrows {r1-r0+1}\nxllcenter {-9+c0*step:.10f}\nyllcenter {42-r1*step:.10f}\n'
-                f'cellsize {step:.12f}\nNODATA_value -32768\n')
-        for r in range(r0, r1 + 1): f.write(' '.join(str(a[r * n + c]) for c in range(c0, c1 + 1)) + '\n')
-    print(dst, c1 - c0 + 1, 'x', r1 - r0 + 1)
+COVER = dict(forest=1, scrub=2, rock=3, grass=4, farm=5, vines=6, homes=7, works=8, water=9, road=10)
+def cover_of(t):
+    use, nature, leisure, stream = (t.get(k) for k in ('landuse', 'natural', 'leisure', 'waterway'))
+    if nature == 'water' or use in ('reservoir', 'basin') or stream in ('riverbank', 'dock'): return 'water'
+    for name, uses, natures in (('forest', ('forest',), ('wood',)), ('scrub', (), ('scrub', 'heath')),
+            ('rock', (), ('bare_rock', 'scree', 'sand', 'shingle', 'rock')),
+            ('grass', ('meadow', 'grass', 'village_green', 'recreation_ground'), ('grassland', 'fell')),
+            ('farm', ('farmland', 'farmyard', 'allotments', 'greenhouse_horticulture', 'plant_nursery'), ()),
+            ('vines', ('vineyard', 'orchard'), ()), ('homes', ('residential', 'cemetery', 'construction'), ()),
+            ('works', ('industrial', 'commercial', 'retail', 'quarry', 'railway', 'landfill', 'brownfield'), ())):
+        if use in uses or nature in natures: return name
+    return 'grass' if leisure in ('park', 'golf_course', 'garden') else None
+
+def clip_cover(src, folder):
+    import osmium, os, numpy as np, cv2
+    areas, lines, far = {}, [], 36500
+    flat = lambda ring: np.array([((x.lon - LON0) * KX, (x.lat - LAT0) * KY) for x in ring])
+    near = lambda r, m: r[:, 0].min() < m and r[:, 0].max() > -m and r[:, 1].min() < m and r[:, 1].max() > -m
+    class Pass(osmium.SimpleHandler):
+        def area(s, a):
+            k = cover_of(a.tags)
+            for o in a.outer_rings() if k else ():
+                r = flat(o)
+                if near(r, far): areas.setdefault(k, []).append([r] + [flat(i) for i in a.inner_rings(o)])
+        def way(s, w):
+            road, river = w.tags.get('highway') in ('motorway', 'trunk', 'primary', 'secondary'), w.tags.get('waterway') == 'river'
+            if road or river:
+                try: r = flat(w.nodes)
+                except osmium.InvalidLocationError: return
+                if near(r, far): lines.append(('water' if river else 'road', r, 40 if river else 10))
+    Pass().apply_file(src, locations=True, idx='flex_mem')
+    for name, cell in (('near', 7.8125), ('far', 70.3125)):
+        half = 512 * cell; grid = np.zeros((1024, 1024), np.uint8)
+        spot = lambda r: np.round(np.stack([(r[:, 0] + half) / cell, (half - r[:, 1]) / cell], 1) * 16 - 8).astype(np.int32)
+        for k in ('homes', 'grass', 'farm', 'vines', 'scrub', 'forest', 'rock', 'works', 'water'):
+            for rings in areas.get(k, ()):
+                if near(rings[0], half):
+                    one = np.zeros_like(grid); cv2.fillPoly(one, [spot(r) for r in rings], 1, shift=4); grid[one > 0] = COVER[k]
+        for k, r, wide in lines:
+            if name == 'near' or k == 'water':
+                cv2.polylines(grid, [spot(r)], False, COVER[k], max(1, round(wide / cell)), shift=4)
+        cv2.imwrite(os.path.join(folder, f'cover_{name}.png'), grid, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+        print(f'cover_{name}.png', {k: round(float((grid == v).mean()), 3) for k, v in COVER.items()})
+
+def clip_dem(eu, hgt, folder):
+    import numpy as np, os, rasterio
+    from pyproj import Transformer
+    from scipy.ndimage import map_coordinates
+    tile = np.fromfile(hgt, '>i2').reshape(3601, 3601).astype(float)          # north-west corner 42 N, 9 W
+    box = lambda m, step: (math.floor((LON0 - m / KX) / step), math.ceil((LON0 + m / KX) / step),
+                           math.floor((LAT0 - m / KY) / step), math.ceil((LAT0 + m / KY) / step))
+    def write(name, z, west, south, step, digits):
+        with open(os.path.join(folder, name), 'w') as f:
+            f.write(f'ncols {z.shape[1]}\nnrows {z.shape[0]}\nxllcenter {west * step:.10f}\nyllcenter {south * step:.10f}\n'
+                    f'cellsize {step:.12f}\nNODATA_value -32768\n')
+            for row in z: f.write(' '.join(f'{v:.{digits}f}' for v in row) + '\n')
+        print(name, z.shape, f'{z.min():.1f} to {z.max():.1f} m')
+    # near: EU-DEM, going over into SRTM along the rim so that no step is left between the files
+    step = 1 / 3600; w, e, s, n = box(3500, step)
+    lon, lat = np.meshgrid(np.arange(w, e + 1) * step, np.arange(n, s - 1, -1) * step)
+    r = rasterio.open(eu); a = r.read(1).astype(float)
+    x, y = Transformer.from_crs(4326, r.crs, always_xy=True).transform(lon.ravel(), lat.ravel())
+    c, q = (np.array(x) - r.bounds.left) / r.res[0] - .5, (r.bounds.top - np.array(y)) / r.res[1] - .5
+    c0, c1, q0, q1 = int(c.min()) - 8, int(c.max()) + 9, int(q.min()) - 8, int(q.max()) + 9
+    z = map_coordinates(a[q0:q1, c0:c1], [q - q0, c - c0], order=3).reshape(lon.shape)
+    old = map_coordinates(tile, [(42 - lat) * 3600, (lon + 9) * 3600], order=1)
+    out = np.maximum(abs((lon - LON0) * KX), abs((lat - LAT0) * KY)); t = np.clip((out - 3000) / 450, 0, 1)
+    write('relief_near.asc', z + (old - z) * t * t * (3 - 2 * t), w, s, step, 1)
+    # farther out: the mean of what lies in a cell, a little of its highest point added so that ridges keep their height
+    for name, m, k in (('relief_mid.asc', 12000, 3), ('relief_far.asc', 36000, 12)):
+        step = k / 3600; w, e, s, n = box(m, step); z = np.zeros((n - s + 1, e - w + 1))
+        for j, la in enumerate(range(n, s - 1, -1)):
+            for i, lo in enumerate(range(w, e + 1)):
+                y, x, h = round((42 - la * step) * 3600), round((lo * step + 9) * 3600), k // 2
+                p = tile[max(y - h, 0):y + h + 1, max(x - h, 0):x + h + 1]
+                z[j, i] = p.mean() + .3 * (p.max() - p.mean())
+        write(name, z, w, s, step, 0)
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4 or sys.argv[1] not in ('osm', 'dem'): sys.exit(__doc__)
-    (clip_osm if sys.argv[1] == 'osm' else clip_dem)(sys.argv[2], sys.argv[3])
+    if len(sys.argv) == 4 and sys.argv[1] == 'osm': clip_osm(*sys.argv[2:])
+    elif len(sys.argv) == 4 and sys.argv[1] == 'cover': clip_cover(*sys.argv[2:])
+    elif len(sys.argv) == 5 and sys.argv[1] == 'dem': clip_dem(*sys.argv[2:])
+    else: sys.exit(__doc__)
