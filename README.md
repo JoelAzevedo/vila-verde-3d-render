@@ -70,7 +70,7 @@ para cada língua. Enquanto carrega, borda uma videira e conta factos da histór
 
 | | Ficheiro | Como se abre |
 |---|---|---|
-| **Na internet** | [joelazevedo.github.io/vila-verde-3d-render](https://joelazevedo.github.io/vila-verde-3d-render/) | Abre logo no navegador, sem descarregar nem instalar nada. Em computadores funciona com o Chrome, o Edge e o Firefox. Num telemóvel ou tablet abre uma edição mais leve do centro, até 900 m da biblioteca, com comandos para os dedos: mova o círculo para andar e arraste a imagem para olhar em volta. Precisa de um telemóvel recente (iPhone com iOS 16.4 ou posterior) e ainda só foi experimentada num simulador de telemóvel. |
+| **Na internet** | [joelazevedo.github.io/vila-verde-3d-render](https://joelazevedo.github.io/vila-verde-3d-render/) | Abre logo no navegador, sem descarregar nem instalar nada. Em computadores funciona com o Chrome, o Edge e o Firefox. Num telemóvel ou tablet abre uma edição mais leve, só com o centro à volta da biblioteca, e com comandos para os dedos: mova o círculo para andar e arraste a imagem para olhar em volta. Precisa de um telemóvel recente (iPhone com iOS 16.4 ou posterior) e ainda está em teste: em alguns pode fechar ao abrir. |
 | **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 32 MB | Duplo clique. Não se instala nada. Precisa do Windows 10 ou 11 de 64 bits e de uma placa gráfica com OpenGL 3.3. |
 | **Navegador** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 27 MB | Abra o `.zip` e faça duplo clique na página que está lá dentro. Funciona no Chrome, no Edge e no Firefox, mesmo sem internet. O Safari ainda não foi experimentado. |
 
@@ -382,7 +382,7 @@ each one are in [docs/DATA.md](docs/DATA.md#history-on-the-start-screen).
 
 | | File | How to open it |
 |---|---|---|
-| **On the web** | [joelazevedo.github.io/vila-verde-3d-render](https://joelazevedo.github.io/vila-verde-3d-render/) | Opens straight in the browser, with nothing to download or install. On computers it works in Chrome, Edge and Firefox. On a phone or tablet it opens a lighter edition of the centre, up to 900 m from the library, with controls for fingers: move the circle to walk and drag the picture to look around. It needs a recent phone (an iPhone with iOS 16.4 or later) and has only been tried in a phone simulator so far. |
+| **On the web** | [joelazevedo.github.io/vila-verde-3d-render](https://joelazevedo.github.io/vila-verde-3d-render/) | Opens straight in the browser, with nothing to download or install. On computers it works in Chrome, Edge and Firefox. On a phone or tablet it opens a lighter edition, with only the centre around the library and controls for fingers: move the circle to walk and drag the picture to look around. It needs a recent phone (an iPhone with iOS 16.4 or later) and is still being tested: on some it may close while opening. |
 | **Windows** | [vila-verde-windows.exe](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-windows.exe), 32 MB | Double click. Nothing is installed. Needs 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3. |
 | **Browser** | [vila-verde-browser.zip](https://github.com/JoelAzevedo/vila-verde-3d-render/raw/downloads/latest/vila-verde-browser.zip), 27 MB | Open the `.zip` and double click the page inside it. Works in Chrome, Edge and Firefox, even without an internet connection. Safari has not been tried yet. |
 
