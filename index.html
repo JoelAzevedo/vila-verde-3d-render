@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vila Verde 3D render</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%236fb0d2'/%3E%3Cpath d='M0 42q30-16 64 4v18H0z' fill='%2333784a'/%3E%3Cpath d='M15 57V31l17-13 17 13v26z' fill='%23f7f2e6'/%3E%3Cpath d='M12 34 32 17l20 17' fill='none' stroke='%23ca4f33' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M28 43h8v14h-8z' fill='%23295459'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vila Verde 3D render">
+<meta property="og:title" content="Vila Verde 3D render">
+<meta property="og:description" content="Ande a pé por Vila Verde (Braga), à escala real, sem instalar nada. Walk through Vila Verde (Braga, Portugal) at real scale, with nothing to install.">
+<meta property="og:url" content="https://joelazevedo.github.io/vila-verde-3d-render/">
+<meta property="og:image" content="https://joelazevedo.github.io/vila-verde-3d-render/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:locale:alternate" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#d6c8ac">
+<link rel="canonical" href="https://joelazevedo.github.io/vila-verde-3d-render/">
+<meta name="description" content="Interactive 3D model of Vila Verde, Braga, Portugal at real scale: a circle of 2.75 km around the library, as far as the sanctuary of Alívio. Fly or walk through the streets, jump to landmarks, change the time of day, measure distances and see which building outlines are mapped. A C++ program compiled to WebAssembly.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:Inter;font-weight:500;src:url(Inter-Medium-latin.ttf)}
+@font-face{font-family:Inter;font-weight:600;src:url(Inter-SemiBold-latin.ttf)}
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.68);--panel:rgba(16,24,26,.78);--line:rgba(255,255,255,.14);--green:#5cc46c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#131a1b;color:var(--ink);font:500 15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+button,select,input{font:inherit;color:inherit}
+.bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:calc(100vw - 24px);opacity:0;visibility:hidden;transition:opacity .4s}
+.on .bar{opacity:1;visibility:visible}
+.bar button,.pick,.time,.free{display:flex;align-items:center;gap:7px;height:44px;border:0;border-radius:9px;background:none;padding:0 11px;font-size:14.5px;white-space:nowrap}
+.bar button,.pick select{cursor:pointer}
+.bar kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.18);font:600 11.5px/1 Inter,system-ui,sans-serif}
+.bar button[aria-pressed=true] kbd{background:rgba(20,32,34,.16)}
+.pick{padding-right:0}
+.bar select{height:44px;border:0;border-radius:9px;padding:0;white-space:nowrap;appearance:none;-webkit-appearance:none;max-width:190px;text-overflow:ellipsis;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;padding-right:28px}
+#place{width:78px}
+.bar select option{color:#111;background:#fff}
+@media(hover:hover){.bar button:hover,.pick:hover{background-color:rgba(255,255,255,.14)}}
+.bar button[aria-pressed=true]{background:#fff;color:#142022}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.time output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+/* on foot the mouse looks around and there is no pointer: the bar stays and tells the keys, and how to get the mouse back */
+.free{display:none;background:rgba(255,255,255,.1);color:var(--dim)}
+.held .free{display:flex}
+.held #hour,.touch .bar kbd{display:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:128px;height:28px;background:none;cursor:pointer;margin:0 3px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#26345c,#e09a5a 24%,#9cc7ee 36%,#9cc7ee 72%,#e0794a 86%,#26345c)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
+.stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:rgba(16,24,26,.42);border:1.5px solid rgba(255,255,255,.38);display:none;touch-action:none}
+.stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.82)}
+.lift{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:8px}
+.lift button{width:56px;height:56px;padding:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.38);background:rgba(16,24,26,.5);font-size:20px;touch-action:none}
+.touch.on:not(.reading,.more) .stick{display:block}.touch.on:not(.reading,.more) .lift{display:flex}
+/* on a touch screen the bar has four buttons, and the rest of the tools behind the last of them */
+#more,#full{display:none}
+.touch #more,.touch.wide #full{display:flex}
+html.touch:not(.held) .bar{flex-wrap:wrap;justify-content:center;overflow:visible;width:max-content}
+.touch .bar>.rest{order:-1}
+.touch.more .bar::before{content:"";flex-basis:100%;height:0}   /* the four stay in a row of their own, where they were */
+.touch:not(.more) .bar>.rest{display:none!important}
+.touch.more .time{flex:1 0 100%;padding:0 18px}.touch.more .time input{flex:1}
+.touch .bar button,.touch .pick{touch-action:manipulation}
+.tip{position:fixed;margin:0;padding:8px 13px;max-width:min(44vw,240px);border-radius:10px;background:var(--panel);font-size:14px;line-height:1.3;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s;bottom:calc(224px + env(safe-area-inset-bottom))}
+#tipGo{left:calc(18px + env(safe-area-inset-left))}
+#tipSee{right:calc(18px + env(safe-area-inset-right));text-align:right}
+.touch.on.tips:not(.reading,.more) .tip{opacity:1;visibility:visible;transition:opacity .5s}
+.touch.on.went #tipGo,.touch.on.saw #tipSee{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+.lift span{font-size:13px}html:not(.foot) .lift span,.foot .lift i,.foot #down{display:none}.lift i{font-style:normal}
+#said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#start{position:fixed;inset:0;background:#d6c8ac;color:#342a24;transition:opacity .7s;overflow:hidden}
+.on #start{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+#start>*{transition:opacity .35s}
+html:not(.laid) #start>*,#arms:not(.here){opacity:0}
+#start>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:auto}
+#start h1,#ask .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#arms,#languages button,#ask,#sheet{position:absolute}
+#ask{left:0;right:0;margin:0;text-align:center;line-height:1.3;transition:opacity .2s}
+#notes{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none}
+#notes.wide{flex-direction:row;justify-content:space-between}
+#notes p{margin:0;text-align:center;text-wrap:balance;font-size:14px;line-height:1.38;color:#4e3f30}
+#notes.wide p{max-width:var(--side)}
+#last{pointer-events:auto;-webkit-user-select:text;user-select:text}
+#last:empty,#lite[hidden]{display:none}
+#notes.wide #last{margin-left:auto}
+#languages button{border:0;background:none;cursor:pointer;outline:0;padding:0;border-radius:4px}
+#sheet{opacity:0;pointer-events:none;transition:opacity .25s}
+:is(.load,.fail) #sheet{opacity:1}
+#note{margin:0;color:#604e3c;line-height:1.3}
+.fail #note{color:#342a24}
+#progress,#progress canvas,#wipe{position:absolute;left:0;top:0}
+#wipe,#wipe canvas,#needle{will-change:transform}
+#wipe{overflow:hidden;width:100%;height:100%;transform:translateX(-98.5%)}
+#wipe canvas{transform:translateX(98.5%)}
+#needle{position:absolute;left:0;top:0;width:100%;height:100%;transform:translateX(1.5%)}
+#needle canvas{animation:sew .9s ease-in-out infinite;transform-origin:0 60%}
+#facts{position:absolute;left:0;right:0;display:grid;line-height:1.36}
+#facts article{grid-area:1/1;animation:come .4s .22s both}
+#facts article.gone{animation:go .22s both}
+#facts h2{font:inherit;font-weight:600;color:#b0242e;margin:0}
+#facts p{margin:0}
+@keyframes come{from{opacity:0}}
+@keyframes go{to{opacity:0}}
+@keyframes sew{50%{transform:translate(3%,-10%) rotate(-7deg)}}
+:is(.open,.load,.fail) :is(#languages,#ask){opacity:0;visibility:hidden}
+.fail :is(#progress,#facts){display:none}
+@media(max-width:1040px){
+html:not(.held) .bar{gap:2px;overflow-x:auto;justify-content:flex-start}html:not(.held) .bar>*{flex:none}html:not(.held) .bar kbd{display:none}
+.held .bar{width:max-content;flex-wrap:wrap;justify-content:center;gap:2px;padding:4px}.held .bar>*{height:29px;padding:0 8px;font-size:13px}.held .bar select{height:29px;padding-right:0;background-image:none}.held #place{width:56px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.gone{display:none}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="3D view of Vila Verde. F to walk, W A S D to move, mouse to look." data-pt-label="Vista 3D de Vila Verde. F para andar a pé, W A S D para mover, rato para olhar."></canvas>
+<div id="start">
+  <canvas id="table" aria-hidden="true"></canvas><canvas id="cards" aria-hidden="true"></canvas>
+  <h1>Vila Verde 3D render</h1>
+  <img id="arms" src="arms.png" alt="Brasão de Vila Verde">
+  <div id="languages"><button id="pt" lang="pt-PT" aria-label="Português"></button><button id="en" aria-label="English"></button></div>
+  <p id="ask"><span lang="pt-PT">Escolha o idioma</span>&ensp;·&ensp;Choose a language</p>
+  <div id="notes"><p id="lite" hidden></p><p id="last"></p></div>
+  <div id="sheet">
+    <p id="note"></p>
+    <div id="progress" role="progressbar" aria-labelledby="note" aria-valuemin="0" aria-valuemax="100"><canvas></canvas><div id="wipe"><canvas></canvas></div><div id="needle"><canvas></canvas></div></div>
+    <div id="facts" aria-live="polite"></div>
+  </div>
+</div>
+<div class="stick" id="stick" aria-hidden="true"><i></i></div>
+<div class="lift"><button id="up" aria-label="Go up, or jump" data-pt-label="Subir, ou saltar"><i>↑</i><span data-pt="Saltar">Jump</span></button><button id="down" aria-label="Go down, or crouch" data-pt-label="Descer, ou baixar"><i>↓</i><span data-pt="Baixar">Duck</span></button></div>
+<p class="tip" id="tipGo" data-pt="Mova o círculo para andar">Move the circle to walk</p><p class="tip" id="tipSee" data-pt="Arraste a imagem para olhar em volta">Drag the picture to look around</p>
+<div class="bar" id="bar" role="toolbar" aria-label="Controls" data-pt-label="Controlos">
+  <label class="pick"><kbd aria-hidden="true">1-9</kbd><select id="place" aria-label="Go to a place" data-pt-label="Ir para um local">
+    <option value="" data-pt="Ir para">Go to</option><option value="1" data-pt="Biblioteca">Library</option><option value="2" data-pt="Praça do Município">Town square</option><option value="3" data-pt="Igreja nova">New parish church</option><option value="4" data-pt="Capela de Santo António">Chapel of Santo António</option><option value="5">Praça da República</option><option value="6" data-pt="Campo da Feira">Fairground</option><option value="7" data-pt="Quartel dos Bombeiros">Fire station</option><option value="8" data-pt="Hospital da Misericórdia">Hospital</option><option value="9" data-pt="Santuário do Alívio">Alívio sanctuary</option><option value="10" data-pt="Escola Secundária">Secondary school</option><option value="0" data-pt="Vista geral">Overview</option>
+  </select></label>
+  <button id="stories" aria-pressed="false"><kbd aria-hidden="true">I</kbd><span data-pt="Histórias">Stories</span></button>
+  <button id="walk" aria-pressed="false"><kbd aria-hidden="true">F</kbd><span data-pt="A pé">Walk</span></button>
+  <label class="time rest"><kbd aria-hidden="true">T</kbd><input id="hour" type="range" min="0" max="23.95" step="0.05" value="10.6" aria-label="Time of day" data-pt-label="Hora do dia"><output id="clock">10:36</output></label>
+  <button id="names" class="rest" aria-pressed="true"><kbd aria-hidden="true">L</kbd><span data-pt="Nomes">Names</span></button>
+  <button id="real" class="rest" aria-pressed="false" title="Blue: front seen from the street. Orange: seen only from the air, walls left plain. Green dots: height measured by surveyors." data-pt-title="Azul: fachada vista da rua. Laranja: visto só do ar, paredes deixadas lisas. Pontos verdes: altura medida por topógrafos."><kbd aria-hidden="true">V</kbd><span data-pt="O que é real">What is real</span></button>
+  <button id="tape" class="rest" aria-pressed="false"><kbd aria-hidden="true">R</kbd><span data-pt="Medir">Measure</span></button>
+  <label class="pick rest"><kbd aria-hidden="true">X</kbd><select id="fps" aria-label="Most frames per second" data-pt-label="Máximo de imagens por segundo" title="The most pictures a second. With more of them movement looks smoother, and the computer works harder." data-pt-title="O máximo de imagens por segundo. Com mais, o movimento fica mais fluido e o computador trabalha mais."></select></label>
+  <button id="full" class="rest" aria-pressed="false"><span data-pt="Ecrã inteiro">Full screen</span></button>
+  <button id="more" aria-expanded="false"><span data-pt="Mais">More</span></button>
+  <span class="free"><kbd>Esc</kbd><span data-pt="Usar o rato aqui">Use the mouse here</span></span>
+</div>
+<div id="said" role="status" aria-live="polite"></div>
+<script>
+{
+const $=i=>document.getElementById(i),root=document.documentElement,cv=$('canvas'),K={F:70,I:73,L:76,V:86,R:82};
+let touch=matchMedia('(pointer:coarse)').matches;   // fingers rather than a mouse; see fingers()
+const facts=[{"when": "1089","en": "A deed of sale from 1089, older than the kingdom of Portugal, already mentions Vila Verde.","pt": "Uma escritura de venda de 1089, mais antiga do que o reino de Portugal, já fala de Vila Verde.","source": "Azevedo 1958"},{"when": "1258","en": "The king’s inquirers noted that São Paio de Vila Verde was privileged land and paid him no dues.","pt": "Os inquiridores do rei registaram que São Paio de Vila Verde era couto e não lhe pagava foro.","source": "Azevedo 1958"},{"when": "1706","en": "The parish had only 68 households, but it already held a fair on the 13th of every month.","pt": "A freguesia tinha apenas 68 fogos, mas já fazia feira no dia 13 de cada mês.","source": "Azevedo 1958"},{"when": {"en": "13 June", "pt": "13 de junho"},"en": "Santo António’s day is the municipal holiday. His baroque chapel stands next to the library.","pt": "O dia de Santo António é feriado municipal. A capela barroca do santo fica ao lado da biblioteca.","source": "Wikipedia; Chapel; Azevedo 1958"},{"when": "1834–1930","en": "The Abbot of Priscos, who created the famous pudding with bacon, was born in Turiz and died in Vila Verde.","pt": "O Abade de Priscos, criador do famoso pudim com toucinho, nasceu em Turiz e morreu em Vila Verde.","source": "Abbot of Priscos; Wikipedia"},{"when": "1855","en": "On 24 October a decree made Vila Verde a town and the seat of a new municipality.","pt": "A 24 de outubro, um decreto fez de Vila Verde vila e sede de um novo concelho.","source": "Azevedo 1958; Municipality"},{"when": "1855","en": "The new council met for the first time on 5 December, six weeks after the municipality was created.","pt": "A nova Câmara reuniu pela primeira vez a 5 de dezembro, seis semanas depois de criado o concelho.","source": "Azevedo 1958"},{"when": "1871","en": "Álvaro Machado Vilela, who gave the library its name, was born in Barbudo. He became a judge in Egypt.","pt": "Álvaro Machado Vilela, que dá nome à biblioteca, nasceu em Barbudo. Viria a ser juiz no Egito.","source": "Machado Vilela"},{"when": "1876–1887","en": "The library was built as the town hall. Eleven years went by from the approval to the end of the work.","pt": "A biblioteca foi construída para ser a Câmara. Da aprovação ao fim da obra passaram onze anos.","source": "Azevedo 1958; Library"},{"when": "1885","en": "The council asked the government for a telegraph or telephone line.","pt": "A Câmara pediu ao governo uma ligação por telégrafo ou por telefone.","source": "Azevedo 1958"},{"when": "1908","en": "Work on the new parish church began on the old fairground. Worship was first allowed there in 1913.","pt": "Começaram as obras da nova igreja, no antigo Campo da Feira. O culto só foi ali autorizado em 1913.","source": "Azevedo 1958"},{"when": "1915","en": "The volunteer fire brigade of Vila Verde was founded on 15 August.","pt": "A corporação dos Bombeiros Voluntários de Vila Verde foi criada a 15 de agosto.","source": "Azevedo 1958"},{"when": "1931","en": "The memorial to the dead of the Great War, designed by Ernesto Korrodi, was unveiled on 15 November.","pt": "O monumento aos mortos da Grande Guerra, projeto de Ernesto Korrodi, foi inaugurado a 15 de novembro.","source": "Azevedo 1958"},{"when": "1953","en": "Vilaverdense, the football club of the town, was founded in January.","pt": "O Vilaverdense, o clube de futebol da vila, foi fundado em janeiro.","source": "Azevedo 1958; Sofascore"},{"when": "1957","en": "The restoration of the old church of São Paio brought Renaissance frescoes to light.","pt": "O restauro da igreja velha de São Paio pôs a descoberto frescos da Renascença.","source": "Azevedo 1958"},{"when": "1985–1986","en": "The council moved to a new building. The following year the old town hall opened as the municipal library.","pt": "A Câmara mudou de edifício. No ano seguinte, os antigos Paços do Concelho abriram como biblioteca municipal.","source": "Library"},{"when": "2026","en": "The embroidered sweetheart handkerchiefs of the Minho, for which Vila Verde is known, became protected across the European Union.","pt": "Os lenços de namorados do Minho, pelos quais Vila Verde é conhecida, passaram a ser protegidos em toda a União Europeia.","source": "Government of Portugal"}];                    // data/history.json, put here by web/page.cmake
+// The web site has a second program next to the first: the light edition, for phones and tablets and for computers with little
+// memory. It holds only the centre. ?full in the address asks for the whole circle all the same, ?light for the light one.
+const ask=w=>new RegExp('[?&]'+w+'\\b').test(location.search),LIGHT=+'11310614'||0;
+const light=LIGHT>0&&!ask('full')&&(ask('light')||touch||(navigator.deviceMemory||8)<4);
+// How far the page has got is written down while it loads and runs. A phone that runs out of memory closes the page without a word
+// and opens it again: then the start screen can tell where that happened. Whoever leaves the page wipes it out.
+const V='3.0.0',diary={
+  put(at,share){try{localStorage.diary=JSON.stringify({at,share:Math.round(share*100),mb:diary.mb(),v:V,light,spare,l:portuguese?'pt':'en'})}catch(e){}},
+  mb(){try{return Math.round(Module.HEAPU8.length/1048576)}catch(e){return 0}},
+  wipe(){try{delete localStorage.diary}catch(e){}},
+  read(){try{return JSON.parse(localStorage.diary)}catch(e){return null}}
+},last=diary.read();
+diary.wipe();
+// What is left out of the picture on a phone: 1 all that comes after the scene itself has been drawn, 2 also shadows, clouds, people
+// and close-up trees. A phone that has closed the page goes on by itself with the next number, and keeps to it. ?spare=0 asks for all.
+const closed=!!last&&last.light&&light&&last.v===V,again=closed&&last.spare<2;
+let spare=light?1:0;
+if(light){
+  try{const s=JSON.parse(localStorage.spare||'{}');if(s.v===V)spare=s.n}catch(e){}
+  if(closed)spare=Math.min(2,last.spare+1);
+  try{localStorage.spare=JSON.stringify({v:V,n:spare})}catch(e){}
+  const q=/[?&]spare=([012])/.exec(location.search);if(q&&!closed)spare=+q[1];
+}
+const WASM=light?LIGHT:+'31100169'||22e6; // of the program that has to be fetched
+const from=light?'light/':'',tag=LIGHT?'?v=3.0.0':'';
+let up=false;                                 // true once the program can be called
+let raw=false;                                // the mouse tells its own steps, not points of the screen
+let portuguese=/^pt/i.test(navigator.language);
+const tr=(en,pt)=>portuguese?pt:en;
+const fail=(en,pt)=>{$('note').textContent=tr(en,pt);root.classList.remove('load','on');root.classList.add('fail');clearInterval(diary.on);diary.wipe();needlework.place();needlework.stop()};
+
+// The start screen looks like needlework, for Vila Verde is known for its lovers' handkerchiefs: see src/start.h. The program for
+// Windows draws the same by itself. Sizes are in dots of the screen: d of them make a CSS pixel, g a stitch.
+const needlework=(()=>{
+  const art={"threads": {"n": "#263a6e", "b": "#4a7ab8", "l": "#8cb2da", "w": "#fcfaf4", "r": "#b82630", "y": "#dea428", "g": "#2e7a3e", "d": "#1a542c", "p": "#d66888", "v": "#70327c", "o": "#d66e30", "k": "#342c2c"},"dove up": ["..................................................",".............nnnn.................................","..............nbbn................................","..............nbbbnn..............................","..............nbwwwwn.............................","...........nnnbwwwwbbn............................","...........nbwwwwbbbbbn...........................","............nwwwbbbbwwwn..........................",".............nbbbbwwwwwwn.........................",".............nbbbwwwwbbbbn........................","..........nnnbbwwwwbbbbbbn........................","..........nwbbwwwwbbbbwwwwn.......................","...........nbbwwwbbbwwwwwwn.......................","............nwwwbbbwwwwrrrrn......................",".............nwbbbwwwrrrrrrn......................",".............nbbbwwwrrllllln......................","............nwbbwwwrrllllllnnnnnn.................","............nbbbwwrrllllllllnbbbbn................",".............nnwwwrlllllllllnbbwwbn...............","...............nwrrlllllllllnbbwkwn...............","................nrrlllllllllnbbbbbnooo............","...nn...........nrrllllllllnbbbbbbnoooo...........","..nbbnn..........nrllllllllnrbbbbbnoonnnnnnnnnnn..",".nbbbbbnnn.......nrlllllllnbbrbbbbn..nnwwwwwwwnn..",".nwwwbbbbbnnn.nnnnnllllllnnbbbrrbbn..nwnwwwwwnwn..",".nwwwwwwwwbbbnbbbbbnnnnnnbbbbbbbrrn..nwwnrwrnwwn..","..nbbbbbwwbbbbbbbbbbbbbbbbbbbbbbbbn..nwwrrrrrwwn..",".nbbbbbbbbbbbbbwbbbbbbbbbbbbbbbbbn...nwwwrrrwwwn..",".nwwwbbbbbbbbbbbbbbwbbbbbbbwbbbwbn...nwwwwrwwwwn..",".nwwwwwwwwwwbbbbbbbbbbbbbbbbbbbbn....nnnnnnnnnnn..","..nbbbbbwnnnnnnbbbbbbbbwbbbbbbbnn.................","..nbbnnnn......nnnbbbbbbbbbbbbn...................","..nnn.............nnnbbbbbbnnn....................",".....................nnnnnn.......................","..................................................","..................................................","..................................................",".................................................."],"dove down": ["..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","..................................................","............................nnnnn.................","..........................nnbbbbbn................",".........................nbbbbbwwbn...............","........................nbbbbbbwkwn...............","......................nnnbrbbbbbbbnooo............","...nn...............nnlllnnrbbbbbbnoooo...........","..nbbnn...........nnlllllllnrbbbbbnoonnnnnnnnnnn..",".nbbbbbnnn.......nrllllllllnbrbbbbn..nnwwwwwwwnn..",".nwwwbbbbbnnn.nnnrrlllllllnbbbrrbbn..nwnwwwwwnwn..",".nwwwwwwwwbbbnbnwwrlllllllnbbbbbrrn..nwwnrwrnwwn..","..nbbbbbwwbbbbnbwwrrllllllnbbbbbbbn..nwwrrrrrwwn..",".nbbbbbbbnnnnnbwwwwrrllllnbbbbbbbn...nwwwrrrwwwn..",".nwwwbbbnbbbwwbbbwwwrrlllnbwbbbwbn...nwwwwrwwwwn..",".nwwwwwwwnbbwwwbbbwwwrrrnbbbbbbbn....nnnnnnnnnnn..","..nbbbbbwnbbbwwwbbbwwwwnbbbbbbbnn.................","..nbbnnnnwwbbbwwwbbbwnnbbbbbbbn...................","..nnn.nbbwwwbbwwwwbbnbbbbbbnnn....................",".......nnbwwbbbwwwnn.nnnnnn.......................",".........nwwwbbbnn................................","........nbbwwnnn..................................","......nnnnnnn.....................................",".................................................."],"Português": ["rrrrr..........................................r........",".r..rr........................................r.r.......",".r...r..............r...................................",".r..rr..rrr..rr.rr.rrrr.rr.rr...rr.rr.rr.rr...rrr...rrrr",".rrrr..r...r..rr.r..r....r..r..r..r....r..r..r...r.r...r",".r.....r...r..r.....r....r..r..r..r....r..r..rrrrr..rr..",".r.....r...r..r.....r....r..r...rr.....r..r..r........rr",".r.....r...r..r.....r.r..r.rr..r.......r.rr..r...r.r...r","rrr.....rrr..rrr.....r....r.rr..rrrr....r.rr..rrr..rrrr.","...............................r....r...................","................................rrrr...................."],"English": ["rrrrrr................rr...r........rr.....",".r...r.................r.............r.....",".r.....................r.............r.....",".r.r...rr.rr....rr.rr..r..rr...rrrr..r.rr..",".rrr....rr..r..r..r....r...r..r...r..rr..r.",".r.r....r...r..r..r....r...r...rr....r...r.",".r......r...r...rr.....r...r.....rr..r...r.",".r...r..r...r..r.......r...r..r...r..r...r.","rrrrrr.rrr.rrr..rrrr..rrr.rrr.rrrr..rrr.rrr","...............r....r......................","................rrrr......................."],"border": [".....rr.rr..................","....rrrrrrr.................","..d.rrwrrrr.........ggg.....",".d..rrrrrrr.d....ggg..ggg...",".....rrrrr...d..gg......ggg.","......rrr.....gg..........gg","g......r.....gg....rr.rr...g","gg..........gg....rrr.rrr...","..gg......ggg.....rrryrrr..d","...ggg..ggg....d...ryyyr..d.","......ggg.......d.rrryrrr...","..................rrr.rrr...","...................rr.rr...."],"corner": ["......b......",".....bbb.....",".b..bbbbb..b.",".bb..bbb..bb.",".bbb..b..bbb.","...bb.y.bb...","bbb..yyy..bbb","...bb.y.bb...",".bbb..b..bbb.",".bb..bbb..bb.",".b..bbbbb..b.",".....bbb.....","......b......"],"vine": [".....g...............vvv","...g.g.g............vvpv","...ggggg............vpvv","..ggggggg............vvv","...ggdgg.............vpv","..gg.d.gg.......dddd..v.",".....d.......dddd..dddd.","dd........dddd........dd",".dddd..dddd......d......","....dddd.vvvv.gg.d.gg...","........vvpvv..ggdgg....","........vpvvv.ggggggg...",".........vvv...ggggg....",".........vpv...g.g.g....","..........v......g......"]},calm=matchMedia('(prefers-reduced-motion:reduce)').matches,table=$('table'),cards=$('cards'),pen=cards.getContext('2d');
+  const FLAX=[214,200,172],LINEN=[251,248,241],PENCIL='#687a98',NAVY='#263a6e',ARMS=62,UNDER=9,WIDE=72,HIGH=60,APART=16,SHEET=140,VINE=120,EDGE=18;
+  const name={en:'English',pt:'Português'},state={en:{sewn:0,lift:0},pt:{sewn:0,lift:0}};
+  let d=1,g=6,W=0,H=0,top=0,sheet=60,tiles=new Map(),linen=null,marked=portuguese?'pt':'en',chosen=null,openedAt=0,done=null,before=0,frame=0,wing=null;
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),lim=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=t=>(t=lim(t),t*t*(3-2*t)),mix=(a,b,t)=>a+(b-a)*t;
+  const spread=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s)};
+  const board=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+  const paint=(w,h,dot)=>{const c=board(w,h),x=c.getContext('2d'),im=x.createImageData(w,h);for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k+=4){const p=dot(i+.5,j+.5);for(let n=0;n<4;n++)im.data[k+n]=p[n]}x.putImageData(im,0,0);return c};
+  // one cross-stitch: one thread over the other, round, with its shadow on the cloth; as crossStitch() in src/shaders.h
+  const thread=(x,y,a)=>{const b=1-a-a,t=lim(((x-.13)*.74+(y-a)*b)/(.5476+b*b));return Math.hypot(x-.13-t*.74,y-a-t*b)};
+  const stitch=(colour,r,tint)=>{
+    const key=colour+r+tint;let t=tiles.get(key);if(t)return t;
+    const c=rgb(colour).map(v=>v*(.93+.047*tint)),o=Math.ceil(g*.2),n=Math.ceil(g*1.25)+o;
+    t=paint(n,n,(i,j)=>{
+      const x=(i-o)/g,y=(j-o)/g,d1=thread(x,y,.87),d2=thread(x,y,.13),a1=lim(.5-(d1-r)*g),a2=lim(.5-(d2-r)*g),s1=.56+.36*Math.sqrt(Math.max(1-d1*d1/r/r,0)),s2=.7+.48*Math.sqrt(Math.max(1-d2*d2/r/r,0));
+      const s=.34*lim(1-(Math.min(thread(x-.05,y-.1,.87),thread(x-.05,y-.1,.13))-r*.6)/.2),a=1-(1-a1)*(1-a2),all=a+s*(1-a),k=mix(s1,s2,a2);
+      return[...c.map((v,n)=>mix([60,43,28][n],Math.min(v*k,255),a/Math.max(all,1e-3))),all*255];
+    });
+    t.o=o;tiles.set(key,t);return t;
+  };
+  const weave=c=>{const t=g/2,n=32*g;return paint(n,n,(x,y)=>{   // threads over and under
+    const a=Math.floor(x/t),b=Math.floor(y/t),f=x/t-a-.5,h=y/t-b-.5,over=(a+b)%2<1;let s=1-.62*(over?f*f:h*h)+(spread(over?a:b+31,1)-.5)*.05;
+    if(Math.abs(f)>.36&&Math.abs(h)>.36)s*=.8;s=mix(.94,s,lim(t-1));return[...c.map(v=>v*s),255]})};
+  // what comes later than `sewn` still shows as thin lines; `plain` is a colour for it instead
+  const sew=(x,p,X,Y,sewn,order,mirrored,plain)=>{
+    const w=p[0].length;
+    for(let j=0;j<p.length;j++)for(let i=0;i<w;i++){
+      const c=p[j][i];if(c==='.')continue;
+      const a=mirrored?w-1-i:i,tint=Math.floor(spread(a,j)*4),is=!order||order(i,j)<sewn,rim=c==='n'||c==='r'||(p[j][i-1]||'.')==='.'||(p[j][i+1]||'.')==='.'||((p[j-1]||'')[i]||'.')==='.'||((p[j+1]||'')[i]||'.')==='.';
+      if(!is&&!plain&&!rim)continue;
+      const t=is?stitch(art.threads[c],.19,tint):plain?stitch(plain,.19,tint):stitch(PENCIL,.06,1);x.drawImage(t,X+a*g-t.o,Y+j*g-t.o);
+    }
+  };
+  const kerchief=(x,b,up,sewn,alpha)=>{     // white linen with an edge of crochet; `up` raises it from the table
+    const X=b.x,Y=b.y-up*.8*g,w=b.w,h=b.h,dot=(p,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(p[0],p[1],r*g,0,7);x.fill()},white=`rgb(${LINEN})`,hole='rgba(150,130,100,.62)',p=[];
+    x.save();x.globalAlpha=alpha;x.save();x.shadowColor='rgba(40,28,16,.45)';x.shadowBlur=(2.6+3*up)*g;x.shadowOffsetY=(1+1.4*up)*g;x.fillStyle=white;x.fillRect(X-g,Y-g,w+2*g,h+2*g);x.restore();
+    const n=Math.max(1,Math.round(w/4/g)),m=Math.max(1,Math.round(h/4/g));
+    for(let i=0;i<n;i++)for(const e of[0,h])p.push([X+w*(i+.5)/n,Y+e]);
+    for(let i=0;i<m;i++)for(const e of[0,w])p.push([X+e,Y+h*(i+.5)/m]);
+    for(const e of[0,w])for(const o of[0,h])p.push([X+e,Y+o]);
+    for(const q of p)dot(q,1.95,white);for(const q of p)dot(q,1.42,hole);for(const q of p){dot(q,.98,white);dot(q,.5,hole)}
+    x.translate(X,Y);x.fillStyle=x.createPattern(linen,'repeat');x.fillRect(0,0,w,h);
+    const N=Math.round(w/g),M=Math.round(h/g),round=2*(N+M-14);
+    for(let i=0;i<round;i++){
+      let k=i,q;if(k<N-7)q=[3+k,3];else if((k-=N-7)<M-7)q=[N-4,3+k];else if((k-=M-7)<N-7)q=[N-4-k,M-4];else q=[3,M-4-(k-N+7)];
+      const t=i/round<sewn?stitch(art.threads.r,.19,Math.floor(spread(...q)*4)):stitch(PENCIL,.06,1);x.drawImage(t,Math.round(q[0]*w/N)-t.o,Math.round(q[1]*h/M)-t.o);
+    }
+    x.restore();
+  };
+  const card=l=>({x:Math.round(l==='en'?W/2+APART/2*g:W/2-(APART/2+WIDE)*g),y:top+(ARMS+UNDER)*g,w:WIDE*g,h:HIGH*g});
+  const big=()=>({x:Math.round(W/2-SHEET/2*g),y:top+(ARMS+UNDER)*g,w:SHEET*g,h:sheet*g});
+  const draw=now=>{                          // the handkerchiefs; true while they move
+    const dt=Math.min(.1,(now-before)/1000);before=now;let moves=false;
+    pen.clearRect(0,top+(ARMS+UNDER-6)*g,W,H);
+    if(chosen){                              // the one that was taken opens out into the sheet, the other one goes
+      const t=calm||root.classList.contains('fail')?1:(now-openedAt)/500,k=ease(t),c=card(chosen),b=big();
+      if(k<1)kerchief(pen,card(chosen==='en'?'pt':'en'),0,0,1-lim(t*1.8));
+      kerchief(pen,{x:mix(c.x,b.x,k),y:mix(c.y,b.y,k),w:mix(c.w,b.w,k),h:mix(c.h,b.h,k)},1-.6*k,1,1);
+      if(k>=1&&done){done();done=null}
+      return k<1;
+    }
+    for(const l of['pt','en']){
+      const s=state[l],on=l===marked,up=on&&!calm&&now%1000<580,b=card(l),goal=on?1:0;
+      if(calm)s.sewn=s.lift=goal;
+      if(s.sewn!==goal||Math.abs(s.lift-goal)>.004)moves=true;
+      s.sewn=lim(s.sewn+(on?dt/.6:-dt/.3));s.lift=Math.abs(s.lift-goal)<.004?goal:mix(s.lift,goal,1-Math.exp(-12*dt));
+      kerchief(pen,b,s.lift,ease(s.sewn),1);
+      const bird=art[up?'dove up':'dove down'],word=art[name[l]],y=Math.round(b.y-s.lift*.8*g),w=bird[0].length,v=word[0].length;
+      sew(pen,bird,b.x+Math.floor((WIDE-w)/2+(l==='pt'?-1:1))*g,y+5*g,s.sewn*1.25,(i,j)=>.95*(1-i/w)+.2*spread(i,j)+.05,l==='en');
+      sew(pen,word,b.x+Math.floor((WIDE-v)/2)*g,y+44*g,s.sewn*1.25,(i,j)=>.95*i/v+.2*spread(i,j)+.05,false,NAVY);
+    }
+    return moves;
+  };
+  const loop=now=>{                          // the marked dove beats its wings, so there is always a next picture
+    const up=now%1000<580;frame=requestAnimationFrame(loop);
+    if(document.hidden||(!loop.moves&&up===wing))return;
+    wing=up;loop.moves=draw(now);if(chosen&&!loop.moves)stop();
+  };
+  const stop=()=>{cancelAnimationFrame(frame);frame=0;chosen=chosen||marked;draw(performance.now()+1e6);for(const t of tiles.values())t.width=t.height=0;tiles.clear()};   // the thread is not needed any more, the town is
+  const lines=(x,s,room)=>{let n=1,l='';for(const w of s.split(' ')){const t=l?l+' '+w:w;if(l&&x.measureText(t).width>room){n++;l=w}else l=t}return n};
+  const place=()=>{
+    d=Math.min(devicePixelRatio||1,light?2:3);W=Math.round(innerWidth*d);H=Math.round(innerHeight*d);
+    g=Math.max(2,Math.floor(Math.min(W/164,H/168)));tiles.clear();linen=weave(LINEN);
+    for(const c of[table,cards]){c.width=W;c.height=H}
+    const letter=Math.max(4.4*g/d,15),small=Math.max(3.2*g/d,12.5);let most=2;
+    pen.font=`500 ${letter*d}px Inter,sans-serif`;for(const f of facts)for(const l of['en','pt'])most=Math.max(most,lines(pen,f[l],VINE*g));
+    sheet=4*Math.ceil((30+letter*d*(1.5+1.36*most)/g+9)/4);
+    top=Math.round(Math.max(2,(H/g-ARMS-UNDER-Math.max(HIGH+12,sheet+2))/2))*g;
+    const x=table.getContext('2d');x.fillStyle=x.createPattern(weave(FLAX.map(v=>v*1.09)),'repeat');x.fillRect(0,0,W,H);
+    x.save();x.globalCompositeOperation='multiply';x.translate(.42*W,.36*H);x.scale(W/1.05,H/.95);const lamp=x.createRadialGradient(0,0,0,0,0,.8);lamp.addColorStop(0,'#fff');lamp.addColorStop(1,'#c7c7c7');x.fillStyle=lamp;x.fillRect(-1,-1,2.2,2.2);x.restore();
+    const N=Math.floor(W/g),M=Math.floor(H/g),p=art.border,star=art.corner,gap=Math.min(3,Math.floor(top/g)-13),room=[gap>0,N>=2*(WIDE+EDGE)+APART+4];
+    if(room[0]||room[1]){                    // the border, above and below and at the sides, where there is room for it
+      const X=Math.floor((W-N*g)/2),Y=Math.floor((H-M*g)/2),P=p[0].length,h=p.length,side=[...p[0]].map((_,j)=>p.map(r=>r[j]).join('')),down=[...p].reverse();
+      for(const way of[0,1]){if(!room[way])continue;const L=way?M:N,n=Math.floor((L-40)/P),from=Math.floor((L-n*P)/2);
+        for(let i=0;i<n;i++){const s=(from+i*P)*g;if(way){sew(x,side,X+3*g,Y+s);sew(x,side,X+(N-3-h)*g,Y+s,1,null,true)}else{sew(x,p,X+s,Y+gap*g);sew(x,down,X+s,Y+(M-gap-h)*g)}}}
+      for(const i of[3,N-3-star[0].length])for(const j of(e=>[e,M-e-star.length])(room[0]?gap:3))sew(x,star,X+i*g,Y+j*g);
+    }
+    const put=(e,x,y,w,h)=>Object.assign(e.style,{left:x/d+'px',top:y/d+'px',width:w/d+'px',height:h?h/d+'px':''}),a=$('arms'),aw=Math.round(ARMS*g*800/822);
+    put(a,Math.round((W-aw)/2),top,aw,ARMS*g);
+    for(const l of['en','pt']){const b=card(l);put($(l),b.x-2*g,b.y-2*g,b.w+4*g,b.h+4*g)}
+    $('ask').style.top=(card('en').y+(HIGH+5.6)*g)/d+'px';$('ask').style.fontSize=Math.max(3.4*g/d,13)+'px';
+    const b=big();put($('sheet'),b.x+(SHEET-VINE)/2*g,b.y,VINE*g,b.h);
+    $('note').style.fontSize=small+'px';$('note').style.paddingTop=(10*g/d-small*1.02)+'px';
+    $('facts').style.top=(31*g/d-letter*.12)+'px';$('facts').style.fontSize=letter+'px';
+    const v=art.vine,w=v[0].length,bar=$('progress'),[pale,green,steel]=bar.querySelectorAll('canvas');put(bar,0,13*g,VINE*g,v.length*g);
+    for(const c of[pale,green]){c.width=VINE*g;c.height=v.length*g;put(c,0,0,c.width,c.height);const q=c.getContext('2d');for(let n=0;n*w<VINE;n++)sew(q,v,n*w*g,0,c===green?1:-1,()=>0)}
+    needle(steel);draw(performance.now());
+    // the notes: below the sheet on a screen that stands, at both sides of the arms on one that lies
+    const wide=W>1.25*H,edge=(room[1]?p.length+6:4)*g,low=Math.max(b.y+b.h+2*g,card('en').y+(HIGH+6)*g+Math.max(3.4*g/d,13)*1.3*d),end=H-(room[0]?gap+p.length+1:1)*g,n=$('notes');
+    n.classList.toggle('wide',wide);if(wide)put(n,edge,top,W-2*edge,ARMS*g);else put(n,edge,low,W-2*edge,Math.max(end-low,40*d));n.style.setProperty('--side',Math.max(120,((W-aw)/2-edge)/d-14)+'px');
+  };
+  const needle=c=>{                          // its point is at the left, in the middle of the vine
+    c.width=16*g;c.height=20*g;Object.assign(c.style,{width:16*g/d+'px',height:20*g/d+'px',top:-3.5*g/d+'px'});const x=c.getContext('2d');x.scale(g,g);x.lineCap='round';
+    const tip=[.6,12.4],to=[11.2,4.8],eye=[10.3,5.4],line=(w,c,...p)=>{x.lineWidth=w;x.strokeStyle=c;x.beginPath();x.moveTo(...p[0]);p.length>2?x.quadraticCurveTo(...p[1],...p[2]):x.lineTo(...p[1]);x.stroke()};
+    x.save();x.translate(.25,.5);line(.42,'rgba(52,42,36,.16)',eye,[5,21],tip);line(.7,'rgba(52,42,36,.22)',tip,to);x.restore();
+    line(.42,art.threads.g,eye,[4.8,21],tip);
+    for(let k=0;k<12;k++){const p=t=>[mix(tip[0],to[0],t),mix(tip[1],to[1],t)];line(mix(.22,.84,Math.min(1,k/12*1.8)),'#70747a',p(k/12),p((k+1)/12))}
+    line(.26,'#e8ebee',[2.3,11],[10.6,5.05]);line(.34,'#3a3430',[9.9,5.7],[10.6,5.2]);
+  };
+  // All of it appears at once, in its place, as soon as the letters and the arms are there. Nobody waits long for them: the arms
+  // may come later, but whole.
+  place();
+  const arms=$('arms').decode().catch(()=>{}).then(()=>$('arms').classList.add('here'));
+  Promise.race([Promise.all([document.fonts&&document.fonts.load('500 20px Inter'),arms]),new Promise(r=>setTimeout(r,900))]).then(()=>{for(const l of['en','pt'])state[l].sewn=state[l].lift=0;if(!up)place();loop.moves=true;root.classList.add('laid')});
+  return{
+    free(){if(root.classList.contains('on'))for(const c of[table,cards,...$('progress').querySelectorAll('canvas')])c.width=c.height=1;tiles.clear();linen=null},   // the town needs the memory more
+    place,stop,mark(l){marked=l;loop.moves=true},run(){before=performance.now();loop.moves=true;frame=requestAnimationFrame(loop)},
+    open(l,now){root.classList.add('open');marked=chosen=l;openedAt=now?-1e9:performance.now();if(calm||now||!frame){stop();return Promise.resolve()}loop.moves=true;return new Promise(r=>done=r)}
+  };
+})();
+
+// The bar and the facts are moved by the browser's own animations, which go on while the program works and the page cannot do
+// anything else: the window over the green vine moves to the right, and the vine in it as far to the left. OPEN is the share of the
+// bar for getting the program itself.
+const FIRST=.015,OPEN=.14,go={at:0,from:0,to:0,s:1};
+let begun=0,toldAt=0,fact=0;
+const slide=(from,to,s)=>{Object.assign(go,{at:performance.now(),from,to,s});for(const[e,x]of[[$('wipe'),to-1],[$('wipe').firstElementChild,1-to],[$('needle'),to]]){e.style.transition=`transform ${s}s linear`;e.style.transform=`translateX(${x*100}%)`}$('progress').setAttribute('aria-valuenow',Math.round(from*100))};
+const left=()=>{const t=performance.now(),p=go.from+(go.to-go.from)*Math.min(1,(t-go.at)/1000/go.s);return p>.02?(t-begun)/1000*(1-p)/p:60};
+const tell=()=>{const f=facts[fact%facts.length],a=document.createElement('article'),h=document.createElement('h2'),p=document.createElement('p'),l=tr('en','pt');
+  h.textContent=f.when[l]||f.when;p.textContent=f[l];a.append(h,p);const old=$('facts').lastElementChild;$('facts').append(a);if(old){old.className='gone';setTimeout(()=>old.remove(),600)}
+  toldAt=performance.now();a.time=1600+f[l].length*50;try{localStorage.fact=++fact%facts.length}catch(e){}};
+const turn=()=>{if(facts.length&&root.classList.contains('load')&&performance.now()-toldAt>$('facts').lastElementChild.time&&left()>4)tell()};
+const painted=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));
+const begin=async(l,quick)=>{
+  portuguese=l==='pt';root.lang=portuguese?'pt-PT':'en';
+  if(light)$('lite').textContent=again?tr('The page closed while it was loading. Now a simpler picture is on its way.','A página fechou-se ao carregar. Agora vem uma imagem mais simples.'):
+    tr('Light version for phones. On a computer you see much more.','Versão leve para telemóvel. Num computador vê muito mais.');
+  if(portuguese)for(const e of document.querySelectorAll('[data-pt],[data-pt-label],[data-pt-title]')){const d=e.dataset;if(d.pt)e.textContent=d.pt;if(d.ptLabel)e.setAttribute('aria-label',d.ptLabel);if(d.ptTitle)e.title=d.ptTitle}
+  try{fact=+localStorage.fact||0}catch(e){}
+  await needlework.open(l,quick);
+  begun=performance.now();$('note').textContent=tr('Opening the model','A abrir o modelo');root.classList.add('load');
+  if(facts.length)tell();
+  await painted();whole?slide(FIRST,OPEN,2.5):slide(FIRST,FIRST+.005,1);await painted();
+  fetchProgram();setInterval(turn,250);
+};
+const gl=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'});
+addEventListener('pagehide',()=>diary.wipe());
+{let line='';                                 // where it was closed; stays there until there is a new version
+  if(last)line=(portuguese?'Da última vez a página fechou-se em: «'+last.at+'», '+last.share+' %, '+last.mb+' MB':'Last time the page closed at: “'+last.at+'”, '+last.share+'%, '+last.mb+' MB')+(last.light?' · light ':' · ')+last.v+(last.light?' '+last.spare:'');
+  try{if(line)localStorage.closed=JSON.stringify({v:V,line});else{const c=JSON.parse(localStorage.closed||'{}');if(c.v===V)line=c.line}}catch(e){}
+  $('last').textContent=line;
+}
+// 0 for phones and small machines, 2 for graphics cards made for games
+const level=(()=>{const q=/[?&]quality=([012])/.exec(location.search);if(q)return+q[1];if(!gl||touch||(navigator.hardwareConcurrency||8)<=4)return 0;const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'';
+  return/RTX|RX\s?[5-9]\d{3}|GTX 1[06][6-9]0|Arc.*[AB]\d{3}|Apple M\d+ (Pro|Max|Ultra)/i.test(n)?2:/SwiftShader|llvmpipe|Basic Render/i.test(n)?0:1})(),low=level<1;
+if(light){$('lite').hidden=false;$('lite').innerHTML='<span lang="pt-PT">Versão leve para telemóvel. Num computador vê muito mais.</span><br>Light version for phones. On a computer you see much more.'}
+if(gl){const e=gl.getExtension('WEBGL_lose_context');if(e)e.loseContext()}   // it has told what the card can do
+const size=()=>{const d=Math.min(devicePixelRatio||1,light?1.5:2);return[Math.max(1,Math.round(innerWidth*d)),Math.max(1,Math.round(innerHeight*d)),d]};
+// Small machines with a fine screen draw the town with fewer dots than it has. Text stays sharp.
+const focus=()=>Module._vv_sharp(low?Math.min(1,(light?[1.15,1.5,1.25][spare]:1.5)/size()[2]):1);
+var Module={canvas:cv,locateFile:f=>from+f,print(){},printErr:t=>console.warn(t),
+  onAbort:()=>fail('The model stopped. This device may not have enough free memory. Reload to try again.','O modelo parou. Este dispositivo pode não ter memória livre suficiente. Recarregue a página para tentar de novo.'),
+  // On foot the mouse belongs to the view: the browser hides it and tells only how far it moves, unchanged by the settings of
+  // the system where it can. Escape always gives it back.
+  hold(on){
+    if(!on)return document.exitPointerLock&&document.exitPointerLock();
+    if(!cv.requestPointerLock)return;
+    const ask=o=>{const p=cv.requestPointerLock(o);p&&p.then&&p.then(()=>{raw=!!o},e=>{if(o&&e.name==='NotSupportedError')ask()})};
+    try{ask({unadjustedMovement:true})}catch(e){}
+  },
+  keep(name,value){try{localStorage[name]=value}catch(e){}},
+  note(what){diary.put(what,.96)},
+  stage(name,from,to,s){diary.put(name,OPEN+(1-OPEN)*from);$('note').textContent=name;slide(OPEN+(1-OPEN)*from,OPEN+(1-OPEN)*to,s);turn()},   // the program says what comes next
+  onRuntimeInitialized(){
+    root.classList.toggle('touch',touch);Module._vv_touch(touch);
+    Module._vv_language(portuguese);
+    let mouse=1,fps=60;try{mouse=+localStorage.mouse||1;fps=+(localStorage.fps||60)}catch(e){}
+    Module._vv_settings(mouse,matchMedia('(prefers-reduced-motion:reduce)').matches,fps>=0?fps:60);
+    painted().then(()=>{
+      up=true;
+      try{focus();Module._vv_start(spare?-spare:level,...size())}catch(e){if(e!=='unwind')fail('The 3D view could not start: '+e,'Não foi possível iniciar a vista 3D: '+e)}
+    });
+  }};
+window.Module=Module;
+const whole=false;                            // true in the one-file version, tools/standalone.py
+const packed=i=>$('packed-'+i);
+const fetchProgram=async()=>{
+  const run=x=>{const e=document.createElement('script');Object.assign(e,x);document.body.append(e)},lost=()=>fail('Part of the page did not load. Check the connection and reload.','Uma parte da página não carregou. Verifique a ligação e recarregue.');
+  if(!whole){                                 // on a web server: the bar follows what has arrived
+    Module.instantiateWasm=(imports,done)=>{
+      let got=0;const count=new TransformStream({transform(c,to){got+=c.length;const at=FIRST+(OPEN-FIRST)*Math.min(1,got/WASM);slide(at,Math.min(OPEN,at+.005),.4);to.enqueue(c)}});
+      fetch(from+'vila_verde.wasm'+tag).then(r=>{if(!r.ok)throw r.status;return WebAssembly.instantiateStreaming(new Response(r.body.pipeThrough(count),{headers:{'content-type':'application/wasm'}}),imports)}).then(o=>done(o.instance,o.module)).catch(lost);
+      return{};
+    };
+    return run({src:from+'vila_verde.js'+tag,onerror:lost});
+  }
+  // the one-file version (tools/standalone.py) carries the program and the map at the end of the page, compressed
+  if(document.readyState==='loading')await new Promise(r=>addEventListener('DOMContentLoaded',r));
+  if(!window.DecompressionStream)return old();
+  const unpack=i=>{const e=packed(i),t=atob(e.textContent),b=new Uint8Array(t.length);for(let k=0;k<t.length;k++)b[k]=t.charCodeAt(k);e.remove();return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')))};
+  try{Module.wasmBinary=await unpack('wasm').arrayBuffer();run({textContent:await unpack('js').text()})}catch(e){fail('The file is damaged. Download it again. ('+e+')','O ficheiro está danificado. Descarregue-o outra vez. ('+e+')')}
+};
+const old=()=>fail('This browser is too old for the 3D view. A current Chrome, Edge, Firefox or Safari can open it.','Este navegador é demasiado antigo para a vista 3D. Um Chrome, Edge, Firefox ou Safari atual consegue abri-la.');
+// a tiny program with the instructions that work on four numbers at once, which iPhones have since iOS 16.4
+const four=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){return false}};
+if(!gl)fail('This browser has no WebGL 2, which the 3D view needs.','Este navegador não tem WebGL 2, de que a vista 3D precisa.');
+else if(!four())old();
+else{
+  const asked=/[?&]lang=(en|pt)/.exec(location.search),two=[$('pt'),$('en')];
+  if(asked)begin(asked[1],true);                   // the address can choose as well: ?lang=pt
+  else if(again)begin(last.l==='pt'?'pt':'en',true);
+  else{
+    for(const b of two){b.onclick=()=>begin(b.id);b.onpointerenter=()=>b.focus();b.onfocus=()=>needlework.mark(b.id)}
+    addEventListener('keydown',function key(e){if(root.classList.contains('open'))return removeEventListener('keydown',key);const k=e.key.toLowerCase();if(k==='e'||k==='p')begin(k==='p'?'pt':'en');else if(k==='arrowleft'||k==='arrowright')two[+(k==='arrowright')].focus()});
+    needlework.run();two[+!portuguese].focus();
+  }
+}
+addEventListener('resize',()=>{if(!root.classList.contains('on'))needlework.place();if(up){Module._vv_resize(...size());focus()}});
+cv.addEventListener('webglcontextlost',()=>fail('The graphics card stopped drawing. Reload to start again.','A placa gráfica deixou de desenhar. Recarregue a página para começar de novo.'));
+addEventListener('keydown',e=>{if(e.key==='Tab'||(e.target.closest&&e.target.closest('.bar')))e.stopImmediatePropagation()},true);   // the toolbar keeps its own keys
+const press=(b,on)=>b.setAttribute('aria-pressed',on);
+const clock=h=>{const m=Math.round(h*60)%1440;$('clock').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+// The limit of pictures a second: 60, or what somebody chose here or with X. The program adds what this screen shows to the choices.
+const rates=()=>{const e=$('fps'),all=[];for(let k=0,v;(v=Module._vv_choice(k))>=0;k++)all.push(v);
+  if(e.all!==String(all)){e.all=String(all);e.replaceChildren(...all.map(v=>new Option(v?tr('Max ','Máx. ')+v+' FPS':tr('No FPS limit','Sem limite de FPS'),v)))}
+  if(document.activeElement!==e||e.value==='')e.value=Module._vv_limit()};
+$('fps').onchange=e=>{if(up)Module._vv_fps(+e.target.value);cv.focus()};
+const poll=setInterval(()=>{if(!up)return;const s=Module._vv_state();if(s<0){clearInterval(poll);return fail('The map or the graphics programs could not be read.','Não foi possível ler o mapa ou os programas gráficos.')}if(s&1){rates();Module._vv_bar(innerHeight-$('bar').getBoundingClientRect().top);if(!root.classList.contains('on'))painted().then(painted).then(()=>{if(!root.classList.contains('on'))setTimeout(()=>root.classList.remove('tips'),16e3);root.classList.add('on','tips');cv.focus();setTimeout(()=>needlework.free(),900);if(!diary.on)diary.on=setInterval(()=>diary.put(tr('in the town for ','na vila há ')+Math.round((performance.now()-begun)/1000)+' s',1),4e3)});press($('walk'),!!(s&2));root.classList.toggle('foot',!!(s&2));press($('real'),!!(s&4));press($('tape'),!!(s&8));press($('names'),(s>>4&3)<2);press($('stories'),!!(s&64));root.classList.toggle('reading',!!(s&64));if(document.activeElement!==$('hour')){const h=Module._vv_getHours();$('hour').value=h;clock(h)}}},250);
+const key=k=>up&&Module._vv_key(k,0);
+$('stories').onclick=()=>key(K.I);$('walk').onclick=()=>key(K.F);$('names').onclick=()=>key(K.L);$('real').onclick=()=>key(K.V);$('tape').onclick=()=>key(K.R);
+$('place').onchange=e=>{if(up&&e.target.value!=='')Module._vv_go(+e.target.value);e.target.value='';cv.focus()};
+$('hour').oninput=e=>{if(up)Module._vv_hours(+e.target.value);clock(+e.target.value)};$('hour').onchange=()=>$('hour').blur();
+for(const b of document.querySelectorAll('.bar button'))b.addEventListener('click',()=>cv.focus());
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv;root.classList.toggle('held',on);if(on)cv.focus();if(up)Module._vv_held(on)});
+document.addEventListener('mousemove',e=>{if(up&&document.pointerLockElement===cv&&Math.abs(e.movementX)<900)Module._vv_turn(e.movementX,e.movementY,raw)});
+// A screen can be touched and a computer have both: whatever was used last decides which controls there are.
+const fingers=on=>{touch=on;root.classList.toggle('touch',on);more(false);if(on&&document.pointerLockElement)document.exitPointerLock();if(up)Module._vv_touch(on)};
+const more=on=>{root.classList.toggle('more',on);$('more').setAttribute('aria-expanded',on)};
+addEventListener('pointerdown',e=>{if(up&&(e.pointerType!=='mouse')!==touch)fingers(!touch)},true);
+$('more').onclick=()=>more(!root.classList.contains('more'));
+if(root.requestFullscreen){
+  root.classList.add('wide');
+  $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  document.addEventListener('fullscreenchange',()=>press($('full'),!!document.fullscreenElement));
+}
+{const p=$('place');for(const v of light?[6,8,9,10]:[])p.querySelector(`[value="${v}"]`).remove();[...p.options].filter(o=>+o.value).forEach((o,k)=>o.value=k+1)}   // places that the light edition does not reach
+{                                            // one finger looks or taps, two fingers pinch, the stick moves
+  const P=new Map();let gap=0,went=0,seen=0;const ax=(i,v)=>up&&Module._vv_axis(i,v),mine=e=>touch&&e.pointerType!=='mouse';
+  cv.addEventListener('pointerdown',e=>{if(!mine(e))return;more(false);went=P.size?99:0;P.set(e.pointerId,e);cv.setPointerCapture(e.pointerId);gap=0});
+  cv.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;const by=Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY);went+=by;if(P.size===1&&up){Module._vv_look((e.clientX-o.clientX)*-1.1,(e.clientY-o.clientY)*-1.1);if((seen+=by)>150)root.classList.add('saw')}P.set(e.pointerId,e);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap&&up)Module._vv_dolly((d-gap)/26);gap=d}});
+  const end=e=>{P.delete(e.pointerId);gap=0};
+  cv.addEventListener('pointerup',e=>{if(P.has(e.pointerId)&&P.size===1&&went<9&&up){const d=size()[2];Module._vv_tap(e.clientX*d,e.clientY*d)}end(e)});cv.addEventListener('pointercancel',end);
+  const st=$('stick'),nub=st.firstElementChild;let id=null;const move=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}nub.style.transform=`translate(${x*36}px,${y*36}px)`;ax(0,x);ax(1,-y);if(l>.5)root.classList.add('went')};
+  st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);move(e)});st.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});const off=()=>{id=null;nub.style.transform='';ax(0,0);ax(1,0)};st.addEventListener('pointerup',off);st.addEventListener('pointercancel',off);
+  $('up').addEventListener('pointerdown',()=>up&&Module._vv_jump());
+  for(const[b,v]of[['up',1],['down',-1]]){$(b).addEventListener('pointerdown',()=>ax(2,v));for(const t of['pointerup','pointercancel','pointerleave'])$(b).addEventListener(t,()=>ax(2,0))}
+}
+}
+</script>
+</body>
+</html>
